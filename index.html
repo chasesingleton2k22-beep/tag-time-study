@@ -790,7 +790,8 @@ function bucketStream(b) {
   return b.stream || (b.plant === 'Plant 1' ? 'Large Bucket' : null);
 }
 // Part-number streams (Couplers, Thumbs) key on Part Number instead of Frame #/Frame Width.
-const PART_NUMBER_STREAMS = new Set(['Couplers','Thumbs','Machine Shop']);
+// CTL buckets go by part number (e.g. 102-0806Q) and its database has no Frame #/Width columns.
+const PART_NUMBER_STREAMS = new Set(['Couplers','Thumbs','Machine Shop','CTL']);
 function isPartNumberStream(s) { return PART_NUMBER_STREAMS.has(s); }
 function isPartNumberBucket(b) { return isPartNumberStream(bucketStream(b)); }
 // Machine Shop runs parts in batches: each cycle also records how many pieces were made, so the
@@ -799,9 +800,9 @@ const QUANTITY_STREAMS = new Set(['Machine Shop']);
 function isQuantityStream(s) { return QUANTITY_STREAMS.has(s); }
 function isQuantityBucket(b) { return isQuantityStream(bucketStream(b)); }
 // Either-key streams take Part Number OR Frame #/Width: both field sets show and the operator fills in
-// whichever the item has. Blast and Paint (where everything ends up), Custom Process, CTL (part-numbered
-// buckets like 102-0806Q), and every Custom Fab product (added where CUSTOM_FAB_MENU is flattened).
-const DUAL_KEY_STREAMS = new Set(['Blast and Paint', 'Assembly', 'Custom Process', 'CTL']);
+// whichever the item has. Blast and Paint (where everything ends up), Custom Process, and every Custom
+// Fab product (added where CUSTOM_FAB_MENU is flattened).
+const DUAL_KEY_STREAMS = new Set(['Blast and Paint', 'Assembly', 'Custom Process']);
 function isDualKeyStream(s) { return DUAL_KEY_STREAMS.has(s); }
 function isDualKeyBucket(b) { return isDualKeyStream(bucketStream(b)); }
 function isDualKeyCurrent() { return isDualKeyStream(state.stream); }
@@ -1672,8 +1673,8 @@ function populateTdProcess(selected) {
 }
 
 function updateTdConditionals(process) {
-  // Either-key exports (11 columns) have no tooth/ear columns, so don't ask for what can't export (CTL).
-  const dual    = isDualKeyCurrent();
+  // Only frame/width streams export tooth/ear columns; don't ask for what can't export (e.g. CTL).
+  const dual    = isDualKeyCurrent() || isPartNumberCurrent();
   const isTeeth = isTeethProcess(process) && !dual;
   const isEar   = isEarProcess(process) && !dual;
   document.getElementById('td-teeth-row').style.display = isTeeth ? 'grid' : 'none';
@@ -2892,9 +2893,9 @@ function appendRetiredProcessOption(sel, selected, list) {
 }
 
 function updateModalConditionals(process) {
-  // Same rule as the Details panel: either-key streams (CTL) export no tooth/ear columns.
+  // Same rule as the Details panel: only frame/width streams export tooth/ear columns.
   const eb      = state.buckets.find(x => x.id === editingBucketId);
-  const dual    = !!(eb && isDualKeyBucket(eb));
+  const dual    = !!(eb && (isDualKeyBucket(eb) || isPartNumberBucket(eb)));
   const isTeeth = isTeethProcess(process) && !dual;
   const isEar   = isEarProcess(process) && !dual;
   document.getElementById('modal-teeth-section').style.display       = isTeeth ? 'flex' : 'none';
