@@ -744,8 +744,9 @@ const PROCESSES_BY_STREAM = {
   'Large Bucket': ['Roll Bucket Large','Roll Bucket Small','Teeth and Logo','Ears','Weld','Bushing Install','Bushing Weld','Manual Panel Build','ABB Sides','Cobot Panel Weld','Side Build'],
   'Quick Hitch':  ['Bucket Roll','Manual Shell Weld','Teeth And Logo','Teeth Weld','Ear & Bushing Install','Manual Panel Build'],
   'Pin On':       ['Bucket Roll','Manual Shell Weld','Teeth Install','Ear and Bushing Install','Final Weld','Manual Panel Build'],
-  // CTL (Plant 1): the Large Bucket database's processes, one Bucket Roll (the workbook has one roll tab).
-  'CTL':          ['Bucket Roll','Teeth and Logo','Ears','Weld','Bushing Install','Bushing Weld','Manual Panel Build','ABB Sides','Cobot Panel Weld','Side Build'],
+  // CTL (Plant 1), in the order the bucket moves (Chase 11/24). Tab names match CTL CYCLE TIME DATABASE;
+  // "Repair and Back Plate Install" is one step ("/" isn't allowed in an Excel tab name).
+  'CTL':          ['Top Box Assembly','Bucket Roll','Ear Assembly','Ear Install','Weld','Repair and Back Plate Install'],
   'Couplers':     ['Body Fab','Body Weld','Bushing Install','Bushing Weld'],
   'Thumbs':       ['Body Fab','Body Weld','Bushing Install','Bushing Weld'],
   'Blast and Paint': ['Blast','Paint'],
