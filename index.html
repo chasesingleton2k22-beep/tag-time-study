@@ -1001,7 +1001,21 @@ function elementsForStream() {
     els.splice(firstAmber, 0, ...CUSTOM_FAB_EXTRA_ELEMENTS);
     return els;
   }
+  // Large Bucket: tooth welding is done inside Weld (Plant 1 has no Teeth Weld process), so each bead on a
+  // tooth is tapped on its own -- Filler Bead (the first bead at a spot) and Bead (each pass stacked on it).
+  // Everything else stays on Weld, so tooth time splits out of the bucket weld by element.
+  if (state.stream === 'Large Bucket') return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS, ...TOOTH_BEAD_ELEMENTS];
   return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS];
+}
+const TOOTH_BEAD_ELEMENTS = [{ name: 'Filler Bead', tier: 'green' }, { name: 'Bead', tier: 'green' }];
+const REPEAT_TAP_ELEMENTS = new Set(TOOTH_BEAD_ELEMENTS.map(e => e.name));
+function isToothWeld(stream, process) { return stream === 'Large Bucket' && process === 'Weld'; }
+// "Bead #3": which bead this is in the current cycle, so the timer can watch the show build up.
+function repeatTapLabel(active) {
+  if (!active || !REPEAT_TAP_ELEMENTS.has(active.name)) return active ? active.name : '';
+  const b = state.buckets.find(x => x.id === active.bucketId);
+  const done = b ? b.elements.filter(e => e.name === active.name).length : 0;
+  return `${active.name} #${done + 1}`;
 }
 
 /* ── State ── */
@@ -1676,7 +1690,9 @@ function populateTdProcess(selected) {
 function updateTdConditionals(process) {
   // Only frame/width streams export tooth/ear columns; don't ask for what can't export (e.g. CTL).
   const dual    = isDualKeyCurrent() || isPartNumberCurrent();
-  const isTeeth = isTeethProcess(process) && !dual;
+  // Large Bucket Weld also asks for Tooth Type / # of Teeth: the tooth beads are timed there, and the
+  // export's Tooth Weld tab needs the tooth count to work out minutes per tooth.
+  const isTeeth = (isTeethProcess(process) && !dual) || isToothWeld(state.stream, process);
   const isEar   = isEarProcess(process) && !dual;
   document.getElementById('td-teeth-row').style.display = isTeeth ? 'grid' : 'none';
   document.getElementById('td-ear-row').style.display   = isEar   ? 'grid' : 'none';
@@ -1868,7 +1884,12 @@ function onElementTap(el) {
     autoCarryProcess();
     if (!getCurrentBucket()?.header?.process) { ensureProcessPicked(); return; }
   }
-  if (state.activeElement && state.activeElement.name === el.name) return;
+  // Re-tapping the running element is normally ignored (a mis-tap shouldn't split it). Beads are the
+  // exception: passes go down back to back, so tapping Bead again ends that bead and starts the next.
+  // A re-tap within 2 s is still ignored so a double-tap can't make a zero-length bead.
+  if (state.activeElement && state.activeElement.name === el.name) {
+    if (!REPEAT_TAP_ELEMENTS.has(el.name) || Date.now() - state.activeElement.startTs < 2000) return;
+  }
   const now = Date.now();
   stopActiveElement(now);
   const bucket = ensureBucket();
@@ -1906,7 +1927,7 @@ function updateStatusBar() {
   const timeEl = document.getElementById('status-element-time');
   if (state.activeElement) {
     const elapsedSec = Math.max(0, Math.floor((Date.now() - state.activeElement.startTs) / 1000));
-    nameEl.textContent = isStudyPaused() ? `⏸ Study Paused` : `▶ ${state.activeElement.name}`;
+    nameEl.textContent = isStudyPaused() ? `⏸ Study Paused` : `▶ ${repeatTapLabel(state.activeElement)}`;
     timeEl.textContent = formatHMS(elapsedSec);
     bar.classList.remove('idle');
   } else {
@@ -2897,7 +2918,7 @@ function updateModalConditionals(process) {
   // Same rule as the Details panel: only frame/width streams export tooth/ear columns.
   const eb      = state.buckets.find(x => x.id === editingBucketId);
   const dual    = !!(eb && (isDualKeyBucket(eb) || isPartNumberBucket(eb)));
-  const isTeeth = isTeethProcess(process) && !dual;
+  const isTeeth = (isTeethProcess(process) && !dual) || !!(eb && isToothWeld(bucketStream(eb), process));
   const isEar   = isEarProcess(process) && !dual;
   document.getElementById('modal-teeth-section').style.display       = isTeeth ? 'flex' : 'none';
   document.getElementById('modal-teeth-count-section').style.display = isTeeth ? 'flex' : 'none';
@@ -3591,6 +3612,32 @@ function buildExportWorkbook(buckets) {
       XLSX.utils.book_append_sheet(wb, wsPar, 'Pareto');
     }
     /* [WAVE-B-PARETO] END additive */
+
+    // "Tooth Weld" tab -- one row per cycle that has Filler Bead / Bead taps (Large Bucket Weld).
+    // Splits the tooth beads out of the weld so it pastes straight into the TOOTH WELD ESTIMATOR
+    // workbook's log (same columns, same order). Weld Total = the cycle time on the Weld sheet.
+    const toothRows = exported.filter(b => (b.elements || []).some(e => REPEAT_TAP_ELEMENTS.has(e.name)));
+    if (toothRows.length) {
+      const m2 = sec => Math.round(sec / 60 * 10000) / 10000;
+      const toothAoa = [['Date', 'Frame #', 'Frame Width', 'Operator', 'Tooth Type', '# of Teeth', 'Weld Total (min)',
+        'Filler Beads', 'Filler Bead (min)', 'Beads', 'Bead (min)', 'Tooth Total (min)', 'Min per Tooth', 'Weld w/o Teeth (min)', 'Notes']];
+      toothRows.forEach(b => {
+        const r = buildExportRow(b);
+        const els = b.elements || [];
+        const fill = els.filter(e => e.name === 'Filler Bead'), bead = els.filter(e => e.name === 'Bead');
+        const fillSec = fill.reduce((s, e) => s + e.durationSec, 0), beadSec = bead.reduce((s, e) => s + e.durationSec, 0);
+        const toothMin = m2(fillSec + beadSec);
+        const teeth = Number(b.header && b.header.numTeeth) || '';
+        toothAoa.push([r.date, r.frameNum, r.fwRaw, r.operator, r.toothType, teeth, r.cycleMin,
+          fill.length, m2(fillSec), bead.length, m2(beadSec), toothMin,
+          teeth ? Math.round(toothMin / teeth * 10000) / 10000 : '',
+          r.cycleMin != null ? Math.round((r.cycleMin - toothMin) * 10000) / 10000 : '', r.notes]);
+      });
+      const wsTooth = XLSX.utils.aoa_to_sheet(toothAoa);
+      wsTooth['!cols'] = [{ wch: 12 }, { wch: 10 }, { wch: 12 }, { wch: 18 }, { wch: 12 }, { wch: 11 }, { wch: 16 },
+        { wch: 12 }, { wch: 16 }, { wch: 8 }, { wch: 11 }, { wch: 17 }, { wch: 14 }, { wch: 20 }, { wch: 60 }];
+      XLSX.utils.book_append_sheet(wb, wsTooth, 'Tooth Weld');
+    }
   }
 
   // Filename (per-second timestamp so repeated exports never collide)
