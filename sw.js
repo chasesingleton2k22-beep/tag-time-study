@@ -1,9 +1,9 @@
-const CACHE_NAME = 'tag-time-study-v119';
+const CACHE_NAME = 'tag-time-study-v120';
 
-// v119 = the One App: index.html is the outer page, timestudy.html the Time Study app inside it,
+// v119 = the One App; v120 adds Video Review (review.html): index.html is the outer page, timestudy.html the Time Study app inside it,
 // ExcelJS is built into timestudy.html (no CDN). history.js (the Excel history, with operator names) is NOT on the
 // public site: the laptop loads it into the OneDrive database file from the local build instead (Chase 12/2).
-const CORE_ASSETS = ['./', './index.html', './timestudy.html', './logo.png', './icon.svg', './manifest.json'];
+const CORE_ASSETS = ['./', './index.html', './timestudy.html', './review.html', './logo.png', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));

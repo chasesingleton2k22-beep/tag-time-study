@@ -5,6 +5,23 @@
 .dbfile .dot{width:10px;height:10px;border-radius:50%;display:inline-block}.dbfile .dot.ok{background:var(--good)}.dbfile .dot.warn{background:var(--gold)}
 .dbfile .btn{padding:6px 12px;font-size:.88rem}
 .impres{margin:0 0 12px}.impres ul{margin:6px 0 0;padding-left:20px;font-size:.88rem}
+
+/* ---- Video Review (real sessions) ---- */
+#vr-review:not([hidden]){position:absolute;inset:0}
+#vr-frame{width:100%;height:100%;border:0;display:block;background:#fff}
+.vr-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);font-weight:800;font-size:1.1rem;color:var(--gold2);z-index:4}
+.vr-loading[hidden]{display:none}
+#vr-bars .dbfile{margin:0 0 8px}
+
+/* ---- drag and drop ---- */
+.dropover{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(12,44,146,.35);pointer-events:none}
+.dropover.on{display:flex}
+.dropover div{background:var(--gold);color:#0c2c92;font-weight:800;font-size:1.6rem;padding:24px 40px;border-radius:16px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+
+/* ---- tablet: the Time Study app full screen, like v118 ---- */
+body.tabletmode > header{display:none}
+#tb-exit{display:none;position:fixed;right:10px;bottom:10px;z-index:60;padding:6px 12px;font-size:.8rem;opacity:.85}
+body.tabletmode.tbpreview #tb-exit{display:block}
 </style></head><body>
 <title>TAG Time Study</title>
 <link rel="manifest" href="manifest.json">
@@ -34,10 +51,10 @@ nav button.hidden{display:none}
 .view{display:none;position:absolute;inset:0;overflow:auto}
 .view.active{display:block}
 #v-ts{overflow:hidden;background:#fff}
-#v-ts.tablet{background:var(--bezel-bg);display:none;padding:14px 0}
-#v-ts.tablet.active{display:flex;justify-content:center}
+#v-ts.tablet{display:none}
+#v-ts.tablet.active{display:block}
 #ts-frame{width:100%;height:100%;border:0;display:block;background:#fff}
-#v-ts.tablet #ts-frame{width:768px;max-width:100%;border:12px solid #111;border-radius:26px;height:100%}
+#v-ts.tablet #ts-frame{width:100%;height:100%;border:0}
 .page{max-width:1250px;margin:0 auto;padding:20px 22px 60px}
 h1{font-size:1.8rem;margin:4px 0 4px;color:var(--gold2)}
 h2{font-size:1.2rem;margin:0 0 10px;color:var(--gold2)}
@@ -274,7 +291,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
   <nav id="nav">
     <button data-v="overview" hidden>Overview</button>
     <button data-v="ts" class="active">Time Study</button>
-    <button data-v="vr" id="nav-vr" hidden>Video Review</button>
+    <button data-v="vr" id="nav-vr">Video Review</button>
     <button data-v="db">Database</button>
   </nav>
   <div class="device">Viewing on: <button id="dev-laptop" class="on">Laptop</button><button id="dev-tablet">Tablet</button><span class="theme-sw"><button id="th-light" type="button">&#127769; Dark mode</button><button id="th-dark" type="button" hidden></button><button id="set-open" type="button" title="Settings for every tab">&#9881; Settings</button></span></div>
@@ -388,82 +405,20 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 <section class="view active" id="v-ts"><iframe id="ts-frame" title="Time Study" src="timestudy.html"></iframe></section>
 
 <!-- VIDEO REVIEW -->
-<section class="view" id="v-vr"><div class="page">
+<section class="view" id="v-vr">
   <div id="vr-laptop">
-  <h1>Video Review <span class="tag good">LAPTOP ONLY</span></h1>
-  <p class="lead">This works the way the Gap Review app works today. The camera finds every gap in the welding, you say what happened, and each bucket exports as its own cycle. <b>Try it:</b> click a gap, answer with the buttons or keys <b>1–6</b>, then use <b>E</b> (end cycle here) and <b>X</b> (end &amp; export).</p>
-
-  <div class="card" style="margin-bottom:14px">
-    <div class="vrhead"><h2 style="margin:0">Sessions <span class="note">(20 filmed so far)</span></h2><span class="note">Sample list</span></div>
-    <div class="dbwrap" style="max-height:none"><table class="db" id="vr-sessions"></table></div>
-  </div>
-
-  <div class="card">
-    <div class="vrhead">
-      <div><h2 style="margin:0">36" 120 &middot; Weld &middot; 11/30 &middot; 6:56 AM &ndash; 5:05 PM</h2><div class="note">Sample session. The bucket swap is inside the 12:03&ndash;1:10 PM gap, which is also lunch.</div></div>
-      <div class="bucketpick" id="vr-buckets"></div>
+    <div class="page" id="vr-hub">
+      <h1>Video Review <span class="tag good">LAPTOP ONLY</span></h1>
+      <p class="lead">Review the camera sessions: answer every gap, mark where each bucket ends, and save the buckets straight into the Database. It's the Gap Review app, inside this app. The photos and footage are read from this laptop and the footage drive. Nothing is uploaded.</p>
+      <div id="vr-bars"></div>
+      <div id="vr-list"></div>
+      <input type="hidden" id="vr-vstart" value="06:56:00">
     </div>
-    <div class="timeline" id="vr-tl"></div>
-    <div class="legend"><span><span class="dot" style="background:var(--green)"></span>Welding</span><span><span class="dot" style="background:var(--gray)"></span>Not answered</span><span><span class="dot" style="background:var(--red)"></span>Answered</span><span><span class="dot" style="background:#7e57c2"></span>Scheduled break</span><span><span class="dot" style="background:#90a4ae"></span>Nobody on the part</span><span><span class="dot" style="background:repeating-linear-gradient(45deg,#555 0 3px,#999 3px 6px)"></span>Camera off</span><span><span class="dot" style="background:var(--gold)"></span>End of a bucket</span></div>
-    <div class="grid2" style="margin-top:12px">
-      <div>
-        <div class="media" id="vr-media"></div>
-        <div class="strip" id="vr-strip"></div>
-        <div class="note" id="vr-vnote"></div>
-        <div class="vidbar">
-          <label class="btn ghost upbtn">&#11014; Load footage<input type="file" id="vr-file" accept="video/*,.mp4,.mov,.m4v,.webm,.mkv" hidden></label>
-          <span class="note" id="vr-file-name">No video loaded (or drag one onto the player)</span>
-          <button type="button" class="x" id="vr-file-clear" hidden>Remove video</button>
-        </div>
-        <div class="vidbar"><label class="note">Video starts at <input type="time" id="vr-vstart" step="1" value="06:56:00"></label><span class="note">(the clock time of the video's first frame)</span></div>
-        <div class="drive"><span class="note">Footage drive (2 TB):</span><button type="button" id="vr-drive-on" class="on">Plugged in</button><button type="button" id="vr-drive-off">Not plugged in</button></div>
-      </div>
-      <div>
-        <div id="vr-q" class="vrq">Click a gap on the timeline.</div>
-        <div id="vr-pre"></div>
-        <div id="vr-parts"></div>
-        <div id="vr-answer-area">
-          <div class="answers" id="vr-ans"></div>
-          <div class="toolbar" style="margin-top:8px">
-            <select id="vr-more" aria-label="More choices"><option value="">More choices…</option></select>
-            <button class="btn ghost" id="vr-split" type="button">&#9986; Split into parts</button>
-            <button class="btn ghost" id="vr-next" type="button">Next unanswered (N)</button>
-          </div>
-        </div>
-        <div id="vr-off"></div>
-        <div class="cutbox" id="vr-cut"></div>
-      </div>
-    </div>
-  </div>
-
-  <div class="grid2" style="margin-top:16px">
-    <div class="card"><h2 id="vr-sum-title">Bucket summary</h2><div class="summary-bar" id="vr-bar"></div><div class="legend" id="vr-legend"></div><div class="rows" id="vr-rows" style="margin-top:8px"></div></div>
-    <div class="card gold"><h2 id="vr-exp-title">Export this bucket</h2>
-      <div class="expform" id="vr-form"></div>
-      <button class="btn" id="vr-export" type="button" style="margin-top:10px">End &amp; export (X) &rarr; Database</button>
-      <div id="vr-export-msg" class="note" style="margin-top:8px"></div>
-      <p class="note" style="margin:10px 0 0">Cycle time = the bucket's time minus scheduled breaks, "nobody on the part", and camera-off time that's left out. Short pauses between welds count; the export names them <b>Short Pause (&lt;30s, camera)</b>. The camera only sees welding, so camera studies are total weld time. Only stopwatch Filler Bead / Bead feed the tooth weld estimator.</p>
-    </div>
-  </div>
-
-  <div class="card" style="margin-top:16px">
-    <h2>Also coming over from the Gap Review app</h2>
-    <ul class="cols2">
-      <li>Split while the clip plays: tap an answer at each moment, and End &amp; export partway through a gap</li>
-      <li>Full-screen photo viewer with keyboard answering and auto-advance to the next gap</li>
-      <li>Start the clip from any photo</li>
-      <li>Delete a cycle from the Log / export, and Restore it</li>
-      <li>A Log and Pareto inside the review</li>
-      <li>Linked parts: one bucket across two sessions, with the earlier part's time carried in</li>
-      <li>The live "Positioning time found so far" tally (the capital request number)</li>
-      <li>Save, load and clear answer backups, and CSV export</li>
-      <li>Answers saved by the element's base name, so a rename never breaks them</li>
-      <li>Old camera exports: "Short Pause (&lt;30s, camera)" moves from Necessary to NVA on import</li>
-    </ul>
-  </div>
+    <div id="vr-review" hidden><iframe id="vr-frame" title="Video Review session"></iframe></div>
+    <div id="vr-loading" class="vr-loading" hidden></div>
   </div>
   <div class="card tabletonly" id="vr-tablet"><h2>Video Review isn't on the tablet</h2><p>The footage and photos stay on the laptop, so this tab only shows there.</p></div>
-</div></section>
+</section>
 
 <!-- DATABASE -->
 <section class="view" id="v-db">
@@ -487,6 +442,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 </section>
 </div>
 <div class="toast" id="toast"></div>
+<button class="btn" id="tb-exit" type="button" title="Back to the laptop view with every tab">&#128187; Laptop view</button>
 
 <script src="history.js"></script>
 <script>
@@ -499,17 +455,28 @@ function show(v){
   if (v === 'vr') { try { ANS = null; renderAnswers(); renderVr(); } catch (e) {} }
 }
 document.querySelectorAll('#nav button').forEach(b => b.onclick = () => show(b.dataset.v));
-function setDevice(d){
+function setDevice(d, quiet){
   device = d;
+  document.body.classList.toggle('tabletmode', d === 'tablet');
+  document.body.classList.toggle('tbpreview', d === 'tablet' && !IS_TOUCH);
+  tsEmbedded();
+  if (d === 'tablet') show('ts');
   $('dev-laptop').classList.toggle('on', d === 'laptop'); $('dev-tablet').classList.toggle('on', d === 'tablet');
   $('nav-vr').classList.toggle('hidden', d === 'tablet');
   $('vr-laptop').style.display = d === 'tablet' ? 'none' : '';
   $('vr-tablet').style.display = d === 'tablet' ? 'block' : 'none';
   $('v-ts').classList.toggle('tablet', d === 'tablet');
   if (d === 'tablet' && document.querySelector('#v-vr.active')) show('ts');
-  toast(d === 'tablet' ? 'Tablet view: Time Study at tablet size, and no Video Review. The footage stays on the laptop.' : 'Laptop view: all tabs.');
+  if (!quiet) toast(d === 'tablet' ? 'Tablet view: the Time Study app full screen, like on the tablets.' : 'Laptop view: all tabs.');
 }
 $('dev-laptop').onclick = () => setDevice('laptop'); $('dev-tablet').onclick = () => setDevice('tablet');
+$('tb-exit').onclick = () => setDevice('laptop');
+// A touchscreen with no mouse = a tablet on the floor: start in tablet view.
+const IS_TOUCH = matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches;
+// In tablet view the Time Study app shows its own Settings and light/dark buttons again (the One App bar is hidden).
+function tsEmbedded(){ try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('embedded', device !== 'tablet'); } catch (e) {} }
+$('ts-frame').addEventListener('load', () => setTimeout(tsEmbedded, 0));
+if (IS_TOUCH) setDevice('tablet', true);
 let tt; function toast(m){ const t = $('toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), 3400); }
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const p2 = n => String(n).padStart(2, '0');
@@ -638,7 +605,7 @@ async function dbCreate(){
 }
 async function dbOpen(){
   if (!fsOK()) return toast("This browser can't open the database file. Use Chrome or Edge on the laptop.");
-  let h; try { [h] = await showOpenFilePicker({ types: [{ description: 'TAG cycle time database', accept: { 'application/json': ['.json'] } }] }); }
+  let h; try { [h] = await showOpenFilePicker({ startIn: 'desktop', types: [{ description: 'TAG cycle time database', accept: { 'application/json': ['.json'] } }] }); }
   catch (e) { if (e.name !== 'AbortError') toast('Could not open: ' + e.message); return; }
   try { if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('The app needs permission to save to that file.');
     const d = await readDbFile(h); if (!d) return toast('That file is empty. Use "Create new database file" instead.');
@@ -675,6 +642,7 @@ function renderDbFile(){
   const o = $('dbf-open'); if (o) o.onclick = dbOpen;
   const n = $('dbf-new'); if (n) n.onclick = dbCreate;
   const r = $('dbf-re'); if (r) r.onclick = dbReconnect;
+  if (typeof vrRender === 'function') { try { vrRender(); } catch (e) {} }
 }
 
 /* ---- what the file stores: one cycle = the app's own cycle (header + elements), plus where it came from ---- */
@@ -1122,359 +1090,319 @@ setInterval(() => { saveLiveToDb(); if (window.__dbRefresh !== false && document
 dbStartup();
 $('ts-frame').addEventListener('load', () => setTimeout(() => { const r = records(); lastIds = new Set(r.map(x => x.id)); }, 1500));
 
-/* ---------- Video Review (works like the Gap Review app; reviewed by the Gap Review chat 12/2) ----------
-   - Buckets end with END CYCLE HERE (E) at an exact second inside a gap; END & EXPORT (X) exports just that bucket,
-     locks its end point, and opens the next bucket with its details filled in from the last one.
-   - Answers come from the Time Study app's own element list for the stream (minus Filler Bead / Bead):
-     6 quick buttons (keys 1-6), "Nobody on the part (not timed)" = Study Pause, More choices... incl. "Weld (camera missed it)".
-   - Pre-tags: gaps mostly inside a scheduled break window -> Scheduled Break; stops under 3 min -> Positioning Operator.
-   - Camera-off stretches: same cycle / new cycle started while off / left out / fill in parts.
-   - Cycle time = bucket time - scheduled breaks - nobody on the part - left-out camera-off time. */
-const SES = { id: '20261130-36in120', date: '11/30/2026', start: [6, 56, 0] };
-const BREAK_COLOR = '#7e57c2', STUDY_COLOR = '#90a4ae';
+/* ---------- Video Review: the Gap Review app inside the One App (laptop only) ----------
+   The camera chat makes the data (C:\TimeStudy\output: sessions_manifest.json, report_data\<id>.json, gap_frames\<id>\*.jpg,
+   preset_links.json, preset_answers\<id>.json). This tab reads it through folders the laptop grants once, opens a session
+   in review.html (the Gap Review app's own review code), keeps every answer in the database file on OneDrive, and saves
+   finished buckets straight into the Database as camera cycles (CAM-<session>-<YYYYMMDD-HHMMSS>). */
+
+// Settings > Video Review (Adam) works on these: the six quick answers by name, and the reviewer's name.
 const QUICK = ['Positioning Bucket', 'Positioning Operator', 'Changeover', 'Fixing Welder', 'Waiting', 'Scheduled Break'];
-const STUDY = 'Study Pause', MISSED = 'Weld (camera missed it)', SHORT = 'Short Pause (<30s, camera)';
-const clockSec = (h, m, s = 0) => (h * 3600 + m * 60 + s) - (SES.start[0] * 3600 + SES.start[1] * 60 + SES.start[2]);
-const clk = sec => { let t = SES.start[0] * 3600 + SES.start[1] * 60 + SES.start[2] + Math.round(sec); const h = Math.floor(t / 3600) % 24, m = Math.floor(t % 3600 / 60), s = t % 60;
-  return `${((h + 11) % 12) + 1}:${p2(m)}:${p2(s)} ${h < 12 ? 'AM' : 'PM'}`; };
-const idClock = sec => { let t = SES.start[0] * 3600 + SES.start[1] * 60 + SES.start[2] + Math.round(sec); return `${p2(Math.floor(t / 3600))}${p2(Math.floor(t % 3600 / 60))}${p2(t % 60)}`; };
-const mmss = s => `${Math.floor(s / 60)}:${p2(Math.round(s % 60))}`;
-const hm = s => `${Math.floor(s / 3600) ? Math.floor(s / 3600) + 'h ' : ''}${Math.round(s % 3600 / 60)}m`;
-
-/* answer list = the app's element list for Plant 1 / Large Bucket (read live), minus the tooth beads */
-let ANS = null, ANS_T = 0;
-// The six quick buttons: the chosen ones that still exist in Time Study, topped up from the element list.
-function quickNow(){
-  const names = answerList().map(x => x.name).filter(n => n !== MISSED);
-  const q = QUICK.filter(n => names.includes(n));
-  for (const n of names) { if (q.length >= 6) break; if (!q.includes(n)) q.push(n); }
-  return q.slice(0, 6);
-}
+const MISSED = 'Weld (camera missed it)';
+let reviewer = '', videoOperator = '', vidURL = null, ANS = null;
 function answerList(){
-  if (ANS && Date.now() - ANS_T < 1500) return ANS;
-  ANS_T = Date.now();
-  let els = [];
-  try { const a = app(); const f = a && a.w && (a.w.effectiveElements || null); if (f) els = f('Plant 1', 'Large Bucket'); else if (a && a.w.getElementsForPlant) els = a.w.getElementsForPlant(); } catch (e) {}
-  const names = els.filter(e => !/^(Filler Bead|Bead)$/.test(e.name) && e.tier !== 'green').map(e => ({ name: e.name, tier: e.tier === 'break' ? 'break' : 'red' }));
-  if (!names.length) QUICK.forEach(n => names.push({ name: n, tier: n === 'Scheduled Break' ? 'break' : 'red' }));
-  /* every answer comes from the Time Study element list (Settings > Time Study > Elements); nothing is added here */
-  names.push({ name: MISSED, tier: 'green' });
-  ANS = names; return ANS;
+  try { const a = app(); return a.w.effectiveElements('Plant 1', 'Large Bucket').map(e => ({ name: e.name, tier: e.tier })).concat([{ name: MISSED, tier: 'green' }]); }
+  catch (e) { return QUICK.map(n => ({ name: n, tier: 'red' })); }
 }
-const tierOf = n => n === STUDY ? 'study' : n === MISSED ? 'green' : ((answerList().find(x => x.name === n) || {}).tier || 'red');
+function renderAnswers(){}
+function renderVr(){ vrRender(); }
 
-/* ---- the sample session (deterministic) ---- */
-const END = clockSec(17, 5);
-const fixed = [ // [start, end, kind, setup]
-  [clockSec(9, 0), clockSec(9, 15), 'gap', { parts: [['Scheduled Break']] }],   // break-window gaps just come up answered
-  [clockSec(12, 3), clockSec(13, 10), 'gap', { parts: [['Scheduled Break', clockSec(12, 30)], ['Changeover', clockSec(12, 41, 30)], ['Positioning Bucket']] }],
-  [clockSec(14, 30), clockSec(14, 45), 'gap', { parts: [['Scheduled Break']] }],
-  [clockSec(15, 20), clockSec(15, 42), 'off', {}],
-  [clockSec(16, 25), END, 'gap', { parts: [[STUDY]] }],
-];
-const segs = [];
-(function build(){
-  let t = 0, i = 0;
-  const cycle = ['Positioning Bucket', 'Positioning Operator', 'Changeover', 'Positioning Operator', 'Waiting', 'Fixing Welder', 'Positioning Bucket', 'Waiting'];
-  for (const [fs, fe, kind, cfg] of fixed) {
-    while (t < fs) {
-      const run = Math.min(1100 + (i * 37 % 7) * 140, fs - t); segs.push({ k: 'weld', s: t, sec: run }); t += run; if (t >= fs) break;
-      const g = Math.min(110 + (i * 53 % 9) * 70, fs - t); if (g < 60) { segs[segs.length - 1].sec += g; t += g; break; }
-      const gap = { k: 'gap', s: t, sec: g, parts: [{ sec: g, ans: null, pre: false }], note: '' };
-      const inB2 = t > clockSec(12, 41, 30);
-      const leaveOpen = inB2 && (i === 21 || i === 25 || i === 28);
-      if (!leaveOpen) {
-        if (g < 180) { gap.parts[0].ans = 'Positioning Operator'; gap.parts[0].pre = true; }
-        else gap.parts[0].ans = cycle[i % cycle.length];
-      }
-      segs.push(gap); t += g; i++;
+const VR = { out: null, foot: null, outStatus: 'none', footStatus: 'none', sessions: [], reports: {}, openId: null, urls: [], seeded: false, err: '', writeT: null };
+const vrKey = n => n === 'Misc. Idle Time' ? 'misc_idle' : String(n).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const dirOK = () => typeof window.showDirectoryPicker === 'function';
+
+/* ---- folders: the camera data (C:\TimeStudy\output) and the footage drive; remembered like the database file ---- */
+async function vrPick(which){
+  if (!dirOK()) return toast("This browser can't open folders. Use Chrome or Edge on the laptop.");
+  let h; try { h = await showDirectoryPicker({ id: 'tag-' + which, mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') toast('Could not open the folder: ' + e.message); return; }
+  VR[which] = h; VR[which + 'Status'] = 'on'; await idbSet('cam_' + which, h);
+  if (which === 'out') await vrLoadSessions(); else vrRender();
+}
+async function vrReconnect(which){
+  const h = VR[which] || await idbGet('cam_' + which); if (!h) return vrPick(which);
+  try { if ((await h.requestPermission({ mode: 'read' })) !== 'granted') return toast('The app needs permission to read that folder.'); } catch (e) { return vrPick(which); }
+  VR[which] = h; VR[which + 'Status'] = 'on';
+  if (which === 'out') await vrLoadSessions(); else vrRender();
+}
+async function vrStartup(){
+  for (const which of ['out', 'foot']) {
+    const h = await idbGet('cam_' + which); if (!h) continue;
+    VR[which] = h;
+    try { VR[which + 'Status'] = (await h.queryPermission({ mode: 'read' })) === 'granted' ? 'on' : 'reconnect'; } catch (e) { VR[which + 'Status'] = 'reconnect'; }
+  }
+  if (VR.outStatus === 'on') await vrLoadSessions(); else vrRender();
+}
+async function vrFile(dir, parts){ for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]); return (await dir.getFileHandle(parts[parts.length - 1])).getFile(); }
+async function vrJson(rel){ try { return JSON.parse(await (await vrFile(VR.out, rel.split('/'))).text()); } catch (e) { return null; } }
+async function vrLoadSessions(){
+  VR.err = '';
+  const man = await vrJson('sessions_manifest.json');
+  if (!Array.isArray(man)) { VR.err = "That folder doesn't have the camera sessions in it. Pick C:\\TimeStudy\\output."; VR.sessions = []; vrRender(); return; }
+  VR.sessions = man;
+  for (const s of man) if (s.mode !== 'sampling' && !VR.reports[s.id]) VR.reports[s.id] = await vrJson('report_data/' + s.id + '.json');
+  vrWriteSessCache(); await vrApplyPresetLinks(); vrRender();
+}
+
+/* ---- answers: the database file holds them; this browser's storage is only the working copy for the open session ---- */
+const isReviewKey = k => /^tag_(gap|fab)_/.test(k || '') && k !== 'tag_gap_sessions';   // the session list is rebuilt from the folder, not saved
+function vrReviewStore(){ if (!DBF.data) return null; return DBF.data.review = DBF.data.review || { keys: {} }; }
+function vrFileToLocal(){            // file -> this browser (the file wins)
+  const r = vrReviewStore(); if (!r) return false;
+  const lsKeys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isReviewKey(k)) lsKeys.push(k); }
+  lsKeys.forEach(k => { if (!(k in r.keys)) localStorage.removeItem(k); });
+  Object.entries(r.keys).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) {} });
+  VR.seeded = true; return true;
+}
+function vrLocalToFile(){            // this browser -> file, whenever an answer changes
+  const r = vrReviewStore(); if (!r || !VR.seeded) return;
+  let changed = false; const seen = new Set();
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (!isReviewKey(k)) continue; seen.add(k); const v = localStorage.getItem(k); if (r.keys[k] !== v) { r.keys[k] = v; changed = true; } }
+  Object.keys(r.keys).forEach(k => { if (!seen.has(k)) { delete r.keys[k]; changed = true; } });
+  if (changed) { r.updated = new Date().toISOString(); clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(e => toast('Saving answers to the database file failed: ' + e.message)), 1500); }
+}
+setInterval(vrLocalToFile, 2000);
+window.addEventListener('storage', e => { if (isReviewKey(e.key)) vrLocalToFile(); });
+
+// The hub list the review pages read (linked parts need each session's clock and length).
+function vrWriteSessCache(){
+  const list = VR.sessions.map(s => { const r = VR.reports[s.id], rep = r && r.report;
+    const off = rep ? (rep.camera_off || []).reduce((t, c) => t + (c.end - c.start), 0) : 0;
+    return { id: s.id, reviewKey: s.reviewKey, file: s.file, dateLabel: s.dateLabel, plant: s.plant, groups: s.groups, stream: s.stream, process: s.process, mode: s.mode,
+      duration: s.duration, clockStart: r && r.clock_start ? String(r.clock_start).replace(' ', 'T') : null, spanSec: rep ? Math.round((rep.session_duration || 0) + off) : 0 }; });
+  try { localStorage.setItem('tag_gap_sessions', JSON.stringify(list)); } catch (e) {}
+}
+// Links set up ahead of time (preset_links.json), each added once; unlinking sticks (same as the old hub).
+async function vrApplyPresetLinks(){
+  const pre = await vrJson('preset_links.json'); if (!Array.isArray(pre) || !VR.seeded) return;
+  let done = [], links = [];
+  try { done = JSON.parse(localStorage.getItem('tag_gap_preset_done') || '[]') || []; } catch (e) {}
+  try { links = JSON.parse(localStorage.getItem('tag_gap_links') || '[]') || []; } catch (e) {}
+  const cache = (() => { try { return JSON.parse(localStorage.getItem('tag_gap_sessions') || '[]'); } catch (e) { return []; } })();
+  let changed = false;
+  pre.forEach(ids => { const sig = ids.join('>'); if (done.includes(sig)) return; done.push(sig); changed = true;
+    if (links.some(g => g.some(m => ids.includes(m.id)))) return;
+    links.push(ids.map(id => { const s = cache.find(x => x.id === id) || {}; return { id, file: s.file || id + '.html', label: s.dateLabel || id }; })); });
+  if (changed) { localStorage.setItem('tag_gap_links', JSON.stringify(links)); localStorage.setItem('tag_gap_preset_done', JSON.stringify(done)); }
+}
+
+/* ---- bring over the answers given on the old Gap Review page ("Export ALL review answers" file) ---- */
+async function vrImportAnswers(file){
+  if (!DBF.data) return toast('Connect the database file on the Database tab first. Your answers are saved in it.');
+  let d; try { d = JSON.parse(await file.text()); } catch (e) { return toast("That file can't be read."); }
+  if (!d || d.format !== 'tag-gap-review-answers' || !d.keys) return toast('That is not an "Export ALL review answers" file.');
+  const r = vrReviewStore(), keys = Object.entries(d.keys).filter(([k]) => isReviewKey(k));
+  const differ = keys.filter(([k, v]) => k in r.keys && r.keys[k] !== v), fresh = keys.filter(([k]) => !(k in r.keys));
+  let replace = false;
+  if (differ.length) replace = confirm(`${differ.length} of these already have answers in the app. Replace them with the ones from this file?\n\nOK = replace with the file's answers. Cancel = keep the app's answers and only add the new ones.`);
+  fresh.forEach(([k, v]) => r.keys[k] = v); if (replace) differ.forEach(([k, v]) => r.keys[k] = v);
+  r.updated = new Date().toISOString(); r.importedFrom = (r.importedFrom || []).concat([{ file: file.name, exported: d.exported, at: new Date().toISOString() }]);
+  vrFileToLocal(); await vrApplyPresetLinks(); vrLocalToFile();
+  try { await writeDbFile(); renderDbFile(); } catch (e) { return toast('Saving the database file failed: ' + e.message); }
+  const sessions = keys.filter(([k]) => k.startsWith('tag_gap_review_')).length;
+  toast(`Brought over the answers for ${sessions} session${sessions !== 1 ? 's' : ''} (${fresh.length + (replace ? differ.length : 0)} saved items).`);
+  vrRender();
+}
+
+/* ---- open / close a session ---- */
+const vrRel = p => { const s = String(p || '').split(/[\\/]/); const k = s.findIndex(x => x.toLowerCase() === 'gap_frames'); return k >= 0 ? s.slice(k) : null; };
+async function vrClipDir(videoDir, chunks, date){
+  if (!VR.foot || VR.footStatus !== 'on' || !chunks.length) return null;
+  const segs = String(videoDir || '').split(/[\\/]/).filter(Boolean);
+  for (let i = 1; i <= segs.length; i++) {       // the footage folder can be the drive or any folder on the way down
+    try { let d = VR.foot; for (const x of segs.slice(i)) d = await d.getDirectoryHandle(x); await d.getFileHandle(chunks[0].name); return d; } catch (e) {}
+  }
+  // Recorded on the camera card (D:\DCIM\...) and copied to the footage drive afterwards: the copy sits in a folder named
+  // by the date (e.g. "2026-11-24" or "2026-11-30 day shift"). Clip names repeat across card uses, so a folder only
+  // counts when EVERY clip of the session is in it.
+  if (!date || typeof VR.foot.values !== 'function') return null;
+  const has = async (d, n) => { try { await d.getFileHandle(n); return true; } catch (e) { return false; } };
+  const near = [];   // footage folders from the session's day and the two days after (a bucket can be filmed across days)
+  const day0 = new Date(date + 'T00:00:00').getTime();
+  for await (const d of VR.foot.values()) {
+    if (d.kind !== 'directory') continue;
+    const m = /^(\d{4}-\d\d-\d\d)/.exec(d.name); if (!m) continue;
+    const off = (new Date(m[1] + 'T00:00:00').getTime() - day0) / 864e5;
+    if (off >= 0 && off <= 2) near.push({ d, off });
+  }
+  near.sort((a, b) => a.off - b.off || a.d.name.localeCompare(b.d.name));
+  for (const { d, off } of near) {
+    if (off !== 0) continue;
+    let all = true; for (const c of chunks) { if (!(await has(d, c.name))) { all = false; break; } }
+    if (all) return d;
+  }
+  // Spread over more than one day's folder: each clip from the earliest folder that has it, and only if EVERY clip is found.
+  const map = {};
+  for (const c of chunks) { for (const { d } of near) { if (await has(d, c.name)) { map[c.name] = d; break; } } if (!map[c.name]) return null; }
+  return { multi: map };
+}
+async function vrOpenSession(id){
+  if (!DBF.data) { toast('Connect the database file on the Database tab first. Your answers are saved in it.'); return; }
+  const s = VR.sessions.find(x => x.id === id); if (!s) return;
+  // Edge forgets folder permission on each visit: the Open click is the moment to ask again (no separate Reconnect).
+  for (const which of ['foot', 'out']) {
+    if (VR[which] && VR[which + 'Status'] !== 'on') {
+      try { if ((await VR[which].requestPermission({ mode: 'read' })) === 'granted') VR[which + 'Status'] = 'on'; } catch (e) {}
     }
-    const sec = fe - fs;
-    if (kind === 'off') segs.push({ k: 'off', s: fs, sec, choice: null });
-    else {
-      let acc = fs; const parts = cfg.parts.map(([ans, until]) => { const end = until || fe; const p = { sec: end - acc, ans, pre: !!cfg.pre }; acc = end; return p; });
-      segs.push({ k: 'gap', s: fs, sec, parts, note: ans => '' });
+  }
+  if (!VR.seeded) { vrFileToLocal(); vrWriteSessCache(); await vrApplyPresetLinks(); }
+  vrLocalToFile();
+  const rep = VR.reports[id] || (VR.reports[id] = await vrJson('report_data/' + id + '.json'));
+  if (!rep || !rep.report) { toast("That session's data file can't be read."); return; }
+  $('vr-loading').hidden = false; $('vr-loading').textContent = 'Opening ' + (rep.report.session_label || id) + '…';
+  VR.urls.forEach(u => URL.revokeObjectURL(u)); VR.urls = [];
+  const paths = new Set();
+  (rep.report.gaps || []).forEach(g => (g.filmstrip || []).forEach(f => f.path && paths.add(f.path)));
+  (rep.report.camera_off || []).forEach(c => ['before_frame', 'after_frame'].forEach(k => c[k] && paths.add(c[k])));
+  const photos = {}, dirs = {}; let n = 0;
+  for (const p of paths) {
+    const rel = vrRel(p); if (!rel) continue;
+    const dk = rel.slice(0, -1).join('/');
+    try {
+      if (!(dk in dirs)) { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); dirs[dk] = d; }
+      if (!dirs[dk]) continue;
+      const u = URL.createObjectURL(await (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile()); photos[p] = u; VR.urls.push(u);
+    } catch (e) { if (!(dk in dirs)) dirs[dk] = null; }
+    if (++n % 40 === 0) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… photos ${n} of ${paths.size}`;
+  }
+  const clips = {}; let clipsFound = false;
+  const cdir = await vrClipDir(rep.report.video_dir, rep.report.chunks || [], (rep.report.session_meta || {}).date);
+  if (cdir) for (const c of rep.report.chunks) { try { const dir = cdir.multi ? cdir.multi[c.name] : cdir; const u = URL.createObjectURL(await (await dir.getFileHandle(c.name)).getFile()); clips[c.name] = u; VR.urls.push(u); clipsFound = true; } catch (e) {} }
+  const preset = await vrJson('preset_answers/' + id + '.json');
+  const quickNames = (typeof SETS !== 'undefined' && SETS.vr && Array.isArray(SETS.vr.quick) && SETS.vr.quick.length === 6) ? SETS.vr.quick : QUICK;
+  window.VR_CURRENT = { id, file: s.file, data: rep, photos, clips, clipsFound, preset, quick: quickNames.map(vrKey),
+    reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])) };
+  VR.openId = id;
+  $('vr-hub').hidden = true; $('vr-review').hidden = false; $('vr-loading').hidden = true;
+  $('vr-frame').src = 'review.html?s=' + encodeURIComponent(id) + '&t=' + Date.now();
+  if (!clipsFound && (rep.report.chunks || []).length) {
+    const why = !VR.foot ? 'The footage folder isn’t connected: drag "TAG Time Study Footage" from the Seagate onto the app.'
+      : VR.footStatus !== 'on' ? 'Edge didn’t allow the footage folder. Press Reconnect on the Footage bar, then open the session again.'
+      : `No folder on the footage drive (${VR.foot.name}) has all ${rep.report.chunks.length} clips of this session, so it opens with the photos.`;
+    toast(why); console.log('[Video Review] no clips:', why, rep.report.video_dir, (rep.report.session_meta || {}).date);
+  }
+  window.__vrLast = { id, foot: VR.foot && VR.foot.name, footStatus: VR.footStatus, clipsFound, nClips: Object.keys(clips).length };
+}
+function vrCloseSession(){
+  vrLocalToFile();
+  $('vr-frame').src = 'about:blank'; VR.openId = null;
+  $('vr-review').hidden = true; $('vr-hub').hidden = false; vrRender();
+}
+
+/* ---- End & export / Save to the Database: camera cycles go straight into the database file ---- */
+function vrSaveBuckets(bs, meta){
+  if (!DBF.data) return { ok: false, msg: 'Connect the database file on the Database tab first, then save again.' };
+  let n = 0;
+  bs.forEach(b => {
+    const d = new Date(b.startTs);
+    const id = `CAM-${meta.sessionId}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    let t = b.startTs;
+    const els = (b.elements || []).map(e => { const s = e.ms != null ? e.ms : (e.t != null ? meta.base + e.t * 1000 : t);
+      const o = { name: e.name, tier: e.tier, startTs: s, endTs: s + e.durationSec * 1000, durationSec: e.durationSec, note: e.note || '' }; t = o.endTs; return o; });
+    const rec = storeCycle({ cycleId: id, plant: b.plant, stream: b.stream, header: b.header, startTs: b.startTs, observerName: b.observerName, elements: els }, 'cam', 'Video Review: ' + meta.sessionId);
+    const fp = fpOf(rec);
+    DBF.data.cycles = DBF.data.cycles.filter(c => c.id === id || !(c.src === 'cam' && fpOf(c) === fp));   // the same bucket imported earlier from a camera export file
+    const k = DBF.data.cycles.findIndex(c => c.id === id);
+    if (k >= 0) DBF.data.cycles[k] = rec; else DBF.data.cycles.push(rec);
+    n++;
+  });
+  writeDbFile().then(() => { renderDbFile(); }).catch(e => toast('Saving the database file failed: ' + e.message));
+  toast(`${n} cycle${n !== 1 ? 's' : ''} saved to the Database.`);
+  return { ok: true, n };
+}
+
+/* ---- the session list ---- */
+function vrProgress(s){
+  let st = null; try { st = JSON.parse(localStorage.getItem('tag_gap_review_' + (s.reviewKey || s.id)) || (DBF.data && DBF.data.review && DBF.data.review.keys['tag_gap_review_' + (s.reviewKey || s.id)]) || 'null'); } catch (e) {}
+  const total = (s.gapsFlagged || 0) + (s.cameraOffCount || 0);
+  const done = st ? Object.keys(st).filter(k => !k.startsWith('_') && st[k] && (st[k].verdict || (st[k].parts || []).length)).length : 0;
+  const saved = st && st._export && st._export.done ? Object.keys(st._export.done).length : 0;
+  return { total, done: Math.min(done, total), saved };
+}
+function vrRender(){
+  if (!$('vr-bars')) return;
+  const bar = (ok, html) => `<div class="dbfile ${ok ? 'on' : 'none'}"><span class="dot ${ok ? 'ok' : 'warn'}"></span>${html}</div>`;
+  const nAns = DBF.data && DBF.data.review ? Object.keys(DBF.data.review.keys).filter(k => k.startsWith('tag_gap_review_')).length : 0;
+  let html = '';
+  html += !dirOK() ? bar(false, "This browser can't open folders. Use Chrome or Edge on the laptop.")
+    : VR.outStatus === 'on' ? bar(true, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· ${VR.sessions.filter(s => s.mode !== 'sampling').length} sessions</span> <button class="linkbtn" type="button" data-vr="pick-out">change</button>`)
+    : VR.outStatus === 'reconnect' ? bar(false, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· click to reconnect</span> <button class="btn" type="button" data-vr="re-out">Reconnect</button>`)
+    : bar(false, `<b>Camera data folder not connected.</b> <span class="note">Pick <b>C:\\TimeStudy\\output</b> once.</span> <button class="btn" type="button" data-vr="pick-out">Connect camera data</button>`);
+  html += VR.footStatus === 'on' ? bar(true, `<b>Footage:</b> ${esc(VR.foot.name)} <span class="note">· clips play from here</span> <button class="linkbtn" type="button" data-vr="pick-foot">change</button>`)
+    : VR.footStatus === 'reconnect' ? bar(false, `<b>Footage:</b> ${esc(VR.foot.name)} <span class="note">· plug in the drive, then reconnect</span> <button class="btn" type="button" data-vr="re-foot">Reconnect</button>`)
+    : bar(false, `<b>Footage folder not connected</b> <span class="note">(optional: without it you review from the photos). Pick the footage folder on the Seagate drive.</span> <button class="btn ghost" type="button" data-vr="pick-foot">Connect footage</button>`);
+  html += DBF.data ? bar(true, `<b>Answers:</b> saved in the database file <span class="note">· ${nAns} session${nAns !== 1 ? 's' : ''} with answers</span> `)
+    : bar(false, `<b>Answers need the database file.</b> <span class="note">Connect it on the Database tab first: every answer is saved there.</span>`);
+  html += '<input type="file" id="vr-ans-file" accept=".json,application/json" hidden>';
+  if (VR.err) html += `<p class="note" style="color:var(--bad)">${esc(VR.err)}</p>`;
+  $('vr-bars').innerHTML = html;
+  $('vr-bars').querySelectorAll('[data-vr]').forEach(b => b.onclick = () => { const a = b.dataset.vr;
+    if (a === 'pick-out') vrPick('out'); else if (a === 'pick-foot') vrPick('foot'); else if (a === 're-out') vrReconnect('out'); else if (a === 're-foot') vrReconnect('foot');
+    else if (a === 'import') $('vr-ans-file').click(); });
+  $('vr-ans-file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) vrImportAnswers(f); };
+
+  // sessions, by plant and department, newest first
+  let removed = []; try { removed = JSON.parse(localStorage.getItem('tag_gap_removed') || '[]') || []; } catch (e) {}
+  const gapS = VR.sessions.filter(s => s.mode !== 'sampling' && !removed.includes(s.reviewKey || s.id)), sampling = VR.sessions.filter(s => s.mode === 'sampling');
+  if (VR.outStatus !== 'on') { $('vr-list').innerHTML = ''; return; }
+  const groups = new Map();
+  gapS.forEach(s => { const k = s.plant + ' › ' + [...(s.groups || []), s.stream].join(' › '); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
+  let list = '';
+  [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([k, ss]) => {
+    list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th style="text-align:right">Answered</th><th style="text-align:right">Buckets saved</th><th></th></tr></thead><tbody>` +
+      ss.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(s => { const p = vrProgress(s), full = p.total && p.done >= p.total;
+        return `<tr data-open="${esc(s.id)}"><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc(s.process || '')}</td><td>${esc(s.duration || '')}</td>` +
+          `<td style="text-align:right;color:${full ? 'var(--good)' : 'inherit'};font-weight:700">${p.done} / ${p.total}</td><td style="text-align:right">${p.saved}</td><td style="text-align:right"><button class="btn" type="button">Open</button></td></tr>`; }).join('') +
+      `</tbody></table></div></div>`;
+  });
+  if (!gapS.length) list = '<p class="note">No camera sessions found in that folder yet.</p>';
+  if (removed.length) list += `<p class="note" style="margin-top:10px">${removed.length} session${removed.length !== 1 ? 's were' : ' was'} removed on the old Gap Review page and ${removed.length !== 1 ? 'are' : 'is'} hidden here too.</p>`;
+  if (sampling.length) list += `<p class="note" style="margin-top:10px">${sampling.length} Fab Tables work-sampling session${sampling.length !== 1 ? 's stay' : ' stays'} on the old Gap Review page for now.</p>`;
+  $('vr-list').innerHTML = list;
+  $('vr-list').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => vrOpenSession(tr.dataset.open));
+}
+vrStartup();
+
+/* ---------- Drag and drop: the database file, the answers file, the camera folder and the footage folder ----------
+   Easier than the pickers: drag any of them from File Explorer onto the app and it knows what it is. */
+(function(){
+  let over = null;
+  const showOver = on => { if (!over) { over = document.createElement('div'); over.className = 'dropover'; over.innerHTML = '<div>Drop it here</div>'; document.body.appendChild(over); } over.classList.toggle('on', on); };
+  const onOver = e => { if ([...(e.dataTransfer.types || [])].includes('Files')) { e.preventDefault(); showOver(true); } };
+  document.addEventListener('dragover', onOver);
+  document.addEventListener('dragleave', e => { if (!e.relatedTarget) showOver(false); });
+  // The Time Study and Video Review tabs are frames: catch drops inside them too (otherwise Edge just opens the file).
+  ['ts-frame', 'vr-frame'].forEach(id => { const fr = $(id); if (!fr) return;
+    const hook = () => { try { const d = fr.contentDocument; if (!d || d.__dropHooked) return; d.__dropHooked = true;
+      d.addEventListener('dragover', onOver); d.addEventListener('drop', e => onDrop(e)); } catch (e) {} };
+    fr.addEventListener('load', hook); hook(); });
+  document.addEventListener('drop', e => onDrop(e));
+  function onDrop(e){
+    if (![...(e.dataTransfer.types || [])].includes('Files')) return;
+    e.preventDefault(); showOver(false);
+    const items = [...e.dataTransfer.items].filter(i => i.kind === 'file');
+    const handles = items.map(i => (typeof i.getAsFileSystemHandle === 'function' ? i.getAsFileSystemHandle() : Promise.resolve(null)));   // must be asked for during the drop
+    Promise.all(handles).then(hs => hs.forEach(h => { if (h) useDropped(h).catch(err => toast(err.message)); }));
+  }
+  async function useDropped(h){
+    if (h.kind === 'directory') {
+      let isCam = false; try { await h.getFileHandle('sessions_manifest.json'); isCam = true; } catch (e) {}
+      if (isCam) { VR.out = h; VR.outStatus = 'on'; await idbSet('cam_out', h); show('vr'); await vrLoadSessions(); toast('Camera data connected: ' + h.name); }
+      else { VR.foot = h; VR.footStatus = 'on'; await idbSet('cam_foot', h); show('vr'); vrRender(); toast('Footage folder connected: ' + h.name); }
+      return;
     }
-    t = fe;
+    const f = await h.getFile();
+    let d = null; try { d = JSON.parse(await f.text()); } catch (e) {}
+    if (d && d.format === DB_FORMAT) {
+      let ok = false; try { ok = (await h.requestPermission({ mode: 'readwrite' })) === 'granted'; } catch (e) {}
+      if (!ok) { DBF.handle = h; DBF.name = h.name; DBF.status = 'reconnect'; await idbSet('dbFile', h); show('db'); renderDbFile(); toast('One more click: press Reconnect so the app can save to it.'); return; }
+      await useDbHandle(h, await readDbFile(h)); show('db');
+      toast(`Database file connected: ${DBF.data.cycles.length} timed cycles + ${DBF.data.excelHistory.length} Excel history rows.`);
+      return;
+    }
+    if (d && d.format === 'tag-gap-review-answers') { show('vr'); await vrImportAnswers(f); return; }
+    toast("That isn't the database file, the answers file, or a camera folder.");
   }
 })();
-segs.forEach(x => { if (x.k === 'gap') x.note = ''; });
-// leave a few ordinary afternoon gaps (bucket 2) unanswered for the demo
-segs.filter(x => x.k === 'gap' && x.s > clockSec(13, 10) && x.parts.length === 1 && x.parts[0].ans !== STUDY && x.parts[0].ans !== 'Scheduled Break')
-  .filter((x, i) => i === 1 || i === 4 || i === 7).forEach(x => { x.parts[0].ans = null; x.parts[0].pre = false; });
-segs.find(x => x.k === 'gap' && x.s === clockSec(12, 3)).note = 'Lunch, then the welder swaps to the next bucket.';
-let cut = clockSec(12, 41, 30);                  // END CYCLE HERE point
-const SHORT_BY_BUCKET = [2400, 1800];            // time between flagged gaps minus weld, summed (sample)
-const bk = [{ exported: false, id: null, form: null }, { exported: false, id: null, form: null }];
-let vrBucket = 0, selSeg = null, photoIdx = 0, driveOn = true;
-const range = bi => bi === 0 ? [0, cut] : [cut, END];
-const gapDone = g => g.parts.every(p => p.ans) && Math.abs(g.parts.reduce((s, p) => s + p.sec, 0) - g.sec) < 1;
-function bucketOf(seg){ return seg.s + seg.sec <= cut ? 0 : seg.s >= cut ? 1 : 'both'; }
-
-/* ---- stats for a bucket (clips the cut gap by time) ---- */
-function stats(bi){
-  const [b0, b1] = range(bi); const st = { runs: 0, by: {}, brk: 0, study: 0, open: 0, offSame: 0, offLeft: 0, offPending: 0, missed: 0, unanswered: 0, pre: 0 };
-  segs.forEach(x => {
-    const s0 = Math.max(b0, x.s), s1 = Math.min(b1, x.s + x.sec); if (s1 <= s0) return;
-    if (x.k === 'weld') { st.runs += s1 - s0; return; }
-    if (x.k === 'off') { const d = s1 - s0; if (!x.choice) { st.offPending += d; st.unanswered++; } else if (x.choice === 'same' || x.choice === 'fill') st.offSame += d; else st.offLeft += d; return; }
-    let acc = x.s, any = false;
-    x.parts.forEach(p => { const p0 = Math.max(acc, s0), p1 = Math.min(acc + p.sec, s1); acc += p.sec; if (p1 <= p0) return; const d = p1 - p0;
-      if (!p.ans) { st.open += d; any = true; return; } if (p.pre) st.pre++;
-      const tr = tierOf(p.ans); if (tr === 'break') st.brk += d; else if (tr === 'study') st.study += d; else if (tr === 'green') st.missed += d; else st.by[p.ans] = (st.by[p.ans] || 0) + d; });
-    if (any) st.unanswered++;
-  });
-  st.short = Math.min(SHORT_BY_BUCKET[bi], st.runs * 0.15);
-  st.weld = st.runs - st.short + st.missed;
-  st.nva = Object.values(st.by).reduce((a, v) => a + v, 0);
-  st.wall = b1 - b0;
-  // camera-off "same cycle": split in the proportions the camera saw
-  const seen = st.weld + st.short + st.nva || 1;
-  st.offVA = st.offSame * st.weld / seen; st.offNVA = st.offSame - st.offVA;
-  st.cycle = st.wall - st.brk - st.study - st.offLeft - st.offPending - st.open;
-  st.counted = st.wall - st.study - st.offLeft;   // the base for the percentages
-  return st;
-}
-
-/* ---- rendering ---- */
-function renderSessions(){
-  const s0 = stats(0), s1 = stats(1); const totalGaps = segs.filter(x => x.k !== 'weld').length;
-  const done = segs.filter(x => (x.k === 'gap' && gapDone(x)) || (x.k === 'off' && x.choice)).length;
-  const rows = [[`11/30 · 36" 120 · Weld`, '2 buckets', `${done} of ${totalGaps}`, Math.round(done / totalGaps * 100), true],
-    [`11/24 · 60" 330 · Weld`, '1 bucket', '54 of 54', 100], [`11/23 · 102-0806Q CTL · Weld`, '1 bucket', '31 of 31', 100], [`11/20 · 214-0215A Thumb · Bushing Weld`, '2 buckets', '40 of 49', 82]];
-  $('vr-sessions').innerHTML = `<tr><th>Session</th><th>Buckets</th><th>Gaps answered</th><th style="width:30%">Progress</th></tr>` + rows.map(r =>
-    `<tr class="${r[4] ? 'cur' : ''}"><td><b>${r[0]}</b>${r[4] ? ' <span class="tag warn">OPEN</span>' : ''}</td><td>${r[1]}</td><td>${r[2]}</td><td><div class="track mini-t"><div class="fill" style="width:${r[3]}%;background:${r[3] === 100 ? 'var(--green)' : 'var(--gold)'}"></div></div></td></tr>`).join('') +
-    `<tr><td colspan="4" class="note">+ 16 more sessions</td></tr>`;
-}
-function partColor(p){ if (!p.ans) return 'var(--gray)'; const t = tierOf(p.ans); return t === 'break' ? BREAK_COLOR : t === 'study' ? STUDY_COLOR : t === 'green' ? 'var(--green)' : 'var(--red)'; }
-function renderTimeline(){
-  const tl = $('vr-tl'); tl.innerHTML = '';
-  segs.forEach(x => {
-    const d = document.createElement('div'); const b = bucketOf(x);
-    d.className = 'seg ' + (x.k === 'weld' ? 'weld' : x.k === 'off' ? 'off' : 'gap') + (x === selSeg ? ' sel' : '') + (b !== 'both' && b !== vrBucket ? ' dim' : '');
-    d.style.left = (x.s / END * 100) + '%'; d.style.width = Math.max(.2, x.sec / END * 100 - .04) + '%';
-    if (x.k === 'gap') { let acc = 0; d.style.background = x.parts.length === 1 ? partColor(x.parts[0]) : 'linear-gradient(90deg,' + x.parts.map(p => { const a = acc / x.sec * 100; acc += p.sec; return `${partColor(p)} ${a}%,${partColor(p)} ${acc / x.sec * 100}%`; }).join(',') + ')'; }
-    if (x.k === 'off' && x.choice) d.classList.add('chosen');
-    if (x.k !== 'weld') { d.title = `${clk(x.s)} – ${clk(x.s + x.sec)}`; d.onclick = () => { vrBucket = b === 'both' ? vrBucket : b; pick(x); }; }
-    tl.appendChild(d);
-  });
-  const m = document.createElement('div'); m.className = 'marker'; m.style.left = (cut / END * 100) + '%';
-  m.innerHTML = `<span>${bk[0].exported ? '🔒 ' : ''}Bucket 1 ends ${clk(cut)}</span>`; tl.appendChild(m);
-}
-function renderBuckets(){
-  const preN = segs.filter(x => x.k === 'gap' && x.parts.some(p => p.pre && p.ans === 'Positioning Operator')).length;
-  $('vr-buckets').innerHTML = (preN ? `<span class="prepill badge">🤖 ${preN} pre-tagged Positioning Operator</span>` : '') + [0, 1].map(bi => { const st = stats(bi), [b0, b1] = range(bi);
-    return `<button type="button" class="${bi === vrBucket ? 'on' : ''}" data-b="${bi}">Bucket ${bi + 1} · ${clk(b0)} – ${clk(b1)}<em>${bk[bi].exported ? '✓ exported' : st.unanswered ? st.unanswered + ' to answer' : 'ready to export'}</em></button>`; }).join('');
-  $('vr-buckets').querySelectorAll('button').forEach(b => b.onclick = () => { vrBucket = +b.dataset.b; selSeg = null; renderVr(); });
-}
-function pick(x){ selSeg = x; photoIdx = 0; renderVr(); }
-/* ---- loaded footage: a real video file from this laptop, played in place (never uploaded) ---- */
-const vid = document.createElement('video');
-vid.controls = true; vid.preload = 'metadata'; vid.playsInline = true;
-let vidURL = null, lastSeek = null;
-function vidStart(){ const v = ($('vr-vstart').value || '06:56:00').split(':').map(Number); return clockSec(v[0] || 0, v[1] || 0, v[2] || 0); }
-function showVid(m){ if (!m.contains(vid)) { m.innerHTML = ''; m.appendChild(vid); } m.className = 'media hasvid'; }
-vid.addEventListener('loadedmetadata', () => { lastSeek = null; renderMedia(); });
-vid.addEventListener('error', () => { if (vidURL) toast("This browser can't play that video format. MP4 (H.264) works best."); });
-function photoTimes(x){ return [0, 1, 2, 3, 4].map(i => x.s + Math.round(x.sec * (i + .5) / 5)); }
-function renderMedia(){
-  const m = $('vr-media'), strip = $('vr-strip'), vn = $('vr-vnote');
-  vn.textContent = '';
-  if (!selSeg && vidURL) { showVid(m); vn.textContent = 'Video loaded. Click a gap on the timeline to jump to it.'; strip.innerHTML = ''; lastSeek = null; return; }
-  if (selSeg && selSeg.k === 'off' && vidURL) { vid.pause(); lastSeek = null; }
-  if (!selSeg) { m.className = 'media'; m.innerHTML = '<span>Pick a gap to see it</span>'; strip.innerHTML = ''; return; }
-  if (selSeg.k === 'off') { m.className = 'media'; m.innerHTML = '<span>The camera was off here, so there\'s no footage.<br><small>Choose what happened below.</small></span>'; strip.innerHTML = ''; return; }
-  const ts = photoTimes(selSeg);
-  strip.innerHTML = ts.map((t, i) => `<button type="button" class="thumb ${i === photoIdx ? 'on' : ''}" data-i="${i}">${clk(t).replace(/:\d\d (AM|PM)/, ' $1')}</button>`).join('');
-  strip.querySelectorAll('.thumb').forEach(b => b.onclick = () => { photoIdx = +b.dataset.i; renderMedia(); });
-  if (vidURL) {
-    showVid(m);
-    const at = ts[photoIdx] - vidStart(), key = selSeg.s + '|' + photoIdx, dur = vid.duration;
-    if (isFinite(dur) && (at < 0 || at > dur)) { vid.pause(); lastSeek = key;
-      vn.innerHTML = `<span style="color:var(--bad)">${clk(ts[photoIdx])} isn't in this video. It covers ${clk(vidStart())} – ${clk(vidStart() + dur)}. Check "Video starts at".</span>`; return; }
-    vn.textContent = `Playing from ${clk(ts[photoIdx])} (${mmss(Math.max(0, at))} into the video) · point ${photoIdx + 1} of 5 in this gap, ← → to step`;
-    if (key !== lastSeek && vid.readyState >= 1) { lastSeek = key; vid.currentTime = Math.max(0, at); vid.play().catch(() => {}); }
-    return;
-  }
-  m.className = 'media' + (driveOn ? ' video' : '');
-  m.innerHTML = driveOn ? `<div class="play">&#9654;</div><span>Playing the clip from ${clk(ts[photoIdx])}<br><small>Photo ${photoIdx + 1} of 5 · ← → to step through photos</small></span>`
-                        : `<span>Photo ${photoIdx + 1} of 5 at ${clk(ts[photoIdx])}<br><small>Footage drive not plugged in, so photos only</small></span>`;
-}
-function renderQuestion(){
-  const q = $('vr-q'), pre = $('vr-pre'), parts = $('vr-parts'), off = $('vr-off'), area = $('vr-answer-area');
-  pre.innerHTML = ''; parts.innerHTML = ''; off.innerHTML = '';
-  if (!selSeg) { q.textContent = 'Click a gap on the timeline.'; area.style.display = ''; return; }
-  if (selSeg.k === 'off') {
-    area.style.display = 'none';
-    q.innerHTML = `<b>Camera off</b> ${clk(selSeg.s)} – ${clk(selSeg.s + selSeg.sec)} (${mmss(selSeg.sec)}). What happened while it was off?`;
-    const opts = [['same', 'Same cycle', 'Time stays in the bucket. Scheduled break minutes become Break, and the rest is split in the proportions the camera saw.'],
-      ['new', 'New cycle started while off', 'A bucket boundary. In the real app this ends the bucket here; the mock shows it as left out.'],
-      ['left', 'Left out', 'Not counted at all.'], ['fill', 'Fill in what happened', 'Answer it in parts like a gap (counted in the mock like Same cycle).']];
-    off.innerHTML = `<div class="offopts">${opts.map(o => `<button type="button" class="${selSeg.choice === o[0] ? 'on' : ''}" data-c="${o[0]}"><b>${o[1]}</b><span>${o[2]}</span></button>`).join('')}</div>`;
-    off.querySelectorAll('button').forEach(b => b.onclick = () => { if (bk[vrBucket].exported) { toast('That bucket is already exported and locked.'); return; } selSeg.choice = b.dataset.c; renderVr(); });
-    return;
-  }
-  area.style.display = '';
-  const g = selSeg, b = bucketOf(g);
-  q.innerHTML = `${clk(g.s)} – ${clk(g.s + g.sec)} · <b>${mmss(g.sec)}</b> with no welding. What was happening?` + (g.note ? `<div class="note">Note: ${esc(g.note)}</div>` : '');
-  // Like the real app: a pre-tag counts as an answer. No confirm step; the pill only goes away when the answer is changed.
-  if (g.parts.some(p => p.pre && p.ans === 'Positioning Operator')) pre.innerHTML = `<span class="prepill">🤖 Pre-tagged Positioning Operator</span> <span class="note">Short stop where the part didn't move. Pick another answer to change it.</span>`;
-  let acc = g.s;
-  parts.innerHTML = g.parts.length === 1 && b !== 'both' ? '' : `<div class="parts">` + g.parts.map((p, i) => { const p0 = acc; acc += p.sec;
-      const locked = bk[0].exported && p0 + p.sec <= cut;
-      return `<div class="part ${p.ans ? '' : 'open'}"><span class="pn">Part ${i + 1}</span><span class="pt">${clk(p0).replace(/ (AM|PM)/, '')}–${clk(p0 + p.sec)}</span>
-        ${i < g.parts.length - 1 ? `<input type="number" min="5" step="5" value="${p.sec}" data-i="${i}" ${locked ? 'disabled' : ''} aria-label="Part ${i + 1} seconds">` : `<span class="note">the rest</span>`}
-        <b class="pa">${locked ? '✓ Exported with the last bucket · ' : ''}${p.ans ? esc(p.ans) : 'not answered'}</b>${locked ? '' : `<button type="button" class="px" data-i="${i}" title="Remove this part">&times;</button>`}</div>`; }).join('') + `</div>`;
-  parts.querySelectorAll('input').forEach(inp => inp.onchange = () => { const i = +inp.dataset.i, ps = g.parts;
-    const others = ps.reduce((s, p, j) => s + (j !== i && j !== ps.length - 1 ? p.sec : 0), 0);
-    const v = Number(inp.value) || 5; if (v > g.sec - others - 5) { toast('The parts add up to more than the gap. Make that part shorter.'); renderVr(); return; }
-    ps[i].sec = Math.max(5, v); ps[ps.length - 1].sec = g.sec - ps.slice(0, -1).reduce((s, p) => s + p.sec, 0); renderVr(); });
-  parts.querySelectorAll('.px').forEach(x => x.onclick = () => { const i = +x.dataset.i; if (g.parts.length < 2) return; const gone = g.parts.splice(i, 1)[0]; g.parts[Math.max(0, i - 1)].sec += gone.sec; renderVr(); });
-}
-function renderCut(){
-  const box = $('vr-cut');
-  if (!selSeg || selSeg.k !== 'gap') { box.innerHTML = ''; return; }
-  const g = selSeg, locked = bk[0].exported;
-  const inGap = cut > g.s && cut < g.s + g.sec;
-  box.innerHTML = locked ? (inGap ? `<div class="note">🔒 Bucket 1 ended here at ${clk(cut)} and is exported, so this point is locked.</div>` : '')
-    : `<div class="cutrow"><button type="button" class="btn ghost" id="vr-endhere">End cycle here (E)</button><label class="note">at <input type="range" id="vr-cutpos" min="${g.s + 5}" max="${g.s + g.sec - 5}" step="5" value="${inGap ? cut : g.s + Math.round(g.sec / 2)}"> <b id="vr-cutlbl"></b></label></div>
-       <div class="note">Pick the second the next bucket shows up in the clip. That gap's time is split between the two buckets.</div>`;
-  const r = $('vr-cutpos'), l = $('vr-cutlbl'); if (r) { const upd = () => l.textContent = clk(+r.value); r.oninput = upd; upd(); }
-  const e = $('vr-endhere'); if (e) e.onclick = endHere;
-}
-function endHere(){
-  if (!selSeg || selSeg.k !== 'gap') { toast('Pick the gap where the next bucket shows up first.'); return; }
-  if (bk[0].exported) { toast('Bucket 1 is already exported, so its end point is locked.'); return; }
-  const r = $('vr-cutpos'); const at = r ? +r.value : selSeg.s + Math.round(selSeg.sec / 2);
-  // split that gap's parts at the cut so each bucket owns its own piece
-  let acc = selSeg.s; const np = [];
-  selSeg.parts.forEach(p => { const p0 = acc, p1 = acc + p.sec; acc = p1;
-    if (at > p0 && at < p1) { np.push({ ...p, sec: at - p0 }); np.push({ ...p, sec: p1 - at }); } else np.push(p); });
-  selSeg.parts = np; cut = at; toast(`Bucket 1 now ends at ${clk(cut)}. Bucket 2 starts there.`); renderVr();
-}
-function fillAns(name){
-  if (!selSeg || selSeg.k !== 'gap') { toast('Click a gap on the timeline first.'); return; }
-  if (bk[vrBucket].exported && bucketOf(selSeg) === vrBucket) { toast('That bucket is already exported and locked.'); return; }
-  let acc = selSeg.s;
-  const p = selSeg.parts.find(x => { const p0 = acc; acc += x.sec; return !x.ans && !(bk[0].exported && p0 + x.sec <= cut); })
-         || (selSeg.parts.length === 1 ? selSeg.parts[0] : null);
-  if (!p) { toast('Every part already has an answer. Click × on a part to redo it.'); return; }
-  p.ans = name; p.pre = false;
-  if (gapDone(selSeg)) { const nx = nextOpen(); if (nx) { vrBucket = bucketOf(nx) === 'both' ? vrBucket : bucketOf(nx); selSeg = nx; photoIdx = 0; } }
-  renderVr();
-}
-function nextOpen(){ const after = segs.filter(x => x.k !== 'weld' && x.s >= (selSeg ? selSeg.s : 0)); const all = after.concat(segs);
-  return all.find(x => (x.k === 'gap' && !gapDone(x)) || (x.k === 'off' && !x.choice)); }
-function renderAnswers(){
-  const list = answerList();
-  $('vr-ans').innerHTML = quickNow().map((n, i) => `<button type="button" class="${tierOf(n) === 'break' ? 'brk' : ''}" data-a="${esc(n)}"><kbd>${i + 1}</kbd> ${esc(n)}</button>`).join('') +
-    `<button type="button" class="study" data-a="${STUDY}">Nobody on the part (not timed)</button>`;
-  $('vr-ans').querySelectorAll('button').forEach(b => b.onclick = () => fillAns(b.dataset.a));
-  $('vr-more').innerHTML = '<option value="">More choices…</option>' + list.filter(x => !quickNow().includes(x.name)).map(x => `<option>${esc(x.name)}</option>`).join('');
-}
-$('vr-more').onchange = () => { const v = $('vr-more').value; $('vr-more').value = ''; if (v) fillAns(v); };
-$('vr-split').onclick = () => { if (!selSeg || selSeg.k !== 'gap') { toast('Click a gap first, then split it.'); return; }
-  const last = selSeg.parts[selSeg.parts.length - 1]; if (last.sec < 20) { toast('That part is too short to split again.'); return; }
-  const half = Math.round(last.sec / 2 / 5) * 5; last.sec -= half; selSeg.parts.push({ sec: half, ans: null, pre: false }); renderVr(); };
-$('vr-next').onclick = () => { const nx = nextOpen(); if (!nx) { toast('Every gap in this session is answered.'); return; } const b = bucketOf(nx); if (b !== 'both') vrBucket = b; pick(nx); };
-$('vr-drive-on').onclick = () => { driveOn = true; $('vr-drive-on').classList.add('on'); $('vr-drive-off').classList.remove('on'); renderMedia(); };
-$('vr-drive-off').onclick = () => { driveOn = false; $('vr-drive-off').classList.add('on'); $('vr-drive-on').classList.remove('on'); renderMedia(); };
-function loadVid(f){
-  if (!f) return;
-  if (!/^video\//.test(f.type) && !/\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name)) { toast("That isn't a video file."); return; }
-  if (vidURL) URL.revokeObjectURL(vidURL);
-  vidURL = URL.createObjectURL(f); vid.src = vidURL; lastSeek = null;
-  const sz = f.size >= 1e9 ? (f.size / 1e9).toFixed(2) + ' GB' : Math.round(f.size / 1e6) + ' MB';
-  $('vr-file-name').textContent = `${f.name} (${sz})`; $('vr-file-clear').hidden = false;
-  renderMedia(); toast('Video loaded. It plays from this laptop and is not uploaded anywhere.');
-}
-$('vr-file').onchange = e => { loadVid(e.target.files[0]); e.target.value = ''; };
-$('vr-file-clear').onclick = () => { if (vidURL) URL.revokeObjectURL(vidURL); vidURL = null; vid.pause(); vid.removeAttribute('src'); vid.load(); lastSeek = null;
-  $('vr-file-name').textContent = 'No video loaded (or drag one onto the player)'; $('vr-file-clear').hidden = true; renderMedia(); };
-$('vr-vstart').onchange = () => { lastSeek = null; renderMedia(); };
-(function(){ const m = $('vr-media');
-  m.addEventListener('dragover', e => { e.preventDefault(); m.classList.add('dragover'); });
-  m.addEventListener('dragleave', () => m.classList.remove('dragover'));
-  m.addEventListener('drop', e => { e.preventDefault(); m.classList.remove('dragover'); loadVid(e.dataTransfer.files[0]); });
-})();
-
-function renderSummary(){
-  const st = stats(vrBucket), [b0, b1] = range(vrBucket);
-  $('vr-sum-title').textContent = `Bucket ${vrBucket + 1} · ${clk(b0)} – ${clk(b1)}`;
-  const base = st.counted || 1;
-  const parts = [['Value Added (welding)', st.weld + st.offVA, 'var(--green)'], ['Non-Value Added', st.nva + st.short + st.offNVA, 'var(--red)'],
-    ['Scheduled Break', st.brk, BREAK_COLOR], ['Not answered yet', st.open + st.offPending, 'var(--gray)']];
-  $('vr-bar').innerHTML = parts.map(p => `<div style="width:${p[1] / base * 100}%;background:${p[2]}"></div>`).join('');
-  $('vr-legend').innerHTML = parts.filter(p => p[1] > 0).map(p => `<span><span class="dot" style="background:${p[2]}"></span>${p[0]} <b>${(p[1] / base * 100).toFixed(1)}%</b></span>`).join('');
-  const line = (k, v, cls = '') => `<div class="row ${cls}"><span>${k}</span><b>${v}</b></div>`;
-  $('vr-rows').innerHTML = line('Welding (arc seen by camera)', hm(st.weld - st.missed)) + (st.missed ? line(esc(MISSED), hm(st.missed)) : '') + line(esc(SHORT), hm(st.short)) +
-    Object.entries(st.by).sort((a, c) => c[1] - a[1]).map(([k, v]) => line(esc(k), hm(v))).join('') +
-    (st.offSame ? line('Camera off, counted (same cycle)', hm(st.offSame)) : '') +
-    line('<span class="note">Bucket time</span>', hm(st.wall)) + line('<span class="note">Minus scheduled breaks</span>', '&minus;' + hm(st.brk)) +
-    (st.study ? line('<span class="note">Minus nobody on the part (Study Pause, kept in the file)</span>', '&minus;' + hm(st.study)) : '') +
-    (st.offLeft ? line('<span class="note">Minus camera-off time left out</span>', '&minus;' + hm(st.offLeft)) : '') +
-    line('<b>Cycle time for this bucket</b>', hm(st.cycle + (st.open + st.offPending)), 'total') +
-    (st.unanswered ? line(`${st.unanswered} gap${st.unanswered > 1 ? 's' : ''} still to answer`, "can't export yet", 'warnrow') : '') +
-    (st.pre ? line(`🤖 ${st.pre} pre-tagged Positioning Operator (left as the pipeline set them)`, 'counted as answers', 'prerow') : '');
-}
-/* ---- export details per bucket ---- */
-let videoOperator = 'Levi', reviewer = 'Chase';
-function defaultForm(bi){ const prev = bi > 0 ? bk[bi - 1].form : null;
-  return prev ? { ...prev, opOverride: '' } : { step: 'Weld', frame: '120X2', width: '36', part: '', noPart: false, toothType: 'B8', teeth: '5', earType: '', opOverride: '' }; }
-function renderForm(){
-  const f = bk[vrBucket].form || (bk[vrBucket].form = defaultForm(vrBucket));
-  const a = app(); const steps = (a && a.PROCESSES_BY_STREAM && a.PROCESSES_BY_STREAM['Large Bucket']) || ['Weld'];
-  const lock = bk[vrBucket].exported ? 'disabled' : '';
-  $('vr-exp-title').textContent = `Export bucket ${vrBucket + 1}` + (bk[vrBucket].exported ? ' (exported, locked)' : '');
-  $('vr-form').innerHTML = `
-    <label>Step<select id="ef-step" ${lock}>${steps.map(s => `<option ${s === f.step ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>
-    <label>Frame #<input id="ef-frame" value="${esc(f.frame)}" ${lock}></label><label>Frame width<input id="ef-width" value="${esc(f.width)}" ${lock}></label>
-    <label>Part # (or frame above)<input id="ef-part" value="${esc(f.part)}" ${lock}></label>
-    <label class="chk"><input type="checkbox" id="ef-nopart" ${f.noPart ? 'checked' : ''} ${lock}> No part # on this one</label>
-    <label>Tooth type<input id="ef-tt" value="${esc(f.toothType)}" ${lock}></label><label># of teeth<input id="ef-teeth" value="${esc(f.teeth)}" ${lock}></label><label>Ear type<input id="ef-ear" value="${esc(f.earType)}" ${lock}></label>
-    <label>Operator (whole video)<input id="ef-op" value="${esc(videoOperator)}"></label><label>Operator for this bucket only<input id="ef-opo" placeholder="leave blank to use the video's" value="${esc(f.opOverride)}" ${lock}></label>
-    <label>Reviewer<input id="ef-rev" value="${esc(reviewer)}"></label>
-    <div class="note full">Saved as observer "Gap Review (camera) - ${esc(reviewer)}". Each gap's note goes on that gap's element (the first part on a split). The header Notes column stays blank for you. File name ends in _CAM_&lt;stamp&gt;.xlsx.</div>`;
-  const bind = (id, k) => { const el = $(id); el.oninput = el.onchange = () => { f[k] = el.type === 'checkbox' ? el.checked : el.value; }; };
-  bind('ef-step', 'step'); bind('ef-frame', 'frame'); bind('ef-width', 'width'); bind('ef-part', 'part'); bind('ef-nopart', 'noPart'); bind('ef-tt', 'toothType'); bind('ef-teeth', 'teeth'); bind('ef-ear', 'earType'); bind('ef-opo', 'opOverride');
-  $('ef-op').oninput = () => { videoOperator = $('ef-op').value; }; $('ef-rev').oninput = () => { reviewer = $('ef-rev').value; };
-}
-function exportBucket(){
-  const bi = vrBucket, st = stats(bi), f = bk[bi].form || (bk[bi].form = defaultForm(bi));
-  if (bk[bi].exported) { toast(`Bucket ${bi + 1} is already exported (${bk[bi].id}). Same ID, so it isn't added twice.`); return; }
-  if (st.unanswered) { $('vr-export-msg').innerHTML = `<span style="color:var(--bad)">✕ Bucket ${bi + 1} has ${st.unanswered} gap${st.unanswered > 1 ? 's' : ''} still to answer.</span> <button type="button" class="linkbtn" id="vr-goto">Go to the next one</button>`;
-    $('vr-goto').onclick = () => $('vr-next').click(); return; }
-  const key = f.part ? f.part : (f.frame ? `${f.frame} / ${f.width}` : '');
-  if (!key && !f.noPart) { $('vr-export-msg').innerHTML = '<span style="color:var(--bad)">✕ Add a part # or frame #, or tick "No part # on this one". Otherwise this bucket is left out.</span>'; return; }
-  const [b0] = range(bi); const id = `CAM-${SES.id}-${idClock(b0)}`;
-  const els = [{ name: 'Weld', tier: 'green', sec: st.weld + st.offVA }, { name: SHORT, tier: 'red', sec: st.short },
-    ...Object.entries(st.by).map(([n, v]) => ({ name: n, tier: 'red', sec: v })), ...(st.offNVA ? [{ name: 'Camera off (same cycle)', tier: 'red', sec: st.offNVA }] : []),
-    ...(st.brk ? [{ name: 'Scheduled Break', tier: 'break', sec: st.brk }] : []), ...(st.study ? [{ name: STUDY, tier: 'red', sec: st.study }] : [])];
-  const t = Date.now();
-  const [fr, wd] = f.part ? ['', ''] : [f.frame, f.width];
-  extraIds.add(id);
-  extraBuckets.push({ _id: id, _src: 'cam', id: 0, plant: 'Plant 1', stream: 'Large Bucket', startTs: t, sealed: true, observerName: `Gap Review (camera) - ${reviewer}`,
-    header: { process: f.step, frameNumber: fr, frameWidth: wd, partNumber: f.part, operator: f.opOverride || videoOperator, numObservations: '1', toothType: f.toothType, numTeeth: f.teeth, earType: f.earType, quantity: '' },
-    elements: els.filter(e => e.sec > 0).map(e => ({ name: e.name, tier: e.tier, startTs: t, endTs: t + e.sec * 1000, durationSec: Math.round(e.sec), note: '' })) });
-  bk[bi].exported = true; bk[bi].id = id;
-  $('vr-export-msg').innerHTML = `✓ Bucket ${bi + 1} exported as ${id} (${hm(st.cycle)}) · file …_CAM_${idClock(b0)}.xlsx`;
-  if (bi === 0) { vrBucket = 1; bk[1].form = defaultForm(1); selSeg = null; toast(`Bucket 1 exported and locked. Bucket 2's details are filled in from bucket 1. Check them, then keep going.`); }
-  else toast('Bucket 2 exported. Both buckets are on the Database tab as separate cycles.');
-  renderVr(); renderDbAll();
-}
-$('vr-export').onclick = exportBucket;
-document.addEventListener('keydown', e => {
-  if (!document.querySelector('#v-vr.active') || /INPUT|SELECT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
-  if (/^[1-6]$/.test(e.key)) { { const q = quickNow()[+e.key - 1]; if (q) fillAns(q); }; e.preventDefault(); }
-  else if (e.key === 'e' || e.key === 'E') { endHere(); e.preventDefault(); }
-  else if (e.key === 'x' || e.key === 'X') { exportBucket(); e.preventDefault(); }
-  else if (e.key === 'n' || e.key === 'N') { $('vr-next').click(); e.preventDefault(); }
-  else if (e.key === 'ArrowRight' && selSeg) { photoIdx = Math.min(4, photoIdx + 1); renderMedia(); e.preventDefault(); }
-  else if (e.key === 'ArrowLeft' && selSeg) { photoIdx = Math.max(0, photoIdx - 1); renderMedia(); e.preventDefault(); }
-});
-function renderVr(){ renderSessions(); renderBuckets(); renderTimeline(); renderMedia(); renderQuestion(); renderCut(); renderSummary(); renderForm(); }
-renderAnswers(); renderVr();
-$('ts-frame').addEventListener('load', () => setTimeout(() => { ANS = null; renderAnswers(); renderVr(); }, 1600));
 
 /* ---------- Light / Dark (one switch for the whole app, shared with the Time Study tab) ---------- */
 const THEME_KEY = 'tagTimeStudy_theme';   // same key Adam's Time Study screens use
@@ -1487,6 +1415,7 @@ function applyTheme(t, fromApp){
   $('th-light').innerHTML = t === 'dark' ? '&#9728; Light mode' : '&#127769; Dark mode'; $('th-light').title = 'Switch every tab to ' + (t === 'dark' ? 'light' : 'dark') + ' mode';
   try { localStorage.setItem(THEME_KEY, t); } catch (e) {}
   if (!fromApp) { try { const w = $('ts-frame').contentWindow; if (w && w.__origSetTheme) w.__origSetTheme(t); } catch (e) {} }
+  try { const v = $('vr-frame') && $('vr-frame').contentDocument; if (v && v.documentElement) v.documentElement.setAttribute('data-theme', t); } catch (e) {}   // Video Review session
 }
 $('th-light').onclick = () => applyTheme(theme === 'dark' ? 'light' : 'dark'); $('th-dark').onclick = () => applyTheme('dark');
 

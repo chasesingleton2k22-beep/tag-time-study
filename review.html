@@ -1,0 +1,2869 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Video Review</title>
+<style>
+
+/* Operator up front (Chase, 2026-11-04) */
+.opbox{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:12px 0 4px}
+.opbox label{font-weight:700;display:flex;align-items:center;gap:8px}
+.opbox input{font:inherit;font-weight:600;padding:6px 10px;border-radius:8px;border:1.5px solid #e6b020;min-width:220px}
+.opbox .opnote{font-size:12.5px;opacity:.8}
+*{box-sizing:border-box}
+:root{
+  --bg:#eef1f6; --panel:#ffffff; --panel2:#f7f9fc; --ink:#111827; --muted:#5b6472;
+  --line:#dde2ea; --accent:#1565c0; --navy:#091d44; --navy2:#1b3f85; --gold:#ffd54f;
+  --warn:#b54708; --warn-bg:#fff6ed;
+  --high:#b42318; --high-bg:#fef3f2; --mid:#b54708; --mid-bg:#fffaeb;
+  --low:#067647; --low-bg:#ecfdf3;
+  --shadow:0 1px 2px rgba(9,29,68,.05), 0 8px 24px -10px rgba(9,29,68,.16);
+  --shadow-lg:0 4px 10px rgba(9,29,68,.07), 0 20px 40px -16px rgba(9,29,68,.25);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0b0f17; --panel:#151b26; --panel2:#1a2130; --ink:#e6e9ee; --muted:#9aa4b2;
+    --line:#2a3342; --accent:#5aa2ff; --warn:#f79009; --warn-bg:#2b1d0e;
+    --high:#f97066; --high-bg:#2d1513; --mid:#fdb022; --mid-bg:#2b1f0c;
+    --low:#47cd89; --low-bg:#0d2a1c;
+    --shadow:0 1px 2px rgba(0,0,0,.3), 0 8px 24px -8px rgba(0,0,0,.5);
+    --shadow-lg:0 4px 10px rgba(0,0,0,.35), 0 24px 48px -16px rgba(0,0,0,.6);
+  }
+}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+  -webkit-font-smoothing:antialiased}
+button{font-family:inherit}
+.topbar{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;
+  box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.topbar-in{max-width:1180px;margin:0 auto;padding:9px 16px;display:flex;align-items:center;gap:12px}
+.logo{background:#fff;border-radius:8px;padding:4px 9px;display:flex;align-items:center;height:36px}
+.logo img{height:26px;display:block}
+.ci{font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);line-height:1.2}
+.ci span{display:block;color:#fff;letter-spacing:.02em;text-transform:none;font-size:14px;font-weight:700}
+.tb-sp{flex:1}
+.tbtn{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.22);color:#fff;
+  border-radius:99px;padding:7px 14px;font-size:13.5px;font-weight:650;cursor:pointer;
+  text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.tbtn:hover{background:rgba(255,255,255,.2)}
+.tbtn.round{width:36px;height:36px;padding:0;justify-content:center;font-size:17px}
+.menu{position:relative}
+.menu summary{list-style:none}
+.menu summary::-webkit-details-marker{display:none}
+.menu-pop{position:absolute;right:0;top:44px;background:var(--panel);color:var(--ink);
+  border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow-lg);
+  min-width:250px;padding:6px;z-index:30}
+.menu-pop button{display:block;width:100%;text-align:left;background:none;border:0;
+  padding:10px 12px;border-radius:8px;font-size:14px;color:var(--ink);cursor:pointer}
+.menu-pop button:hover{background:var(--panel2)}
+.menu-pop hr{border:0;border-top:1px solid var(--line);margin:5px 0}
+.menu-pop .danger{color:var(--high)}
+@media(max-width:640px){.ci span{display:none}.tbtn .lbl{display:none}.hero h1{font-size:21px}.hero{padding:18px}}
+.tbtn{flex-shrink:0}
+
+.wrap{max-width:1180px;margin:0 auto;padding:22px 16px 110px}
+.hero{background:linear-gradient(135deg,var(--navy) 0%,var(--navy2) 100%);
+  border-radius:18px;padding:24px 26px 20px;margin:0 0 18px;color:#fff;
+  box-shadow:var(--shadow-lg);border-bottom:4px solid var(--gold)}
+.hero h1{font-size:27px;margin:0 0 2px;font-weight:800;letter-spacing:-.01em}
+.hero .sub{color:rgba(255,255,255,.85);margin:0;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.chip{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);
+  border-radius:99px;padding:5px 12px;font-size:13px;font-weight:600;cursor:default}
+.chip.warn{background:rgba(255,213,79,.18);border-color:var(--gold);color:var(--gold)}
+.chip[title]{cursor:help}
+.progress-track{height:6px;background:rgba(255,255,255,.2);border-radius:99px;
+  margin-top:16px;overflow:hidden}
+.progress-fill{height:100%;background:var(--gold);border-radius:99px;width:0%;transition:width .35s ease}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:16px 18px;margin:0 0 18px;box-shadow:var(--shadow)}
+.ph{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.ph h2{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);margin:0;font-weight:700}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12.5px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.tl{position:relative;height:46px;border-radius:8px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.tl .seg{position:absolute;top:0;bottom:0}
+.tl .foot{background:#43a04755}
+.tl .g{cursor:pointer;min-width:3px;border-left:1px solid var(--panel);border-right:1px solid var(--panel)}
+.tl .g:hover{filter:brightness(1.15);outline:2px solid var(--ink);z-index:2}
+.tl .off{background:repeating-linear-gradient(45deg,#5b6472 0 6px,#8a94a6 6px 12px);cursor:pointer}
+.tl-ticks{position:relative;height:18px;font-size:11.5px;color:var(--muted)}
+.tl-ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0 0 18px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;box-shadow:var(--shadow)}
+.stat .n{font-size:23px;font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.stat .l{color:var(--muted);font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;font-weight:600}
+
+.thead{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:12px}
+.tlabel{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+.tbig{font-size:32px;font-weight:800;color:#1e88e5;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1.1}
+.tsub{font-size:14px;color:var(--muted)}
+.tsub b{color:var(--ink)}
+.tierbar{display:flex;height:14px;border-radius:99px;overflow:hidden;background:var(--panel2);margin:4px 0 8px}
+.tierbar div{height:100%}
+.tierkey{display:flex;gap:16px;flex-wrap:wrap;font-size:13px;margin-bottom:10px}
+.tierkey b{font-variant-numeric:tabular-nums}
+.tierkey i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.trow{display:grid;grid-template-columns:12px 1fr auto auto auto;gap:12px;
+  align-items:center;padding:6px 0;font-size:14px;font-variant-numeric:tabular-nums}
+.trow+.trow{border-top:1px dashed var(--line)}
+.tdot{width:10px;height:10px;border-radius:3px}
+.tname{font-weight:600}
+.tn{color:var(--muted);font-size:12.5px}
+.tt{font-weight:700;min-width:64px;text-align:right}
+.tp{color:var(--muted);font-size:12.5px;min-width:96px;text-align:right}
+.tmuted .tname,.tmuted .tt{color:var(--muted);font-weight:500}
+.ttotal{margin-top:8px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}
+.ttotal b{color:var(--ink);font-size:15px}
+@media(max-width:560px){.trow{grid-template-columns:12px 1fr auto auto}.tp{display:none}}
+
+.toolbar-row{display:flex;justify-content:space-between;align-items:center;
+  gap:14px;flex-wrap:wrap;margin:0 0 14px;font-size:13.5px}
+.toggle{display:flex;align-items:center;gap:7px;cursor:pointer;font-weight:600}
+.toggle input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+body.hide-done .gap.done{display:none}
+
+.gap{background:var(--panel);border:1px solid var(--line);border-radius:16px;
+  padding:18px 18px 14px;margin:0 0 18px;box-shadow:var(--shadow);
+  transition:opacity .2s ease,box-shadow .2s ease}
+.gap.done{opacity:.62}
+.gap.done:hover{opacity:1}
+.gap.cam-off{border-style:dashed;border-width:2px;border-color:#8a94a6}
+.gap.jump-target{outline:3px solid var(--gold);outline-offset:3px}
+.ghead{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:8px}
+.gnum{font-size:19px;font-weight:800;letter-spacing:-.01em;margin-right:10px}
+.gclock{color:var(--muted);font-size:14.5px;font-weight:600}
+.gdlab{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin-right:8px;vertical-align:3px}
+.gdur{font-size:22px;font-weight:800;color:var(--accent);white-space:nowrap;
+  font-family:ui-monospace,Consolas,monospace}
+.gpills{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+.pill{display:inline-block;padding:3px 11px;border-radius:99px;font-size:12px;font-weight:700;border:1px solid}
+.pill.high{color:var(--high);background:var(--high-bg);border-color:var(--high)}
+.pill.mid{color:var(--mid);background:var(--mid-bg);border-color:var(--mid)}
+.pill.low{color:var(--low);background:var(--low-bg);border-color:var(--low)}
+.pill.unknown{color:var(--muted);background:var(--panel2);border-color:var(--line)}
+.pill.brk{color:var(--low);background:var(--low-bg);border-color:var(--low)}
+.pill.auto{display:none;color:#1e88e5;background:rgba(30,136,229,.1);border-color:#1e88e5}
+.gap.auto .pill.auto{display:inline-block}
+.gnote{font-size:13.5px;color:var(--warn);margin:0 0 8px}
+
+.filmstrip{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 12px;margin:6px 0 4px;scroll-snap-type:x proximity}
+.fframe{flex:0 0 auto;width:min(360px,78vw);border:1px solid var(--line);border-radius:10px;
+  overflow:hidden;background:var(--panel2);scroll-snap-align:start}
+.fframe{position:relative}
+.fframe img{width:100%;display:block;cursor:zoom-in;aspect-ratio:16/9;object-fit:cover}
+.fplay{position:absolute;right:8px;top:8px;width:40px;height:40px;border-radius:50%;border:2px solid #fff;
+  background:rgba(21,101,192,.85);color:#fff;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.fplay:hover{background:#1565c0;transform:scale(1.08)}
+.fframe .cap{padding:5px 9px;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fmarker{flex:0 0 auto;width:22px;display:flex;align-items:center;justify-content:center;color:var(--line);font-size:16px}
+.fmarker.hot{color:var(--mid);font-weight:800;font-size:20px;text-shadow:0 0 10px var(--mid)}
+.frames{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:6px 0 10px}
+@media(max-width:720px){.frames{grid-template-columns:1fr}}
+.frame{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
+.frame img{width:100%;display:block;cursor:zoom-in}
+.frame .cap{padding:7px 11px;font-size:12.5px;color:var(--muted)}
+
+.verdict{padding-top:6px}
+.q{font-weight:700;margin:4px 0 8px;font-size:14.5px}
+.opts{display:flex;gap:8px;flex-wrap:wrap}
+.opt{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);
+  border-radius:99px;padding:9px 15px;cursor:pointer;font-size:14px;font-weight:650;
+  transition:transform .1s ease,box-shadow .15s ease,border-color .15s ease}
+.opt:hover{border-color:var(--accent);transform:translateY(-1px)}
+.opt.sel{color:#fff}
+.opt.t-amber.sel{background:#1e88e5;border-color:#1e88e5;box-shadow:0 4px 14px -4px #1e88e5}
+.opt.t-red.sel{background:#e53935;border-color:#e53935;box-shadow:0 4px 14px -4px #e53935}
+.opt.t-gray.sel,.opt.t-cam.sel{background:#5c6b82;border-color:#5c6b82}
+.opt.t-more{border-style:dashed}
+.opt.t-more.sel{background:var(--accent);border-color:var(--accent);border-style:solid}
+.opt.t-more.sel.t-green{background:#43a047;border-color:#43a047}
+.opt.t-more.sel.t-red{background:#e53935;border-color:#e53935}
+.opt.t-more.sel.t-amber{background:#1e88e5;border-color:#1e88e5}
+.parts-sum{display:none;margin-top:9px;font-size:13.5px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:8px 12px}
+.parts-sum.on{display:block}
+.parts-sum i{display:inline-block;width:9px;height:9px;border-radius:3px;margin:0 5px 0 0}
+.parts-sum a{color:var(--accent);cursor:pointer;font-weight:650;margin-left:6px}
+.note{width:100%;margin-top:10px;padding:8px 12px;border-radius:10px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--ink);font-family:inherit;font-size:14px;resize:vertical;min-height:38px}
+.note:focus{outline:2px solid var(--accent);outline-offset:1px}
+details.det{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+details.det summary{cursor:pointer;color:var(--muted);font-size:13px;font-weight:650;list-style:none;display:inline-block}
+details.det summary::-webkit-details-marker{display:none}
+details.det summary::before{content:"\25B8  "}
+details.det[open] summary::before{content:"\25BE  "}
+.meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px 20px;margin:10px 0;font-size:13.5px}
+.meta div{color:var(--muted)}
+.meta b{color:var(--ink);font-weight:600}
+code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:1px 6px;font:13px ui-monospace,Consolas,monospace}
+.compare{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;margin:0 0 8px;border-left-width:4px;font-size:13.5px}
+.compare.band-high{border-left-color:var(--high)}
+.compare.band-mid{border-left-color:var(--mid)}
+.compare.band-low{border-left-color:var(--low)}
+.compare.band-unknown{border-left-color:var(--line)}
+.compare.staging-hit{border-left-color:var(--mid)}
+.compare-h{font-weight:700;margin-bottom:4px}
+.compare ul{margin:0;padding-left:18px}
+.hint{font-size:13px;color:var(--muted);margin:0 0 8px}
+
+.bar{position:fixed;bottom:0;left:0;right:0;background:var(--panel);z-index:15;
+  border-top:1px solid var(--line);box-shadow:0 -4px 20px rgba(9,29,68,.1)}
+.bar-in{max-width:1180px;margin:0 auto;padding:10px 16px;display:flex;
+  justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+#barStatus{font-weight:700}
+.btn{border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:99px;
+  padding:9px 17px;cursor:pointer;font-size:14px;font-weight:650}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--accent)}
+
+dialog{border:none;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow-lg)}
+dialog::backdrop{background:rgba(5,10,20,.78)}
+.dlg{padding:20px 22px;max-width:640px;width:92vw}
+.dlg h3{margin:0 0 4px;font-size:19px}
+.dlg .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.dlg-x{float:right;background:none;border:0;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
+.dlg-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px;flex-wrap:wrap}
+.tiergrp{margin:10px 0 4px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.07em}
+.ebtns{display:flex;flex-wrap:wrap;gap:7px}
+.ebtn{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:99px;
+  padding:7px 13px;font-size:13.5px;font-weight:600;cursor:pointer}
+.ebtn:hover{border-color:currentColor}
+.prow{display:grid;grid-template-columns:1fr 120px 32px;gap:8px;align-items:center;margin-bottom:8px}
+.prow select,.prow input{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);
+  background:var(--panel2);color:var(--ink);font-size:14px;font-family:inherit}
+.phead{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
+.prow .rest{font-size:13px;color:var(--muted);text-align:center}
+.prow .rm{background:none;border:0;color:var(--muted);font-size:20px;cursor:pointer}
+.perr{color:var(--high);font-size:13.5px;min-height:20px;margin-top:4px}
+.help li{margin-bottom:7px}
+kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:0 6px;font:12px ui-monospace,Consolas,monospace}
+
+.watch{border:1.5px solid var(--accent);background:var(--accent);color:#fff;border-radius:99px;
+  padding:6px 14px;font-size:13.5px;font-weight:700;cursor:pointer;margin-left:auto}
+.watch:hover{filter:brightness(1.1)}
+.watch.ghost{background:transparent;color:var(--accent)}
+#vidDlg{background:#000;color:#fff;width:min(1280px,96vw);max-width:96vw}
+#vidDlg video{display:block;width:100%;max-height:72vh;background:#000}
+.vhead{display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:14px}
+.vhead b{font-size:15px}
+.vstat{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffd54f;font-weight:700}
+.vbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px}
+.vbar button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;
+  border-radius:99px;padding:7px 13px;font-size:13.5px;font-weight:650;cursor:pointer}
+.vbar button:hover{background:rgba(255,255,255,.22)}
+.vbar button.on{background:#ffd54f;color:#091d44;border-color:#ffd54f}
+.vbar .sp{flex:1}
+#vidDlg.tagging video{max-height:50vh}
+#fview{display:none;text-align:center;background:#000}
+#fview img{max-width:100%;max-height:50vh;display:block;margin:0 auto}
+#fcap{font-size:13px;color:#cfd6e4;padding:6px 0;font-variant-numeric:tabular-nums}
+#vidDlg.fmode video,#vidDlg.fmode #vSpeed{display:none}
+#vidDlg.fmode #fview{display:block}
+#vModes{display:inline-flex;gap:4px}
+#vModes button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:6px;padding:3px 10px;font-size:13px;cursor:pointer}
+#vModes button.on{background:#ffd54f;color:#091d44;border-color:#ffd54f;font-weight:700}
+#tagBox{padding:4px 14px 14px;border-top:1px solid rgba(255,255,255,.18)}
+.tgtop{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin:8px 0}
+.tgnow{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+.tgnow b{color:#ffd54f}
+.tghint{font-size:13px;opacity:.75}
+.tgbar{position:relative;height:30px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;cursor:pointer;margin:6px 0 4px}
+.tgseg{position:absolute;top:0;bottom:0;border-right:2px solid #000}
+.tgrest{background:repeating-linear-gradient(45deg,#3a4660 0 6px,#2c3650 6px 12px)}
+.tgrest span{color:#cfd6e4!important}
+.tgseg span{position:absolute;left:4px;top:6px;font-size:12px;font-weight:800;color:#091d44;white-space:nowrap;overflow:hidden;right:2px}
+.tghead{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;box-shadow:0 0 0 1px #000}
+.tgticks{display:flex;justify-content:space-between;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
+.tgbtns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
+.tgbtns button,.tgbtns select{border-radius:8px;border:2px solid transparent;padding:8px 12px;font-weight:800;font-size:14px;cursor:pointer;color:#091d44}
+.tgbtns kbd{margin-left:6px;font-size:11px;background:rgba(0,0,0,.18);border-radius:4px;padding:0 5px}
+.tgbtns select{background:#e8ecf3;max-width:230px}
+.tglist{display:flex;flex-direction:column;gap:4px;margin-top:6px;font-size:14px}
+.tgrow{display:flex;align-items:center;gap:10px}
+.tgrow i{width:14px;height:14px;border-radius:3px;display:inline-block}
+.tgrow a{color:#ffd54f;cursor:pointer;font-variant-numeric:tabular-nums;font-weight:700;text-decoration:underline}
+.tgrow .x{background:none;border:none;color:#fff;opacity:.6;cursor:pointer;font-size:16px}
+.tgfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+.tgfoot button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
+.tgsaved{color:#7ee2a8;font-weight:700;font-size:13px}
+.tgfoot .tgend{background:#e6b020;border-color:#e6b020;color:#091d44;font-weight:800}
+.tgfoot .tgend.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.tgcyc{color:#ffd54f;font-weight:700;font-size:13px}
+.tgok{color:#7ee2a8;font-weight:700;font-size:13px}
+.tgrow .tgend{border-radius:7px;padding:3px 10px;font-size:12.5px;font-weight:800;cursor:pointer;background:#e6b020;border:1px solid #e6b020;color:#091d44}
+.tgrow .tgend.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.tgun{color:#cfd6e4;font-size:12.5px;cursor:pointer;text-decoration:underline}
+.tgcyc a{color:#cfd6e4;margin-left:6px;cursor:pointer;text-decoration:underline;font-weight:400}
+.tglock{position:absolute;top:0;bottom:0;background:rgba(9,29,68,.72);border-right:3px solid #ffd54f}
+.tglock span{position:absolute;left:6px;top:7px;font-size:12px;font-weight:800;color:#7ee2a8;white-space:nowrap;overflow:hidden;right:4px}
+.tgcycmark{position:absolute;top:-4px;bottom:-4px;width:4px;background:#ffd54f;box-shadow:0 0 0 1px #000}
+.vmsg{padding:18px 16px;color:#ffd54f;font-size:14.5px;display:none}
+.opt.t-nb{border-style:dashed;font-size:13px}
+.opt.t-nb.sel{background:#ffd54f;color:#091d44;border-color:#e6b020;border-style:solid}
+.gap.nb-start{border-left:6px solid #e6b020}
+.opt.t-pause{border-color:#6b7a94}
+.opt.t-pause.sel{background:#6b7a94;border-color:#6b7a94;color:#fff}
+.cyclerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.opt.endbtn{border-style:dashed;font-weight:700}
+.opt.endbtn.sel{background:#e6b020;border-color:#e6b020;border-style:solid;color:#091d44}
+.cyclerow .endhint{font-size:12.5px;opacity:.75}
+.opt.exbtn{font-weight:800;background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.opt.exbtn:hover{filter:brightness(1.1)}
+body:not(.show-gx) .gap.gx{display:none}
+.gap.gx{opacity:.55}
+.gxbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0;padding:10px 14px;border-radius:10px;
+  background:rgba(31,122,77,.14);border:1px solid rgba(31,122,77,.5);font-size:14px}
+.gxbar b{color:#2fae6e}
+.gxbar .btn{padding:3px 12px;font-size:13px}
+.xonly{background:rgba(31,122,77,.14);border:1px solid rgba(31,122,77,.5);border-radius:8px;padding:8px 12px;margin:-4px 0 10px;font-size:14px}
+.xfill{color:#e6b020;font-size:12.5px;font-weight:700;margin-top:4px}
+.nb-tag{display:none;font-size:12px;font-weight:800;color:#091d44;background:#ffd54f;border-radius:99px;padding:3px 11px}
+.gap.nb-start .nb-tag{display:inline-block}
+.tl .nb{position:absolute;top:-3px;bottom:-3px;width:3px;background:#e6b020;z-index:3}
+#expDlg .dlg{max-width:760px}
+.linkban{margin-top:12px;padding:10px 14px;border:2px solid #e6b020;border-radius:10px;background:rgba(230,176,32,.12);font-size:14px;line-height:1.6}
+.linkban a{color:#ffd54f;font-weight:700}
+.linkban.off{border:1px dashed rgba(255,213,79,.45);background:none;padding:6px 10px;font-size:13px}
+.linkban .btn.ghost{color:#ffd54f;border-color:#ffd54f;background:transparent;padding:3px 12px;font-size:13px}
+#linkDlg .dlg{max-width:680px}
+.lk-h{font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700;margin:16px 0 8px}
+.lk-p{display:flex;align-items:center;gap:10px;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+.lk-p.me{border:2px solid #e6b020;background:rgba(230,176,32,.1)}
+.lk-p .n{font-weight:800;font-size:12px;letter-spacing:.06em;color:var(--muted);min-width:52px}
+.lk-p .sp{flex:1}
+.lk-gap{color:var(--muted);font-size:12.5px;padding:4px 0 4px 18px}
+.lk-gap.warn{color:var(--high)}
+.lk-c{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 8px}
+.lk-c.likely{border:2px solid #e6b020}
+.lk-rel{color:var(--muted);font-size:13px;margin:3px 0 8px}
+.lk-b{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.lk-tag{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;background:#ffd54f;color:#091d44;border-radius:99px;padding:1px 8px;margin-left:8px}
+.lk-tag.warn{background:var(--mid-bg);color:var(--mid)}
+.lk-ok{background:var(--low-bg);border:1px solid var(--low);border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px}
+.xprob{background:var(--high-bg);border:1px solid var(--high);border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:14px}
+.xprob b{color:var(--high)}
+.xwarn{background:var(--mid-bg);border:1px solid var(--mid);border-radius:10px;padding:10px 14px;margin:0 0 10px;font-size:13.5px}
+.xcyc{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px;background:var(--panel2)}
+.xcyc h4{margin:0 0 8px;font-size:14.5px}
+.xcyc h4 span{color:var(--muted);font-weight:600;font-size:13px;margin-left:6px}
+.xgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+.xgrid label{font-size:12px;font-weight:700;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.xgrid input{padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:14px;font-family:inherit}
+.xnums{font-size:12.5px;color:var(--muted);margin-top:6px}
+#zoomDlg{background:#000;max-width:100vw;max-height:100vh;width:100vw;height:100vh;border-radius:0}
+#zoomDlg[open]{display:flex;flex-direction:column;overflow:hidden}
+#zoomImg{display:block;width:100vw;flex:1;min-height:0;object-fit:contain;cursor:pointer}
+.zans{background:#0b1424;border-top:2px solid #e6b020;padding:8px 12px 10px;color:#fff}
+.zhead{display:flex;align-items:center;justify-content:center;gap:12px;font-size:14px;margin-bottom:8px;flex-wrap:wrap}
+.zhead button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;border-radius:99px;padding:5px 13px;font-size:13px;cursor:pointer}
+.zhead button:disabled{opacity:.35;cursor:default}
+.zhead .zcur{color:#ffd54f;font-weight:700}
+.zopts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.zans .opt{background:rgba(255,255,255,.08);color:#fff;border-color:rgba(255,255,255,.3)}
+.zans .opt kbd{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3);margin-left:4px}
+.zans .opt.zsame{border:2px solid #ffd54f}
+.zadv{display:block;text-align:center;font-size:12.5px;opacity:.85;margin-top:8px}
+.zdone{text-align:center;font-size:14px;margin-top:8px}
+.zdone a,.zdone button{color:#ffd54f;font-weight:700}
+.zbar{height:44px;display:flex;align-items:center;justify-content:center;gap:14px;color:#fff;font-size:14px}
+.zbar button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;
+  border-radius:99px;padding:6px 14px;font-size:14px;cursor:pointer}
+.zclose{position:fixed;top:12px;right:14px;z-index:2}
+/* ===== Time Study look (colors/shapes read from the tablet app's :root, .topbar, .element-btn, .bucket-row) ===== */
+:root:root:root{
+  --bg:#091d44; --panel:#163569; --panel2:#0f2759; --ink:#ffffff; --muted:#b9c4d8;
+  --line:#34508f; --accent:#ffd54f; --navy:#0d2b5c; --navy2:#1a3d78; --gold:#ffd54f; --goldd:#e6b020;
+  --warn:#ffb74d; --warn-bg:rgba(255,183,77,.14);
+  --high:#ff8a80; --high-bg:rgba(229,57,53,.2); --mid:#ffd54f; --mid-bg:rgba(230,176,32,.16);
+  --low:#81c784; --low-bg:rgba(67,160,71,.2);
+  --shadow:0 3px 12px rgba(0,0,0,.35); --shadow-lg:0 6px 28px rgba(0,0,0,.5);
+  color-scheme:dark;
+}
+html,body{background:#091d44}
+body{font-family:'Segoe UI',Arial,sans-serif;background:radial-gradient(ellipse at 50% 12%,#162f6e 0%,#091d44 70%) fixed}
+/* top bar */
+.topbar{background:linear-gradient(180deg,#1f4285 0%,#142f6a 100%);border-bottom:3px solid var(--goldd);box-shadow:0 2px 10px rgba(0,0,0,.4)}
+.topbar-in{max-width:1280px}
+.ci{text-transform:none;letter-spacing:0;color:#ffd54f;font-size:1.3rem;font-weight:700;line-height:1.2}
+.ci b{display:block;color:#ffd54f;font-size:1.3rem}
+.ci span{color:#d7e0f2;font-size:.9rem;font-weight:600;letter-spacing:0}
+.tbtn{background:none;border:2px solid var(--goldd);color:#ffd54f;border-radius:8px;min-height:42px;padding:6px 14px;font-weight:700;font-size:.95rem}
+.tbtn:hover{background:rgba(230,176,32,.16)}
+.tbtn:active{background:var(--goldd);color:#0d2b5c}
+.tbtn.round{width:46px;height:42px;border-radius:8px}
+.menu-pop{background:#1a3d78;border:3px solid var(--goldd);color:#fff}
+.menu-pop button{color:#fff;font-weight:600}
+.menu-pop button:hover{background:rgba(230,176,32,.2)}
+.menu-pop hr{border-top-color:rgba(230,176,32,.35)}
+.menu-pop .danger{color:#ff8a80}
+/* cards = the tablet's .bucket-row */
+.hero,.panel,.gap,.stat,.xcyc,.compare,.onbox{background:linear-gradient(180deg,#1a3d78 0%,#122e5e 100%);border:2px solid var(--goldd);box-shadow:0 3px 12px rgba(0,0,0,.35)}
+.hero{border-radius:14px;border-bottom:3px solid var(--goldd)}
+.hero h1{color:#ffd54f}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);color:#e8eefb}
+.panel,.gap,.stat,.hero{border-radius:14px}
+.gap.done{opacity:1;border-color:#3a7a3a;background:linear-gradient(180deg,#183a2a 0%,#102a1e 100%)}
+.gap.cam-off{border-color:#8a94a6;border-style:dashed;background:linear-gradient(180deg,#26324a 0%,#1a2338 100%)}
+.gap.jump-target{outline:3px solid #ffd54f}
+.ph h2,.tlabel,.stat .l,.tiergrp,.phead{color:#ffd54f}
+.stat .n,.tbig{color:#fff}
+.tbig{color:#64b5f6}
+.tl,.tierbar,.tlm{background:rgba(0,0,0,.28);border-color:rgba(255,255,255,.18)}
+.gdur,.gclock{color:#ffd54f}
+.gdur{font-family:Consolas,ui-monospace,monospace}
+.pill{border-width:1px}
+code,kbd{background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.25);color:#fff}
+.frame,.fframe,.th,.parts-sum{background:#0d2258;border-color:rgba(255,255,255,.2)}
+.note,.wo input,.wo select,.onsel,.prow select,.prow input,.xgrid input,.xgrid select,.xgrid label select,
+dialog input[type=text],dialog input[type=number],dialog select,dialog textarea{background:#fff;color:#0d2b5c;border:1px solid #9fb0d0}
+.note:focus{outline:2px solid #ffd54f}
+/* buttons: the tablet's element buttons - tier-colored gradient, 10px radius, bold white */
+.opts,.big,.small-row{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}
+.opt{min-height:60px;border-radius:10px;border:none;font-size:1.05rem;font-weight:700;color:#fff;line-height:1.15;padding:6px 8px;
+  background:linear-gradient(180deg,#1e4085 0%,#0d2258 100%);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.4);
+  text-shadow:0 1px 2px rgba(0,0,0,.3);transform:none}
+.big .opt{border-radius:10px;padding:8px 8px;text-align:center;font-size:1.05rem}
+.opt:hover{transform:none;filter:brightness(1.12)}
+.opt.t-green,.opt.t-green.sel{background:linear-gradient(180deg,#4caf50 0%,#388e3c 100%) !important;color:#fff !important}
+.opt.t-amber,.opt.t-amber.sel{background:linear-gradient(180deg,#2196f3 0%,#1565c0 100%) !important;color:#fff !important;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.4)}
+.opt.t-red,.opt.t-red.sel{background:linear-gradient(180deg,#ef5350 0%,#c62828 100%) !important;color:#fff !important}
+.opt.t-gray,.opt.t-gray.sel,.opt.t-cam,.opt.t-cam.sel{background:linear-gradient(180deg,#6b7a96 0%,#4a5876 100%) !important;color:#fff !important}
+.opt.t-more,.opt.t-more.sel,.opt.t-more.sel.t-green,.opt.t-more.sel.t-red,.opt.t-more.sel.t-amber{background:#1a3d78 !important;border:2px solid #e6b020 !important;color:#ffd54f !important}
+.opt.t-nb,.opt.t-nb.sel{background:#1a3d78 !important;border:2px dashed #e6b020 !important;color:#ffd54f !important}
+.opt.t-nb.sel{border-style:solid !important;background:#e6b020 !important;color:#0d2b5c !important}
+/* the chosen answer = the tablet's running-element glow; the rest dim */
+.opt.sel{outline:3px solid #ffd54f;box-shadow:0 0 18px rgba(240,192,64,.65),inset 0 1px 0 rgba(255,255,255,.2)}
+.opts:has(.opt.sel) .opt:not(.sel),.big:has(.opt.sel) .opt:not(.sel){opacity:.5}
+.opts:has(.opt.sel) .opt:not(.sel):hover,.big:has(.opt.sel) .opt:not(.sel):hover{opacity:1}
+.opt kbd{background:rgba(0,0,0,.25);border-color:rgba(255,255,255,.35);color:#fff}
+/* cycle controls: the tablet's gold "+ NEW CYCLE" / red END CYCLE */
+.cyclebtns .opt{background:#1a3d78;border:2px solid #e6b020;color:#ffd54f}
+.cyclebtns .opt.sel{background:#e6b020 !important;color:#0d2b5c !important;border-color:#e6b020}
+#endBtn{background:linear-gradient(180deg,#ef5350 0%,#c62828 100%);border:2px solid #ffb4b0;color:#fff}
+#endBtn.sel{background:linear-gradient(180deg,#ef5350 0%,#c62828 100%) !important;color:#fff !important;border-color:#fff}
+.cyclestat{background:rgba(0,0,0,.2);border:1px dashed rgba(255,255,255,.3);color:#e8eefb}
+.cyclestat.in{border:2px solid #e6b020;background:rgba(230,176,32,.16)}
+/* More-choices list */
+.ebtn{border:none;color:#fff !important;font-weight:700;border-radius:10px;padding:10px 14px;text-shadow:0 1px 2px rgba(0,0,0,.3);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 6px rgba(0,0,0,.4);background:linear-gradient(180deg,#6b7a96 0%,#4a5876 100%)}
+.ebtn[style*="#43a047"]{background:linear-gradient(180deg,#4caf50 0%,#388e3c 100%)}
+.ebtn[style*="#1e88e5"]{background:linear-gradient(180deg,#2196f3 0%,#1565c0 100%)}
+.ebtn[style*="#e53935"]{background:linear-gradient(180deg,#ef5350 0%,#c62828 100%)}
+.ebtn:hover{filter:brightness(1.12);border:none}
+.ebtn span{color:#fff !important}
+.tiergrp{font-size:.8rem;letter-spacing:.12em}
+/* bottom bar = the tablet's status bar; primary = gold */
+.bar{background:linear-gradient(to right,#1a3d78,#0f2455);border-top:3px solid var(--goldd);box-shadow:0 -2px 12px rgba(0,0,0,.3)}
+#barStatus{color:#ffd54f}
+.btn,.watch{background:#e6b020;border:2px solid #e6b020;color:#0d2b5c;border-radius:10px;font-weight:800;min-height:42px}
+.btn.ghost,.watch.ghost{background:none;color:#ffd54f;border:2px solid #e6b020}
+.btn:hover,.watch:hover{filter:brightness(1.1)}
+/* pop-ups = the tablet's bottom sheets: navy-light, 3px gold border */
+dialog{background:#1a3d78;color:#fff;border:3px solid #e6b020;border-radius:16px}
+dialog::backdrop{background:rgba(5,10,24,.78)}
+.dlg h3{color:#ffd54f;text-transform:uppercase;letter-spacing:.06em;font-size:1.05rem}
+.dlg .sub,.hint,.xnums,.oninh{color:#b9c4d8}
+.dlg-x{color:#ffd54f}
+.xprob{background:rgba(229,57,53,.2);border-color:#ef5350}
+.xwarn{background:rgba(230,176,32,.16);border-color:#e6b020}
+.xcyc{border-radius:12px}
+.xgrid label{color:#ffd54f}
+.selinfo{background:rgba(33,150,243,.2);border-color:#2196f3}
+.th.cur{border-color:#ffd54f;box-shadow:0 0 12px rgba(240,192,64,.65)}
+.th.insel{outline-color:#2196f3}
+.panel.focus{background:#091d44;border:none;border-radius:0}
+.vphoto{border:2px solid #e6b020}
+.pin{color:#b9c4d8}
+.pin.on{color:#ffd54f}
+.help li{color:#e8eefb}
+a{color:#ffd54f}
+.progress-track{background:rgba(255,255,255,.15)}
+.progress-fill{background:#ffd54f}
+/* ===== Log view: the tablet's own Log CSS (index.html, v111), scoped to the dialog ===== */
+#logDlg{--gold:#e6b020;--gold-light:#ffd54f;--green:#43a047;--amber:#1e88e5;--red:#e53935;--navy:#0d2b5c;--navy-light:#1a3d78;--text-light:#fff;
+  width:min(980px,96vw);max-width:96vw;height:92vh;padding:0;border-radius:14px;overflow:hidden;font-family:'Segoe UI',Arial,sans-serif}
+#logDlg[open]{display:flex;flex-direction:column}
+#logDlg .topbar{border-radius:0;padding:8px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-shrink:0;position:static}
+#logDlg .plant-label{color:var(--gold-light);font-weight:bold;font-size:1.35rem;line-height:1.25}
+#logDlg .topbar-subtitle{font-size:1.05rem;font-weight:600;color:#d7e0f2;margin-top:2px;line-height:1.2}
+#log-view-tabs{flex-shrink:0;display:flex;background:rgba(0,0,0,.25);border-bottom:2px solid rgba(212,160,23,.3)}
+.log-view-tab{flex:1;min-height:44px;background:transparent;border:none;color:#8a9ab8;font-size:.95rem;font-weight:bold;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;letter-spacing:.04em}
+.log-view-tab.active{color:var(--gold-light);border-bottom-color:var(--gold-light)}
+#log-action-bar{flex-shrink:0;display:flex;flex-wrap:wrap;gap:8px;padding:6px 10px;background:rgba(0,0,0,.2);border-bottom:1px solid rgba(212,160,23,.3)}
+.log-action-btn{flex:1;min-width:120px;min-height:44px;border-radius:10px;border:2px solid var(--gold);background:var(--gold);color:var(--navy);font-size:.9rem;font-weight:bold;cursor:pointer}
+.log-action-btn.secondary{background:transparent;color:var(--gold-light)}
+#logBody{flex:1;min-height:0;overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:8px;background:radial-gradient(ellipse at 50% 0%,#162f6e 0%,#091d44 80%)}
+.empty-log-msg{text-align:center;color:#b9c4d8;padding:32px 16px;font-size:1.05rem}
+.bucket-row{background:linear-gradient(180deg,#1a3d78 0%,#122e5e 100%);border:2px solid var(--gold);border-radius:14px;padding:10px 12px;position:relative;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.35);flex-shrink:0}
+.bucket-row.not-in-file{border-style:dashed;opacity:.85}
+.bucket-row-header{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.bucket-row-meta{flex:1;min-width:0}
+.bucket-time-label{color:var(--gold-light);font-weight:bold;font-size:.95rem}
+.bucket-process-badge{display:inline-block;font-size:.72rem;color:var(--navy);font-weight:bold;background:var(--gold);border-radius:6px;padding:2px 7px;margin-left:7px;vertical-align:middle}
+.bucket-origin-badge{display:inline-block;font-size:.7rem;color:#cfd8e8;font-weight:bold;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:6px;padding:2px 7px;margin-left:7px;vertical-align:middle}
+.bucket-exported-badge{font-size:.72rem;color:#66bb6a;font-weight:bold;background:rgba(46,125,50,.2);border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle}
+.bucket-fields{display:flex;flex-wrap:wrap;gap:2px 12px;margin-top:3px;font-size:.86rem}
+.bucket-fields .lbl{color:#b9c4d8}
+.bucket-tier-bar{display:flex;gap:10px;margin-top:5px;font-size:.82rem;flex-wrap:wrap;align-items:center}
+.tier-chip{display:flex;align-items:center;gap:4px}
+.tier-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.expand-hint{color:#7a8aaa;font-size:.76rem;margin-left:auto;padding-left:8px;white-space:nowrap}
+.bucket-row-btns{display:flex;flex-direction:column;gap:5px;flex-shrink:0}
+.bucket-action-btn{min-height:38px;min-width:60px;border-radius:8px;border:none;font-weight:bold;font-size:.82rem;cursor:pointer}
+.bucket-action-btn.edit{background:var(--navy);border:2px solid var(--gold);color:var(--gold-light)}
+.bucket-elements{margin-top:8px;border-top:1px solid rgba(212,160,23,.4);padding-top:6px;display:none;flex-direction:column;gap:4px}
+.bucket-row.expanded .bucket-elements{display:flex}
+.bucket-element-row{display:flex;justify-content:space-between;align-items:center;font-size:.86rem;padding:4px 8px;border-radius:6px;background:rgba(255,255,255,.05)}
+.bucket-element-note{font-size:.82rem;color:#c9d8f0;font-style:italic;padding:2px 8px 4px 22px}
+.el-tier-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+.pareto-head{flex-shrink:0;background:rgba(0,0,0,.22);border:2px solid rgba(212,160,23,.35);border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:4px}
+.pareto-scope{font-size:1.05rem;font-weight:bold;color:var(--gold-light)}
+.pareto-meta{display:flex;flex-wrap:wrap;gap:10px;font-size:.88rem;color:#b9c4d8}
+.pareto-thin{color:#ffb347;font-weight:bold}
+.pareto-totals{display:flex;flex-wrap:wrap;gap:12px;font-size:.92rem;margin-top:2px}
+.pareto-target{color:#fff}.pareto-target b{color:var(--gold-light);font-size:1.05rem}
+.pareto-va{color:#8a9ab8}
+.pareto-bars{display:flex;flex-direction:column;gap:4px}
+.pareto-row{display:flex;align-items:center;gap:8px;min-height:34px}
+.pareto-name{flex:0 0 34%;min-width:0;font-size:.92rem;font-weight:bold;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pareto-track{flex:1;min-width:0;height:22px;background:rgba(255,255,255,.06);border-radius:4px;overflow:hidden}
+.pareto-bar{height:100%;border-radius:4px}
+.pareto-bar.nec{background:linear-gradient(90deg,#1976d2,#42a5f5)}
+.pareto-bar.waste{background:linear-gradient(90deg,#c62828,#ef5350)}
+.pareto-val{flex:0 0 52px;text-align:right;font-family:monospace;font-size:.92rem;font-weight:bold;color:#fff}
+.pareto-cum{flex:0 0 44px;text-align:right;font-size:.85rem;color:#8a9ab8}
+.pareto-cut{display:flex;align-items:center;gap:8px;margin:5px 0 2px 0}
+.pareto-cut::before,.pareto-cut::after{content:"";flex:1;height:2px;background:var(--gold);opacity:.65}
+.pareto-cut span{flex-shrink:0;font-size:.76rem;font-weight:bold;color:var(--gold-light);letter-spacing:.03em}
+.pareto-legend{flex-shrink:0;display:flex;flex-wrap:wrap;gap:12px;font-size:.82rem;color:#b9c4d8;padding-top:2px}
+.pareto-legend .legend-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
+.pareto-cols{display:flex;align-items:center;gap:8px;padding:0 0 4px 0;font-size:.72rem;font-weight:bold;color:#8a9ab8;letter-spacing:.04em;text-transform:uppercase}
+.pareto-cols .pareto-rank{flex:0 0 22px}.pareto-cols .pareto-name{flex:0 0 34%}
+.pareto-rank{flex:0 0 22px;text-align:center;font-size:.85rem;font-weight:bold;color:#8a9ab8}
+.pareto-row.below-cut .pareto-name,.pareto-row.below-cut .pareto-val{opacity:.6}
+.pareto-row.above-cut .pareto-name{font-weight:800}
+.pareto-notes-hint{flex:0 0 16px;text-align:center;font-size:.75rem;color:#7ab8f5}
+.pareto-notes{margin:0 0 4px 30px;padding:6px 10px;background:rgba(122,184,245,.08);border-left:3px solid #7ab8f5;border-radius:0 6px 6px 0;font-size:.85rem;color:#cfe0f5}
+.bucket-action-btn.delete{background:var(--red);color:#fff}
+.log-undo{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(230,176,32,.18);border:2px solid var(--gold);border-radius:10px;padding:8px 12px;font-weight:bold;color:var(--gold-light)}
+.log-undo button,.log-deleted-row button{min-height:38px;border-radius:8px;border:2px solid var(--gold);background:var(--navy);color:var(--gold-light);font-weight:bold;padding:0 14px;cursor:pointer}
+.log-deleted{flex-shrink:0;border:2px dashed rgba(255,255,255,.25);border-radius:12px;padding:8px 10px;margin-top:6px}
+.log-deleted-h{color:#b9c4d8;font-weight:bold;font-size:.85rem;letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.log-deleted-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:4px 0;color:#d7e0f2;font-size:.9rem}
+
+/* One App: fits inside the Video Review tab */
+.topbar{position:sticky;top:0}
+/* One App: light mode (TAG white and navy), switched by the app's Light / Dark button. Dark stays the Gap Review look. */
+:root:root:root[data-theme="light"]{
+  --bg:#f5f6f8; --panel:#ffffff; --panel2:#f0f2f6; --ink:#242424; --muted:#5b5b5b;
+  --line:#c8ccd4; --accent:#0c2c92; --navy:#0c2c92; --navy2:#1a3d78; --gold:#ffd54f; --goldd:#e6b020;
+  --warn:#a15c00; --warn-bg:#fff4e0; --high:#c62828; --high-bg:#fdecec; --mid:#8a5300; --mid-bg:#fff4e0;
+  --low:#2e7d32; --low-bg:#e8f5e9; --shadow:0 2px 8px rgba(16,24,40,.10); --shadow-lg:0 6px 24px rgba(16,24,40,.16);
+  color-scheme:light;
+}
+html[data-theme="light"],html[data-theme="light"] body{background:#f5f6f8}
+html[data-theme="light"] body{background:#f5f6f8;color:#242424}
+html[data-theme="light"] .topbar{background:#ffffff !important;color:#0c2c92 !important;border-bottom:3px solid #ffd54f !important;box-shadow:0 2px 8px rgba(16,24,40,.08) !important}
+html[data-theme="light"] .topbar .ci b,html[data-theme="light"] .topbar .ci span{color:#0c2c92 !important}
+html[data-theme="light"] .tbtn{background:#ffffff !important;color:#0c2c92 !important;border-color:#c8ccd4 !important}
+html[data-theme="light"] .hero,html[data-theme="light"] .panel,html[data-theme="light"] .stat,html[data-theme="light"] .gap,
+html[data-theme="light"] .bar,html[data-theme="light"] dialog,html[data-theme="light"] dialog .dlg,html[data-theme="light"] .menu-pop,
+html[data-theme="light"] .xcyc,html[data-theme="light"] .compare{background:#ffffff !important;color:#242424 !important;border-color:#c8ccd4 !important;box-shadow:0 2px 8px rgba(16,24,40,.08) !important}
+html[data-theme="light"] .gap.done{background:#f7faf7 !important}
+html[data-theme="light"] .hero h1,html[data-theme="light"] .panel h2,html[data-theme="light"] .ph h2,html[data-theme="light"] .gnum,html[data-theme="light"] dialog h3,
+html[data-theme="light"] .stat .n,html[data-theme="light"] .gdur{color:#0c2c92 !important}
+html[data-theme="light"] .sub,html[data-theme="light"] .note,html[data-theme="light"] .hint,html[data-theme="light"] .cap,html[data-theme="light"] .meta,
+html[data-theme="light"] .gclock,html[data-theme="light"] .stat .l,html[data-theme="light"] .legend,html[data-theme="light"] .opnote,html[data-theme="light"] .endhint,
+html[data-theme="light"] .xnums,html[data-theme="light"] details summary,html[data-theme="light"] .gdlab{color:#5b5b5b !important}
+html[data-theme="light"] .chip{background:#f0f2f6 !important;color:#242424 !important;border-color:#c8ccd4 !important}
+html[data-theme="light"] .tl,html[data-theme="light"] .progress-track{background:#e4e6ea !important}
+html[data-theme="light"] .btn{color:#0c2c92 !important;border-color:#0c2c92 !important}
+html[data-theme="light"] .btn:not(.ghost){background:#ffd54f !important;border-color:#e6b020 !important}
+html[data-theme="light"] .menu-pop button{color:#242424 !important}
+html[data-theme="light"] textarea.note,html[data-theme="light"] .opbox input,html[data-theme="light"] .xgrid input,html[data-theme="light"] .xgrid select{background:#ffffff !important;color:#242424 !important;border-color:#c8ccd4 !important}
+html[data-theme="light"] .opbox,html[data-theme="light"] .opbox label{color:#242424 !important}
+html[data-theme="light"] .pill{color:#242424 !important}
+</style></head><body>
+<div id="root"></div>
+<dialog id="logDlg">
+  <div class="topbar"><div><div class="plant-label">SESSION LOG</div><div class="topbar-subtitle" id="logSub"></div></div>
+    <button class="tbtn" onclick="document.getElementById('logDlg').close()">&times; Close</button></div>
+  <div id="log-view-tabs"><button class="log-view-tab" data-tab="cycles" onclick="openLog('cycles')">CYCLES</button><button class="log-view-tab" data-tab="pareto" onclick="openLog('pareto')">PARETO</button></div>
+  <div id="log-action-bar"><button class="log-action-btn" onclick="document.getElementById('logDlg').close();openExport()">Export for cycle time database</button></div>
+  <div id="logBody"></div>
+</dialog>
+
+<script>/* ===== One App: Video Review loader =====
+   The review page's code below is the Gap Review app's own (gap_report_html.py: ELEMENTS_JS, JS, EXPORT_JS, LOG_JS), unchanged
+   except for the marked hook points. This part does what the Python page builder did: it lays out the page from the
+   session's report_data JSON, which the Video Review tab hands over (window.parent.VR_CURRENT) together with the photos
+   and clips read from this laptop's folders (nothing is uploaded). */
+const D = window.parent.VR_CURRENT;
+// Light / dark follows the app's switch (both modes, like every page).
+try { document.documentElement.setAttribute('data-theme', window.parent.document.documentElement.getAttribute('data-theme') || 'light'); } catch (e) {}
+if (!D) { document.getElementById('root').innerHTML = '<p style="padding:30px">Open a session from the Video Review tab.</p>'; throw new Error('No session handed over'); }
+const R = D.data.report, M0 = R.session_meta || {};
+const SESSION_ID = D.data.session_id || D.id;
+const SESSION_FILE = D.file;
+const SESSION_META = M0;
+const OFF = R.camera_off || [];
+const OFF_TOTAL = OFF.reduce((s, c) => s + (c.end - c.start), 0);
+const SESSION_DURATION = Math.round(R.session_duration || 0);
+const SESSION_SPAN = Math.round((R.session_duration || 0) + OFF_TOTAL);
+const WELD_SEC = Math.round(R.weld_total_sec || 0);
+const CLOCK_START = D.data.clock_start ? String(D.data.clock_start).replace(' ', 'T') : null;
+const ELEMENTS_FALLBACK = [];
+const QUICK = D.quick;                          // answer keys for buttons 1-6 (Settings > Video Review, else the standard six)
+const WELDS = R.welds || [];
+const CHUNKS = R.chunks || [];
+const VIDEO_DIR = D.clipsFound ? (R.video_dir || 'footage') : null;
+const NOTES = null;
+const FALLBACK_NAMES = [];
+const PRESET_ANSWERS = D.preset || null;
+const TS_VERSION = 'One App';
+const TS_STEP_RENAMES = {};
+function clipSrc(name){ return (D.clips && D.clips[name]) || ''; }
+
+// ---- the Time Study app the review exports into: the One App's own Time Study tab ----
+const TSW = window.parent.document.getElementById('ts-frame').contentWindow;
+const TSAPI = TSW.__api();
+const TS = {
+  getElementsForPlant: () => TSW.effectiveElements(M0.plant, M0.stream),
+  elementsFor: (p, s) => TSW.effectiveElements(p, s),
+  buildExportWorkbook: TSW.buildExportWorkbook,
+  PROCESSES_BY_STREAM: TSAPI.PROCESSES_BY_STREAM, CUSTOM_FAB_PRODUCTS: TSAPI.CUSTOM_FAB_PRODUCTS,
+  CUSTOM_FAB_ELEMENT_RENAMES: TSAPI.CUSTOM_FAB_ELEMENT_RENAMES || {}, THUMBS_ELEMENT_RENAMES: TSAPI.THUMBS_ELEMENT_RENAMES || {},
+  isDualKeyStream: TSW.isDualKeyStream, isPartNumberStream: TSW.isPartNumberStream, isQuantityStream: TSW.isQuantityStream,
+  exportSheetBaseName: TSW.exportSheetBaseName,
+};
+
+// ---- saved answers use the element names of the day they were given; Adam's merges map them to today's keys ----
+const kn0 = n => n === 'Misc. Idle Time' ? 'misc_idle' : String(n).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+const KEY_MAP = (() => { const m = { sanding_grinding: kn0(((TSAPI.ELEMENT_MERGES || {})['Grinding']) || 'Grinding') };
+  Object.entries(TSAPI.ELEMENT_MERGES || {}).forEach(([a, b]) => { if (kn0(a) !== kn0(b)) m[kn0(a)] = kn0(b); }); return m; })();
+function normalizeAnswers(st){
+  if (!st || typeof st !== 'object') return st || {};
+  const fix = k => KEY_MAP[k] || k;
+  Object.keys(st).forEach(i => { if (i.startsWith('_')) return; const a = st[i]; if (!a || typeof a !== 'object') return;
+    if (a.verdict) a.verdict = fix(a.verdict);
+    (a.parts || []).forEach(p => { if (p && p.k) p.k = fix(p.k); });
+    (a.tagDraft || []).forEach(p => { if (p && p.k) p.k = fix(p.k); }); });
+  return st;
+}
+
+// ---- clock + break helpers (clock.py / gap_report_html.py, same output) ----
+const fmtHms = s => { s = Math.round(s); const d = Math.floor(s / 86400), r = s % 86400, h = Math.floor(r / 3600), m = Math.floor(r % 3600 / 60), x = r % 60;
+  return (d ? d + ' day' + (d > 1 ? 's' : '') + ', ' : '') + h + ':' + String(m).padStart(2, '0') + ':' + String(x).padStart(2, '0'); };
+const ANCHOR = CLOCK_START ? new Date(CLOCK_START) : null;
+const fmtClk = t => { if (!ANCHOR) return null; const d = new Date(ANCHOR.getTime() + Math.round(t * 1000)); let h = d.getHours(); const ap = h < 12 ? 'AM' : 'PM'; h = h % 12 || 12;
+  return h + ':' + String(d.getMinutes()).padStart(2, '0') + ':' + String(d.getSeconds()).padStart(2, '0') + ' ' + ap; };
+const clockRange = (a, b) => ANCHOR ? fmtClk(a) + ' → ' + fmtClk(b) : 'Elapsed ' + fmtHms(a) + ' → ' + fmtHms(b);
+const photoClock = t => ANCHOR ? fmtClk(t) : fmtHms(t);
+const BREAKS = (() => {
+  if (!ANCHOR) return [];
+  const wins = [], end = ANCHOR.getTime() + SESSION_SPAN * 1000, days = Math.floor(SESSION_SPAN / 86400) + 2;
+  (D.data.scheduled_breaks || []).forEach(b => {
+    const [sh, sm] = String(b.start).split(':').map(Number), [eh, em] = String(b.end).split(':').map(Number);
+    for (let i = 0; i <= days; i++) {
+      const day = new Date(ANCHOR.getFullYear(), ANCHOR.getMonth(), ANCHOR.getDate() - 1 + i);
+      const s = new Date(day.getFullYear(), day.getMonth(), day.getDate(), sh, sm).getTime();
+      let e = new Date(day.getFullYear(), day.getMonth(), day.getDate(), eh, em).getTime(); if (e <= s) e += 86400000;
+      if (e > ANCHOR.getTime() && s < end) wins.push([Math.round((s - ANCHOR.getTime()) / 1000), Math.round((e - ANCHOR.getTime()) / 1000)]);
+    }
+  });
+  return wins;
+})();
+
+// ---- the page (same markup as the Python page builder) ----
+const h = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const photo = p => (p && D.photos && D.photos[p]) || null;
+function scoreBand(score){ if (score == null) return ['unknown', '']; if (score >= 60) return ['high', 'Photos look quite different']; if (score >= 30) return ['mid', 'Some visible difference']; return ['low', 'Photos look similar']; }
+const CAN_PLAY = !!VIDEO_DIR && CHUNKS.length > 0;
+function gapCard(g){
+  const i = g.index, v = g.variability || {}, score = v.score, [band, bandText] = scoreBand(score);
+  const fs = g.filmstrip || [], seen = [];
+  fs.forEach(fr => { if (fr.path && !seen.includes(fr.video)) seen.push(fr.video); }); if (!seen.length) seen.push(g.before_video || '');
+  const pe = v.plain_english;
+  const compare = pe ? `<div class="compare band-${band}"><div class="compare-h">How the photos compare (a hint, not an answer)</div><ul><li>${h(pe.shape)}</li><li>${h(pe.color)}</li><li>${h(pe.overall)}</li></ul></div>` : '';
+  const stg = g.staging && g.staging.text ? `<div class="compare ${g.staging.changed ? 'staging-hit' : ''}"><div class="compare-h">Staging area near the aisle</div><ul><li>${h(g.staging.text)}</li></ul></div>` : '';
+  const brk = g.scheduled_break, auto = g.autotag_key || '';
+  let pills = '';
+  if (auto) pills += `<span class="pill auto" title="Short stop and the part didn't move in the photos (people left out). Check it - tap another answer if it's wrong.">&#129302; Pre-tagged ${h(g.autotag)} &mdash; check it</span>`;
+  if (brk) pills += `<span class="pill brk">&#9749; Scheduled ${h(brk)} &mdash; pre-labeled</span>`;
+  if (bandText) pills += `<span class="pill ${band}">${h(bandText)}</span>`;
+  const ps = g.pair_scores || [], bp = g.best_change_pair;
+  let hot = '';
+  if (bp != null && bp < fs.length - 1 && fs[bp].path && fs[bp + 1].path) hot = `<p class="hint">The biggest change between photos is at the orange &#9679; &mdash; ${h(fs[bp].video)} @ <code>${fmtHms(fs[bp].local_ts)}</code>.</p>`;
+  const coarse = g.filmstrip_coarse ? `<p class="hint">Long gap: photos are about ${Math.round(g.filmstrip_interval_sec || 0)} s apart, so something brief could fall between two of them.</p>` : '';
+  let frames;
+  if (fs.length) {
+    const items = [];
+    fs.forEach((fr, j) => {
+      const uri = photo(fr.path);
+      if (uri) {
+        const play = CAN_PLAY ? `<button class="fplay" title="Play the video from this photo" onclick="watch('${i}',${fr.global_ts.toFixed(1)})">&#9654;</button>` : '';
+        items.push(`<div class="fframe" data-t="${fr.global_ts.toFixed(1)}"><img src="${uri}" loading="lazy" onclick="zoom(this)" alt="Gap ${i} photo ${j + 1}">${play}<div class="cap">${h(photoClock(fr.global_ts))} &middot; ${h(fr.video)} @ ${fmtHms(fr.local_ts)}</div></div>`);
+      } else items.push('<div class="fframe"><div class="cap">photo unavailable</div></div>');
+      if (j < ps.length) { const isHot = bp === j; items.push(`<div class="fmarker${isHot ? ' hot' : ''}" title="${isHot ? 'Biggest change between these two photos' : ''}">${isHot ? '&#9679;' : '&rsaquo;'}</div>`); }
+    });
+    frames = '<div class="filmstrip">' + items.join('') + '</div>';
+  } else frames = '<p class="hint">Photos unavailable for this gap.</p>';
+  const gnote = g.note ? `<p class="gnote">&#9888; ${h(g.note)}</p>` : '';
+  const watchBtn = CAN_PLAY ? `<button class="watch" onclick="watch('${i}')">&#9654; Watch the video</button>` : '';
+  const clock = clockRange(g.start, g.end);
+  return `
+<div class="gap" data-i="${i}" data-s="${g.start.toFixed(1)}" data-e="${g.end.toFixed(1)}"
+     data-start="${fmtHms(g.start)}" data-end="${fmtHms(g.end)}" data-dur="${Math.round(g.duration)}"
+     data-video="${h(g.before_video)}" data-localts="${fmtHms(g.before_local_ts || 0)}"
+     data-score="${score != null ? score : ''}" data-clock="${h(clock)}"
+     data-scheduledbreak="${h(brk || '')}" data-autotag="${h(auto)}">
+  <div class="ghead">
+    <div><span class="gnum">Gap ${i}</span><span class="gclock">${h(clock)}</span> <span class="nb-tag">&#9632; Cycle ends here &mdash; next cycle starts with this gap</span></div>
+    <div class="gdur"><span class="gdlab">gap time</span>${fmtHms(g.duration)}</div>
+  </div>
+  <div class="gpills">${pills}${watchBtn}</div>
+  ${gnote}
+  ${frames}
+  <div class="verdict">
+    <div class="opts" data-quick="${i}"></div>
+    <div class="cyclerow"><button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
+      <button class="opt exbtn" onclick="endAndExport('${i}')">&#9632;&#11015; End &amp; export</button>
+      <span class="endhint">The part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
+    <div class="parts-sum"></div>
+    <textarea class="note" rows="1" placeholder="Add a note (optional)" oninput="setNote('${i}', this.value)"></textarea>
+  </div>
+  <details class="det"><summary>Details</summary>
+    <div class="meta">
+      <div>Elapsed into recording<br><b>${fmtHms(g.start)} &rarr; ${fmtHms(g.end)}</b></div>
+      <div>${seen.length > 1 ? 'Video files' : 'Video file'}<br><b>${seen.map(h).join(' &rarr; ')}</b></div>
+      <div>Scrub to<br><b><code>${fmtHms(g.before_local_ts || 0)}</code></b></div>
+    </div>
+    ${hot}${coarse}${compare}${stg}
+  </details>
+</div>`;
+}
+function camCard(k, c){
+  const a = c.start, b = c.end;
+  let imgs = '';
+  [['before_frame', 'Last photo before it went off', c.before_video || '', c.before_ts || 0], ['after_frame', 'First photo when it came back', c.after_video || '', c.after_ts || 0]].forEach(([key, label, vid, ts]) => {
+    const uri = photo(c[key]);
+    if (uri) imgs += `<div class="frame"><img src="${uri}" onclick="zoom(this)" alt="${label}"><div class="cap"><b>${label}</b> &middot; ${h(vid)} @ ${fmtHms(ts)}</div></div>`;
+  });
+  const pe = (c.variability || {}).plain_english;
+  const hint = pe ? `<div class="compare band-unknown"><div class="compare-h">How the two photos compare (a hint only)</div><ul><li>${h(pe.shape)}</li><li>${h(pe.color)}</li></ul></div>` : '';
+  const clock = clockRange(a, b), i = 'off' + k;
+  const camWatch = CAN_PLAY ? `<button class="watch ghost" onclick="watch('${i}')">&#9654; Before it went off</button><button class="watch ghost" style="margin-left:0" onclick="watch('${i}','after')">&#9654; When it came back</button>` : '';
+  return `
+<div class="gap cam-off" data-i="${i}" data-s="${a.toFixed(1)}" data-e="${b.toFixed(1)}" data-start="${fmtHms(a)}" data-end="${fmtHms(b)}"
+     data-dur="${Math.round(b - a)}" data-video="${h(c.before_video || '')}"
+     data-localts="${fmtHms(c.before_ts || 0)}" data-score="" data-clock="${h(clock)}" data-scheduledbreak="">
+  <div class="ghead">
+    <div><span class="gnum">&#128247; Camera off</span><span class="gclock">${h(clock)}</span></div>
+    <div class="gdur">${fmtHms(b - a)}</div>
+  </div>
+  <div class="gpills"><span class="pill unknown">No footage &mdash; your call</span>${camWatch}</div>
+  <div class="frames">${imgs || '<p class="hint">Photos unavailable</p>'}</div>
+  <div class="verdict">
+    <div class="q">Same part before and after?</div>
+    <div class="opts">
+      <button class="opt t-cam" data-v="cam_same" onclick="setVerdict('${i}','cam_same')">&#9989; Same part &mdash; count the time</button>
+      <button class="opt t-cam" data-v="cam_changed" onclick="setVerdict('${i}','cam_changed')">&#9632; New part while off &mdash; new cycle</button>
+      <button class="opt t-cam" data-v="cam_unknown" onclick="setVerdict('${i}','cam_unknown')">&#10060; Can&rsquo;t tell &mdash; leave it out</button>
+      <button class="opt t-gray" data-v="cam_filled" onclick="openSplit('${i}')">&#9998; I know what happened &mdash; fill it in</button>
+    </div>
+    <div class="parts-sum"></div>
+    <textarea class="note" rows="1" placeholder="Add a note (e.g. battery died, who confirmed what happened)" oninput="setNote('${i}', this.value)"></textarea>
+  </div>
+  <details class="det"><summary>Details</summary>
+    <div class="meta">
+      <div>Elapsed into recording<br><b>${fmtHms(a)} &rarr; ${fmtHms(b)}</b></div>
+      <div>Same part?<br><b>Counts toward time on the job, but not toward VA/NVA percentages &mdash; nobody saw it.</b></div>
+      <div>Fill it in<br><b>Only if you know (supervisor, your time study). Filled-in time is counted like filmed time.</b></div>
+    </div>
+    ${hint}
+  </details>
+</div>`;
+}
+(function renderPage(){
+  const gaps = R.gaps || [];
+  const timeline = gaps.map(g => [g.start, gapCard(g)]).concat(OFF.map((c, k) => [c.start, camCard(k + 1, c)])).sort((x, y) => x[0] - y[0]);
+  const totalGap = gaps.reduce((s, g) => s + g.duration, 0), totalItems = gaps.length + OFF.length;
+  const chips = [`<span class="chip">&#127909; ${fmtHms(SESSION_DURATION)} filmed</span>`];
+  if (ANCHOR) chips.push(`<span class="chip" title="Times are real time of day, from the camera files.">&#128339; Started ${h(fmtClk(0))}</span>`);
+  if (OFF.length) chips.push(`<span class="chip" title="No footage for these stretches. Each one has its own card below, in time order.">&#128247; Camera off ${OFF.length}&times; &middot; ${fmtHms(OFF_TOTAL)}</span>`);
+  const nAuto = gaps.filter(g => g.autotag_key).length;
+  if (nAuto) chips.push(`<span class="chip" title="Short stops where the part didn't move are pre-answered as Positioning Operator. Each one says so on its card - change any that look wrong.">&#129302; ${nAuto} pre-tagged Positioning Operator</span>`);
+  const nBreaks = gaps.filter(g => g.scheduled_break).length, haveSched = (D.data.scheduled_breaks || []).length > 0;
+  if (haveSched && (ANCHOR || nBreaks)) chips.push(`<span class="chip" title="Gaps that line up with this plant's scheduled breaks are pre-answered as Scheduled Break. Change any of them if they look wrong.">&#9749; ${nBreaks} break${nBreaks !== 1 ? 's' : ''} pre-labeled</span>`);
+  else if (haveSched) chips.push(`<span class="chip warn" title="Breaks can't be matched without a real start time, so every gap is listed for review.">&#9749; Breaks not matched</span>`);
+  else chips.push(`<span class="chip warn" title="No break schedule on file for this plant yet - tag breaks and lunch as Scheduled Break when you review.">&#9749; No break schedule</span>`);
+  const camLegend = OFF.length ? '<span><i style="background:repeating-linear-gradient(45deg,#5b6472 0 3px,#8a94a6 3px 6px)"></i>Camera off</span>' : '';
+  const label = R.session_label || SESSION_ID;
+  document.title = 'Gap Review — ' + label;
+  document.getElementById('root').innerHTML = `
+<div class="topbar"><div class="topbar-in">
+  <div class="ci"><b>&#128249; Video Review</b><span>Continuous Improvement &middot; TAG Mfg</span></div>
+  <div class="tb-sp"></div>
+  <button class="tbtn" onclick="window.parent.vrCloseSession()" title="Back to the list of sessions">&larr; <span class="lbl">All sessions</span></button>
+  <button class="tbtn round" onclick="document.getElementById('helpDlg').showModal()" title="How this works">?</button>
+  <details class="menu" id="menu"><summary class="tbtn round" title="More">&#8943;</summary>
+    <div class="menu-pop">
+      <button onclick="openLog()">&#128202; Log &mdash; cycles and Pareto</button>
+      <button onclick="openExport()">&#128203; Save cycles to the Database</button>
+      <button onclick="openLinkDlg()">&#128279; Link to another recording</button>
+      <button onclick="exportCsv()">&#128202; Gap list for Excel (.csv)</button>
+      <hr>
+      <button onclick="saveBackup()">&#128190; Save a backup of my answers</button>
+      <button onclick="document.getElementById('backupFile').click()">&#128194; Load answers from a backup</button>
+      <hr>
+      <button class="danger" onclick="resetAll()">Clear all answers&hellip;</button>
+    </div>
+  </details>
+  <input type="file" id="backupFile" accept=".json,application/json" hidden onchange="loadBackup(this.files[0])">
+</div></div>
+<div class="wrap">
+  <div class="hero">
+    <h1>${h(label)}</h1>
+    <p class="sub">Every stretch with no welding for 30 seconds or more &mdash; answer what each one was.</p>
+    <div class="chips">${chips.join('')}</div>
+    <div class="opbox"><label>&#128119; Operator <input id="opTop" placeholder="Who is in this video?" oninput="setOperator(this.value)"></label>
+      <span class="opnote">Goes on every cycle saved from this video. If someone else ran one cycle, change just that one in the save screen.</span></div>
+    <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h2>The day at a glance</h2>
+      <div class="legend"><span><i style="background:#43a04755"></i>Welding / short pauses</span>
+        <span><i style="background:#516a9c"></i>Not answered</span><span><i style="background:#1e88e5"></i>Necessary</span>
+        <span><i style="background:#e53935"></i>Non-Value Added</span>${camLegend}</div></div>
+    <div class="tl" id="tl"></div>
+    <div class="tl-ticks" id="tlTicks"></div>
+  </div>
+  <div class="stats">
+    <div class="stat"><div class="n">${fmtHms(WELD_SEC)}</div><div class="l">Welding seen</div></div>
+    <div class="stat"><div class="n">${gaps.length}</div><div class="l">Gaps flagged</div></div>
+    <div class="stat"><div class="n">${fmtHms(totalGap)}</div><div class="l">Total gap time</div></div>
+    <div class="stat"><div class="n" id="reviewedN">0 / ${totalItems}</div><div class="l">Answered</div></div>
+  </div>
+  <div class="panel" id="tally"></div>
+  <div class="toolbar-row">
+    <label class="toggle"><input type="checkbox" id="hideDoneToggle" onchange="document.body.classList.toggle('hide-done', this.checked)"> Hide answered</label>
+    <button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
+  </div>
+  ${timeline.map(x => x[1]).join('') || '<div class="gap">No gaps met the 30-second threshold.</div>'}
+</div>
+<div class="bar"><div class="bar-in">
+  <span id="barStatus">0 of ${totalItems} answered</span>
+  <span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
+    <button class="btn ghost" onclick="openLog()">&#128202; Log</button>
+    <button class="btn" onclick="openExport()">Save to the Database</button></span>
+</div></div>
+<dialog id="zoomDlg">
+  <button class="tbtn zclose" onclick="document.getElementById('zoomDlg').close()">&times; Close</button>
+  <img id="zoomImg" alt="Enlarged photo" onclick="stepZoom(1)">
+  <div class="zbar"><button id="zPrev" onclick="stepZoom(-1)">&larr; Prev</button>
+    <span id="zoomCap"></span><button id="zNext" onclick="stepZoom(1)">Next &rarr;</button>
+    <button id="zPlay" onclick="playFromZoom()">&#9654; Play from this photo</button></div>
+  <div class="zans" id="zAns"></div>
+</dialog>
+<dialog id="vidDlg">
+  <div class="vhead"><b id="vTitle"></b>
+    <span id="vModes"><button data-m="video" onclick="setVMode('video')">&#9654; Video</button><button data-m="frames" onclick="setVMode('frames')">&#128247; Photos</button></span>
+    <span class="vstat" id="vStat"></span>
+    <button class="tbtn" onclick="document.getElementById('vidDlg').close()">&times; Close</button></div>
+  <video id="vid" controls preload="metadata" ontimeupdate="vStatus()" onended="vEnded()" onerror="vError()"></video>
+  <div id="fview"><img id="fimg" alt="Photo from the gap"><div id="fcap"></div></div>
+  <div class="vmsg" id="vmsg"></div>
+  <div class="vbar">
+    <button id="vStartBtn" onclick="vStart()">&#9198; Gap start</button>
+    <button onclick="nudge(-10)">&minus;10 s</button><button onclick="nudge(-1)">&minus;1 s</button>
+    <button onclick="frameStep(-1)" title="Back one frame (,)">&#9664;| frame</button><button onclick="frameStep(1)" title="Forward one frame (.)">frame |&#9654;</button>
+    <button onclick="nudge(1)">+1 s</button><button onclick="nudge(10)">+10 s</button>
+    <button id="vEndBtn" onclick="vEnd()">Gap end &#9197;</button>
+    <span class="sp"></span>
+    <span id="vSpeed">Speed <button data-r="1" onclick="setSpeed(1)">1&times;</button><button data-r="2" onclick="setSpeed(2)">2&times;</button><button data-r="4" onclick="setSpeed(4)">4&times;</button><button data-r="8" onclick="setSpeed(8)">8&times;</button></span>
+  </div>
+  <div id="tagBox"></div>
+</dialog>
+<dialog id="expDlg"><div class="dlg">
+  <button class="dlg-x" onclick="document.getElementById('expDlg').close()">&times;</button>
+  <h3>Save to the cycle time database</h3>
+  <p class="sub" id="expSub"></p>
+  <div id="expBody"></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" onclick="document.getElementById('expDlg').close()">Cancel</button>
+    <button class="btn" id="expGo" onclick="runExport()">Save to the Database</button>
+  </div>
+</div></dialog>
+<dialog id="nextDlg"><div class="dlg">
+  <button class="dlg-x" onclick="document.getElementById('nextDlg').close()">&times;</button>
+  <h3>Next bucket &mdash; details</h3><p class="sub" id="nextSub"></p>
+  <div id="nextBody"></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" onclick="document.getElementById('nextDlg').close()">Later</button>
+    <button class="btn" onclick="saveNext()">Save</button>
+  </div>
+</div></dialog>
+<dialog id="moreDlg"><div class="dlg">
+  <button class="dlg-x" onclick="document.getElementById('moreDlg').close()">&times;</button>
+  <h3>What was it?</h3><p class="sub">Every element from the TAG Time Study app.</p>
+  <div id="moreList"></div>
+</div></dialog>
+<dialog id="splitDlg"><div class="dlg">
+  <button class="dlg-x" onclick="document.getElementById('splitDlg').close()">&times;</button>
+  <h3 id="splitTitle">Split into parts</h3><p class="sub" id="splitSub"></p>
+  <div id="splitRows"></div>
+  <button class="btn ghost" onclick="addSplitRow()">+ Add a part</button>
+  <div class="perr" id="splitErr"></div>
+  <div class="dlg-foot">
+    <button class="btn ghost" id="splitRemove" onclick="removeSplit()">Clear this answer</button>
+    <button class="btn ghost" onclick="document.getElementById('splitDlg').close()">Cancel</button>
+    <button class="btn" onclick="saveSplit()">Save</button>
+  </div>
+</div></dialog>
+<dialog id="helpDlg"><div class="dlg help">
+  <button class="dlg-x" onclick="document.getElementById('helpDlg').close()">&times;</button>
+  <h3>How this works</h3>
+  <ul>
+    <li>Each card is a stretch where <b>no welding</b> was seen for 30 s or more.</li>
+    <li><b>Click a photo</b> to see it full screen; use Next / Prev or the arrow keys to step through.</li>
+    <li><b>&#9654; Watch the video</b> plays the real footage right at that gap (from the footage drive). The <b>&#9654; on each photo</b> plays from that exact moment &mdash; use it on long gaps. Speed up to 8&times;.</li>
+    <li><b>Click what it was.</b> Not on the list? <b>More choices</b> has every TAG element.</li>
+    <li>Two things in one gap? <b>Split into parts</b> and give each part its minutes.</li>
+    <li><b>Camera off</b> cards: same part counts toward time on the job; if you know what happened, <b>fill it in</b>.</li>
+    <li>Click an answer again to undo it. Answers save by themselves into the <b>database file on OneDrive</b>.</li>
+    <li><b>Answer from the big photo:</b> the answer buttons sit under it (<kbd>1</kbd>&ndash;<kbd>6</kbd>, <kbd>S</kbd> = same as last). It moves on to the next unanswered gap by itself; &uarr; / &darr; step between gaps.</li>
+    <li><b>Save to the Database</b> puts each cycle straight into the Database tab. Press <b>&#9632; End cycle here</b> on the gap where a part is finished &mdash; that gap starts the next cycle. <b>Changeover</b> is just a kind of time; it doesn&rsquo;t split anything. Only cycles you give a Part # or Frame # are saved.</li>
+    <li><b>&#9632;&#11015; End &amp; export</b> (<kbd>X</kbd>): see the next bucket come in? Press it on that gap. The cycle ends there, the bucket&rsquo;s details pop up (filled in from the last bucket &mdash; check them), and just that bucket is saved. Its gaps fold away and you keep going.</li>
+    <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
+    <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
+    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>N</kbd> next unanswered.</li>
+  </ul>
+  <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
+</div></dialog>` + (D.logDlg || '');
+})();
+// Links to another recording (linked parts) open it in the Video Review tab instead of as a file.
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+  const id = (D.fileToId || {})[decodeURI(a.getAttribute('href') || '')];
+  if (id) { e.preventDefault(); window.parent.vrOpenSession(id); }
+}, true);
+</script>
+<script>
+const TIER_COLOR = {green:'#43a047', amber:'#1e88e5', red:'#e53935', gray:'#8a94a6'};
+const keyOfName = n => n === 'Misc. Idle Time' ? 'misc_idle' : n.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+function baseName(n){
+  for (const m of [TS.CUSTOM_FAB_ELEMENT_RENAMES, TS.THUMBS_ELEMENT_RENAMES])
+    for (const [b, r] of Object.entries(m || {})) if (r === n) return b;
+  return n;
+}
+// Tooth beads (Filler Bead / Bead) are tablet taps on live welding; a gap is never
+// welding, so they're not offered as gap answers (Chase 2026-11-25).
+const CAMERA_HIDDEN = new Set(['Filler Bead', 'Bead']);
+const ELEMENTS = TS ? [
+  ...TS.getElementsForPlant().filter(e=>!CAMERA_HIDDEN.has(e.name)).map(e=>({k: keyOfName(baseName(e.name)), name: e.name,
+      label: e.name === 'Weld' ? 'Weld (camera missed it)' : e.name, tier: e.tier, color: TIER_COLOR[e.tier]})),
+  {k:'other', name:'Other', label:'Other', tier:'gray', color:TIER_COLOR.gray},
+] : ELEMENTS_FALLBACK;
+
+TIER_COLOR.break = '#7e57c2';   // One App: Scheduled Break is its own kind of time (not in cycle time)
+</script>
+<script>
+const KEY = 'tag_gap_review_' + SESSION_ID;
+let state = {};
+// Element renamed in the Time Study app: Sanding / Grinding -> Grinding.
+try { state = normalizeAnswers(JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e) { state = {}; }
+// Answers Claude filled in ahead of time (output\\preset_answers\\<id>.json) - used once, on the
+// first open on this computer; after that the browser's own answers win.
+try { if (PRESET_ANSWERS && localStorage.getItem(KEY) === null) { state = normalizeAnswers(JSON.parse(JSON.stringify(PRESET_ANSWERS))); store(); } } catch(e) {}
+
+function store(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+function save(){ store(); refresh(); }
+
+const EL = Object.fromEntries(ELEMENTS.map(e=>[e.k, e]));
+const QUICK_KEYS = QUICK.filter(k=>EL[k]);
+const ICON = {positioning_bucket:'\u{1F4E6}', positioning_operator:'\u{1F6B6}', changeover:'\u{1F504}',
+              fixing_welder:'\u{1F527}', misc_idle:'\u23F8', break:'\u2615', waiting:'\u23F8', scheduled_break:'\u2615'};
+// Answer buttons are drawn here (not by the page builder) because their names
+// come from the Time Study app's list for this value stream.
+function drawAnswerButtons(){
+  document.querySelectorAll('.opts[data-quick]').forEach(box=>{
+    const i = box.dataset.quick;
+    box.innerHTML = QUICK_KEYS.map(k=>'<button class="opt t-' + EL[k].tier + '" data-v="' + k + '" onclick="setVerdict(\'' + i + '\',\'' + k + '\')">' +
+        (ICON[k] || '') + ' ' + EL[k].label + '</button>').join('') +
+      '<button class="opt t-pause" data-v="study_pause" onclick="setVerdict(\'' + i + '\',\'study_pause\')">\u{1FA91} Nobody on the part (not timed)</button>' +
+      '<button class="opt t-more" onclick="openMore(\'' + i + '\')">More choices\u2026</button>' +
+      '<button class="opt t-gray" data-v="split" onclick="splitOrWatch(\'' + i + '\')">\u2702 Split into parts</button>';
+  });
+}
+// Changeover is just a kind of time now. A cycle ends where Chase presses
+// "End cycle" on a gap (Chase, 2026-11-05): the cycle stops where that gap
+// starts, and the next cycle starts right there. st.cycleEnd = seconds into the
+// gap (0 from the button; reviews made before this keep their old split point).
+const isChangeover = st => !!st && (st.verdict === 'changeover' || (st.parts || []).some(p=>p.k === 'changeover'));
+const endsCycle = st => !!st && st.cycleEnd != null;
+const cycleEndAt = (s, st) => s + Math.max(0, Number(st.cycleEnd) || 0);
+function toggleCycleEnd(i){
+  i = String(i);
+  const st = state[i] = state[i] || {};
+  if (endsCycle(st)) delete st.cycleEnd; else st.cycleEnd = 0;
+  save();
+}
+// Reviews done before 2026-11-05 used Changeover as the cycle break - give
+// each of those an End cycle mark at the same spot, once, so nothing moves.
+function migrateCycleEnds(){
+  if (state._cycleEnds) return;
+  document.querySelectorAll('.gap:not(.cam-off)').forEach(el=>{
+    const st = state[el.dataset.i];
+    if (!isChangeover(st) || endsCycle(st)) return;
+    let t = 0;
+    if (st.parts && st.parts.length){ for (const p of st.parts){ if (p.k === 'changeover') break; t += p.sec; } }
+    st.cycleEnd = t;
+  });
+  state._cycleEnds = true;
+  store();
+}
+// Camera-off answers. Unfilmed time never goes into VA or NVA unless Chase
+// fills in what actually happened - otherwise it would move the
+// percentages in whichever direction it was assumed to go. A same-bucket
+// stretch still counts toward total time on the job.
+const CAM = {
+  cam_same:    {label:'Camera off — same cycle',            color:'#8a94a6'},
+  cam_changed: {label:'Camera off — new cycle started while off', color:'#8a94a6'},
+  cam_unknown: {label:'Camera off — left out',               color:'#516a9c'},
+};
+const UNOBSERVED = {k:'unobserved', label:'Not observed / unknown', color:'#516a9c'};
+// Nobody on this part (shift over, welder on another job): same as the tablet's
+// Study Pause - kept in the file but never counted in cycle time or the percentages.
+const PAUSE = {k:'study_pause', label:'Study Pause \u2014 nobody on this part', color:'#6b7a94'};
+const TIER_NAME = {green:'Value Added', amber:'Necessary', red:'Non-Value Added', gray:'Other', break:'Scheduled Break'};
+
+function labelOf(k){
+  if (EL[k]) return EL[k].label;
+  if (CAM[k]) return CAM[k].label;
+  if (k === 'unobserved') return UNOBSERVED.label;
+  if (k === 'study_pause') return PAUSE.label;
+  if (k === 'split') return 'Split into parts';
+  if (k === 'cam_filled') return 'Camera off — filled in';
+  return k || '';
+}
+function colorOf(k){ return EL[k]?.color || CAM[k]?.color || (k === 'study_pause' ? PAUSE.color : UNOBSERVED.color); }
+const card = i => document.querySelector('.gap[data-i="' + i + '"]');
+const isCam = el => el.classList.contains('cam-off');
+
+function setVerdict(i, v, force){
+  i = String(i);
+  state[i] = state[i] || {};
+  state[i].verdict = (!force && state[i].verdict === v) ? null : v;
+  delete state[i].parts;
+  // A pre-labeled break that Chase re-tags is his call now, not the pipeline's.
+  delete state[i].auto;
+  if (state[i].verdict && EL[state[i].verdict]){
+    lastAnswer = state[i].verdict;
+    try { localStorage.setItem('tag_gap_last_' + SESSION_ID, lastAnswer); } catch(e) {}
+  }
+  save();
+}
+function setNote(i, t){
+  i = String(i);
+  state[i] = state[i] || {};
+  state[i].note = t;
+  store();
+}
+
+function fmtDur(s){
+  s = Math.round(s);
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+  return h ? (h + 'h ' + m + 'm') : (m + 'm ' + sec + 's');
+}
+// Gap headline: '7:32 AM' with a clock, '12m 1s elapsed' without one.
+function whenLabel(sec){ return CLOCK_START ? fmtClock(sec) : fmtDur(sec) + ' elapsed'; }
+function fmtClock(sec){
+  if (!CLOCK_START) return fmtDur(sec);
+  const d = new Date(new Date(CLOCK_START).getTime() + sec * 1000);
+  return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+}
+
+// What one card adds to the totals: [[key, seconds], ...] or null if unanswered.
+function contributions(el){
+  const st = state[el.dataset.i];
+  if (!st?.verdict) return null;
+  if (st.parts && st.parts.length) return st.parts.map(p=>[p.k, p.sec]);
+  return [[st.verdict, Number(el.dataset.dur) || 0]];
+}
+
+// Live time-by-category tally - the numbers the capital request needs, added
+// up as you review. Rows add up to 100% of the filmed time.
+function renderTally(){
+  const box = document.getElementById('tally');
+  if (!box) return;
+  const tot = {}; let openGapN = 0, openGapSec = 0, openCamN = 0, openCamSec = 0, gapSec = 0, filledSec = 0, pauseSec = 0;
+  document.querySelectorAll('.gap').forEach(el=>{
+    const dur = Number(el.dataset.dur) || 0, cam = isCam(el);
+    if (!cam) gapSec += dur;
+    const c = contributions(el);
+    if (!c){
+      if (cam){ openCamN++; openCamSec += dur; } else { openGapN++; openGapSec += dur; }
+      return;
+    }
+    c.forEach(([k, sec])=>{
+      tot[k] = tot[k] || {n:0, sec:0};
+      tot[k].n++; tot[k].sec += sec;
+      if (cam && EL[k]) filledSec += sec;
+      if (!cam && k === 'study_pause') pauseSec += sec;
+    });
+  });
+  const known = SESSION_DURATION + filledSec - pauseSec;
+  const basis = filledSec ? 'known time' : pauseSec ? 'filmed time minus Study Pause' : 'filmed time';
+  const pct = s => known ? (100 * s / known).toFixed(1) + '%' : '';
+  const shortSec = Math.max(0, SESSION_DURATION - WELD_SEC - gapSec);
+  const sec = k => tot[k]?.sec || 0;
+  const pos = sec('positioning_bucket') + sec('positioning_operator');
+
+  const tierSec = {green: WELD_SEC, amber: 0, red: 0, gray: 0};
+  ELEMENTS.forEach(e=>{ tierSec[e.tier] += sec(e.k); });
+  const rest = Math.max(0, known - tierSec.green - tierSec.amber - tierSec.red - tierSec.gray);
+  const seg = (s, c) => s > 0 ? '<div style="width:' + (100 * s / known) + '%;background:' + c + '"></div>' : '';
+  const key = (c, name, s) => '<span><i style="background:' + c + '"></i>' + name + ' <b>' + pct(s) + '</b></span>';
+
+  const row = (color, name, n, unit, s, p, muted) =>
+    '<div class="trow' + (muted ? ' tmuted' : '') + '"><span class="tdot" style="background:' + color + '"></span>' +
+    '<span class="tname">' + name + '</span><span class="tn">' + (n === '' ? '' : n + ' ' + unit + (n > 1 ? 's' : '')) + '</span>' +
+    '<span class="tt">' + fmtDur(s) + '</span><span class="tp">' + p + '</span></div>';
+  let rows = row('#43a047', 'Welding (arc seen by camera)', '', '', WELD_SEC, pct(WELD_SEC));
+  ELEMENTS.forEach(e=>{ const t = tot[e.k]; if (t) rows += row(e.color, e.label, t.n, 'time', t.sec, pct(t.sec)); });
+  rows += row('#b9c4d8', 'Short pauses under 30 s (between welds)', '', '', shortSec, pct(shortSec), true);
+  if (openGapN) rows += row('#dde2ea', 'Gaps not answered yet', openGapN, 'gap', openGapSec, pct(openGapSec), true);
+  if (tot.study_pause) rows += row(PAUSE.color, 'Study Pause (nobody on this part)', tot.study_pause.n, 'time', tot.study_pause.sec, 'not counted', true);
+  if (tot.unobserved) rows += row(UNOBSERVED.color, 'Camera off — not observed', tot.unobserved.n, 'part', tot.unobserved.sec, 'not in %', true);
+  Object.keys(CAM).forEach(k=>{ const t = tot[k]; if (t) rows += row(CAM[k].color, CAM[k].label, t.n, 'stretch', t.sec, k === 'cam_unknown' ? 'left out' : 'not in %', true); });
+  if (openCamN) rows += row('#dde2ea', 'Camera off — not answered yet', openCamN, 'stretch', openCamSec, 'not in %', true);
+
+  const same = sec('cam_same');
+  box.innerHTML =
+    '<div class="thead"><div><div class="tlabel">Positioning time found so far</div>' +
+    '<div class="tbig">' + fmtDur(pos) + '</div></div>' +
+    '<div class="tsub"><b>' + pct(pos) + '</b> of ' + basis + '<br>' + labelOf('positioning_bucket') + ' + ' + labelOf('positioning_operator') + '</div></div>' +
+    '<div class="tierbar">' + seg(tierSec.green, '#43a047') + seg(tierSec.amber, '#1e88e5') + seg(tierSec.red, '#e53935') + seg(tierSec.gray, '#8a94a6') + seg(rest, '#516a9c') + '</div>' +
+    '<div class="tierkey">' + key('#43a047', 'Value Added', tierSec.green) + key('#1e88e5', 'Necessary', tierSec.amber) +
+    key('#e53935', 'Non-Value Added', tierSec.red) + (tierSec.gray ? key('#8a94a6', 'Other', tierSec.gray) : '') + key('#516a9c', 'Short pauses &amp; not answered', rest) + '</div>' +
+    rows +
+    '<div class="ttotal">Time on this job: <b>' + fmtDur(known + same) + '</b> &mdash; ' + fmtDur(SESSION_DURATION) + ' filmed' +
+    (filledSec ? ' + ' + fmtDur(filledSec) + ' camera-off time you filled in' : '') +
+    (same ? ' + ' + fmtDur(same) + ' camera off, same part' : '') + (pauseSec ? ' \u2212 ' + fmtDur(pauseSec) + ' Study Pause' : '') + '. Percentages are of ' + basis + '.</div>';
+}
+
+function renderTimeline(){
+  const tl = document.getElementById('tl');
+  if (!tl || !SESSION_SPAN) return;
+  const L = s => (100 * s / SESSION_SPAN) + '%';
+  let h = '';
+  const offs = Array.from(document.querySelectorAll('.gap.cam-off'));
+  let cur = 0;
+  offs.map(el=>[+el.dataset.s, +el.dataset.e]).sort((a,b)=>a[0]-b[0]).forEach(([a,b])=>{
+    if (a > cur) h += '<div class="seg foot" style="left:' + L(cur) + ';width:' + L(a - cur) + '"></div>';
+    cur = b;
+  });
+  if (cur < SESSION_SPAN) h += '<div class="seg foot" style="left:' + L(cur) + ';width:' + L(SESSION_SPAN - cur) + '"></div>';
+  document.querySelectorAll('.gap').forEach(el=>{
+    const a = +el.dataset.s, b = +el.dataset.e, i = el.dataset.i, cam = isCam(el);
+    const st = state[i];
+    let bg = '#516a9c';
+    if (st?.verdict){
+      if (st.parts?.length){
+        let x = 0; const stops = [];
+        st.parts.forEach(p=>{ const w = 100 * p.sec / (b - a); stops.push(colorOf(p.k) + ' ' + x + '% ' + (x + w) + '%'); x += w; });
+        bg = 'linear-gradient(90deg,' + stops.join(',') + ')';
+      } else bg = colorOf(st.verdict);
+    }
+    const title = (cam ? 'Camera off' : 'Gap ' + i) + ' · ' + whenLabel(a) + ' · ' + fmtDur(b - a) + ' gap' +
+      (st?.verdict ? ' · ' + labelOf(st.verdict) : ' · not answered');
+    const cls = cam && !st?.verdict ? 'seg off' : 'seg g';
+    h += '<div class="' + cls + '" title="' + title + '" onclick="goTo(\'' + i + '\')" style="left:' + L(a) +
+      ';width:' + L(b - a) + (cls === 'seg g' ? ';background:' + bg : '') + '"></div>';
+  });
+  document.querySelectorAll('.gap').forEach(el=>{
+    const st = state[el.dataset.i] || {};
+    if (!isCam(el) && endsCycle(st))
+      h += '<div class="nb" title="Cycle ends - next cycle starts" style="left:' + L(cycleEndAt(+el.dataset.s, st)) + '"></div>';
+    if (isCam(el) && st.verdict === 'cam_changed') h += '<div class="nb" title="New cycle (part changed while camera off)" style="left:' + L(+el.dataset.e) + '"></div>';
+  });
+  tl.innerHTML = h;
+  const ticks = document.getElementById('tlTicks');
+  if (ticks && !ticks.dataset.done){
+    let t = '';
+    if (CLOCK_START){
+      const t0 = new Date(CLOCK_START);
+      const first = new Date(t0); first.setMinutes(0, 0, 0); first.setHours(first.getHours() + 1);
+      for (let d = first; (d - t0) / 1000 < SESSION_SPAN; d = new Date(d.getTime() + 3600e3)){
+        const s = (d - t0) / 1000;
+        t += '<span style="left:' + L(s) + '">' + d.toLocaleTimeString([], {hour:'numeric'}) + '</span>';
+      }
+    } else {
+      for (let s = 3600; s < SESSION_SPAN; s += 3600) t += '<span style="left:' + L(s) + '">' + (s / 3600) + 'h</span>';
+    }
+    ticks.innerHTML = t; ticks.dataset.done = 1;
+  }
+}
+
+function goTo(i){
+  const el = card(i);
+  if (!el) return;
+  if (el.offsetParent === null && el.classList.contains('gx')) document.body.classList.add('show-gx');
+  if (el.offsetParent === null){ document.getElementById('hideDoneToggle').checked = false; document.body.classList.remove('hide-done'); }
+  document.querySelectorAll('.gap.jump-target').forEach(e=>e.classList.remove('jump-target'));
+  el.classList.add('jump-target');
+  // Instant jump: an animated scroll can silently not happen on a busy
+  // 20+ MB page (seen in testing), and then the button looks broken.
+  el.scrollIntoView({block:'start'});
+}
+
+function refresh(){
+  if (typeof foldExported === 'function') foldExported();
+  let reviewed = 0;
+  const all = document.querySelectorAll('.gap');
+  all.forEach(el=>{
+    const i = el.dataset.i, st = state[i] || {}, v = st.verdict || null;
+    el.querySelectorAll('.opt[data-v]').forEach(b=>b.classList.toggle('sel', b.dataset.v === v));
+    el.classList.toggle('nb-start', !isCam(el) && endsCycle(st));
+    const nbt = el.querySelector('.nb-tag');
+    if (nbt) nbt.innerHTML = endsCycle(st) && Number(st.cycleEnd) > 0
+      ? '&#9632; Cycle ends ' + fmtDur(Number(st.cycleEnd)) + ' into this gap &mdash; the rest starts the next cycle'
+      : '&#9632; Cycle ends here &mdash; next cycle starts with this gap';
+    const eb = el.querySelector('.endbtn');
+    if (eb) eb.classList.toggle('sel', endsCycle(st));
+    const more = el.querySelector('.opt.t-more');
+    if (more){
+      const picked = v && EL[v] && !QUICK.includes(v);
+      more.classList.remove('sel', 't-green', 't-amber', 't-red', 't-gray');
+      if (picked){ more.classList.add('sel', 't-' + EL[v].tier); more.textContent = EL[v].label; }
+      else more.textContent = 'More choices…';
+    }
+    const ps = el.querySelector('.parts-sum');
+    if (ps){
+      if (st.parts?.length){
+        ps.innerHTML = '&#9986; ' + st.parts.map(p=>'<i style="background:' + colorOf(p.k) + '"></i>' + fmtDur(p.sec) + ' ' + labelOf(p.k)).join(' &nbsp;·&nbsp; ') +
+          '<a onclick="splitOrWatch(\'' + i + '\')">Edit</a>';
+        ps.classList.add('on');
+      } else ps.classList.remove('on');
+    }
+    el.classList.toggle('done', !!v);
+    el.classList.toggle('auto', !!st.auto && !!v && v === el.dataset.autotag);
+    if (v) reviewed++;
+    const ta = el.querySelector('.note');
+    if (ta && st.note !== undefined && ta.value !== st.note) ta.value = st.note;
+  });
+  const total = all.length;
+  document.getElementById('barStatus').textContent = reviewed + ' of ' + total + ' answered';
+  const rn = document.getElementById('reviewedN'); if (rn) rn.textContent = reviewed + ' / ' + total;
+  const fill = document.getElementById('progressFill');
+  if (fill) fill.style.width = (total ? (100 * reviewed / total) : 0) + '%';
+  renderTally();
+  renderTimeline();
+  if (document.getElementById('zoomDlg').open) drawZoomAnswers();
+}
+
+// ---- More choices: every element from the TAG Time Study app ----
+let moreFor = null;
+function openMore(i){
+  moreFor = String(i);
+  const box = document.getElementById('moreList');
+  if (!box.dataset.done){
+    let h = '';
+    ['green', 'amber', 'red', 'break', 'gray'].forEach(t=>{
+      const els = ELEMENTS.filter(e=>e.tier === t);
+      if (!els.length) return;
+      h += '<div class="tiergrp" style="color:' + els[0].color + '">' + TIER_NAME[t] + '</div><div class="ebtns">' +
+        els.map(e=>'<button class="ebtn" style="color:' + e.color + '" onclick="pickMore(\'' + e.k + '\')"><span style="color:var(--ink)">' + e.label + '</span></button>').join('') + '</div>';
+    });
+    h += '<div class="tiergrp" style="color:' + PAUSE.color + '">Not part of the study</div><div class="ebtns">' +
+      '<button class="ebtn" style="color:' + PAUSE.color + '" onclick="pickMore(\'study_pause\')"><span style="color:var(--ink)">' + PAUSE.label + '</span></button></div>' +
+      '<p class="sub" style="margin:4px 0 0">Shift over, or the welder went to another job and the part just sat. Not counted in cycle time \u2014 same as Study Pause on the tablet.</p>';
+    box.innerHTML = h; box.dataset.done = 1;
+  }
+  document.getElementById('moreDlg').showModal();
+}
+function pickMore(k){
+  setVerdict(moreFor, k, true);
+  document.getElementById('moreDlg').close();
+}
+
+// ---- Split a gap / fill in a camera-off stretch ----
+let splitFor = null, splitRows = [];
+function optionsHtml(cam, sel){
+  let h = '';
+  ['green', 'amber', 'red', 'break', 'gray'].forEach(t=>{
+    const els = ELEMENTS.filter(e=>e.tier === t);
+    if (!els.length) return;
+    h += '<optgroup label="' + TIER_NAME[t] + '">' + els.map(e=>'<option value="' + e.k + '"' + (e.k === sel ? ' selected' : '') + '>' + e.label + '</option>').join('') + '</optgroup>';
+  });
+  h += '<optgroup label="Not part of the study"><option value="study_pause"' + (sel === 'study_pause' ? ' selected' : '') + '>' + PAUSE.label + '</option></optgroup>';
+  if (cam) h += '<optgroup label="Not filmed"><option value="unobserved"' + (sel === 'unobserved' ? ' selected' : '') + '>' + UNOBSERVED.label + '</option></optgroup>';
+  return h;
+}
+function openSplit(i){
+  splitFor = String(i);
+  const el = card(splitFor), cam = isCam(el), total = Number(el.dataset.dur);
+  const st = state[splitFor] || {};
+  if (st.parts?.length) splitRows = st.parts.map(p=>({k:p.k, min:+(p.sec / 60).toFixed(1)}));
+  else {
+    const first = (!cam && st.verdict && EL[st.verdict]) ? st.verdict : (cam ? 'weld' : 'positioning_bucket');
+    splitRows = [{k:first, min:+(total / 120).toFixed(1)}, {k:'waiting', min:null}];
+  }
+  document.getElementById('splitTitle').textContent = cam ? 'Fill in the camera-off time' : 'Split Gap ' + splitFor + ' into parts';
+  document.getElementById('splitSub').textContent = (cam ? 'What really happened during these ' : 'This gap is ') + fmtDur(total) +
+    (cam ? '? Enter minutes for each part; the last line gets whatever is left.' : '. Enter minutes for each part; the last line gets whatever is left.');
+  document.getElementById('splitRemove').style.display = st.parts?.length ? '' : 'none';
+  drawSplit();
+  document.getElementById('splitDlg').showModal();
+}
+function readSplit(){
+  document.querySelectorAll('#splitRows .prow:not(.phead)').forEach((r, j)=>{
+    splitRows[j].k = r.querySelector('select').value;
+    const inp = r.querySelector('input');
+    if (inp) splitRows[j].min = inp.value === '' ? null : Number(inp.value);
+  });
+}
+function drawSplit(){
+  const el = card(splitFor), cam = isCam(el), total = Number(el.dataset.dur);
+  const used = splitRows.slice(0, -1).reduce((a, r)=>a + (r.min || 0) * 60, 0);
+  document.getElementById('splitRows').innerHTML = '<div class="prow phead"><span>What it was</span><span>Minutes</span><span></span></div>' + splitRows.map((r, j)=>{
+    const last = j === splitRows.length - 1;
+    return '<div class="prow"><select onchange="readSplit()">' + optionsHtml(cam, r.k) + '</select>' +
+      (last ? '<span class="rest">the rest: ' + fmtDur(Math.max(0, total - used)) + '</span>'
+            : '<input type="number" min="0.1" step="0.5" value="' + (r.min ?? '') + '" oninput="readSplit();updateRest()" aria-label="minutes"> ') +
+      (splitRows.length > 2 ? '<button class="rm" title="Remove this part" onclick="readSplit();splitRows.splice(' + j + ',1);drawSplit()">&times;</button>' : '<span></span>') +
+      '</div>';
+  }).join('');
+  document.getElementById('splitErr').textContent = '';
+}
+function updateRest(){
+  const total = Number(card(splitFor).dataset.dur);
+  const used = splitRows.slice(0, -1).reduce((a, r)=>a + (r.min || 0) * 60, 0);
+  const rest = document.querySelector('#splitRows .rest');
+  if (rest) rest.textContent = 'the rest: ' + fmtDur(Math.max(0, total - used));
+}
+function addSplitRow(){
+  readSplit();
+  splitRows.splice(splitRows.length - 1, 0, {k:'waiting', min:1});
+  drawSplit();
+}
+function saveSplit(){
+  readSplit();
+  const el = card(splitFor), total = Number(el.dataset.dur);
+  const err = document.getElementById('splitErr');
+  const head = splitRows.slice(0, -1);
+  if (head.some(r=>!(r.min > 0))){ err.textContent = 'Give every part except the last one a number of minutes.'; return; }
+  const used = head.reduce((a, r)=>a + Math.round(r.min * 60), 0);
+  if (used >= total){ err.textContent = 'Those parts add up to ' + fmtDur(used) + ' — more than the ' + fmtDur(total) + ' available. Leave some for the last line.'; return; }
+  const parts = head.map(r=>({k:r.k, sec:Math.round(r.min * 60)}));
+  parts.push({k:splitRows[splitRows.length - 1].k, sec:total - used});
+  const st = state[splitFor] = state[splitFor] || {};
+  st.verdict = isCam(el) ? 'cam_filled' : 'split';
+  st.parts = parts;
+  delete st.auto;
+  document.getElementById('splitDlg').close();
+  save();
+}
+function removeSplit(){
+  const st = state[splitFor];
+  if (st){ st.verdict = null; delete st.parts; }
+  document.getElementById('splitDlg').close();
+  save();
+}
+
+// ---- Photo viewer: full screen, step through the whole filmstrip ----
+let stripImgs = [], stripCaps = [], stripIdx = -1, stripTimes = [], stripCard = null;
+function playFromZoom(){
+  const t = stripTimes[stripIdx];
+  if (t == null || !stripCard) return;
+  document.getElementById('zoomDlg').close();
+  watch(stripCard, Number(t));
+}
+function zoom(imgEl){
+  const strip = imgEl.closest('.filmstrip, .frames');
+  const imgs = strip ? Array.from(strip.querySelectorAll('img')) : [imgEl];
+  stripImgs = imgs.map(i=>i.src);
+  stripCaps = imgs.map(i=>i.closest('.fframe, .frame')?.querySelector('.cap')?.textContent || '');
+  stripTimes = imgs.map(i=>i.closest('.fframe')?.dataset.t);
+  stripCard = imgEl.closest('.gap')?.dataset.i;
+  stripIdx = imgs.indexOf(imgEl);
+  showZoomFrame();
+  drawZoomAnswers();
+  const d = document.getElementById('zoomDlg');
+  if (!d.open) d.showModal();
+}
+// ---- Answer straight from the big photo (Chase, 2026-11-02) ----
+// Most gaps are a quick Positioning Operator - pick it here and go on to the
+// next gap's photos without closing the viewer.
+let lastAnswer = null, zAdvance = true;
+try { lastAnswer = localStorage.getItem('tag_gap_last_' + SESSION_ID); zAdvance = localStorage.getItem('tag_gap_zadv') !== '0'; } catch(e) {}
+function setZAdvance(on){ zAdvance = on; try { localStorage.setItem('tag_gap_zadv', on ? '1' : '0'); } catch(e) {} }
+const zoomCards = () => cardList().filter(c=>!c.cam && c.el.querySelector('.filmstrip img, .frames img'));
+function drawZoomAnswers(){
+  const box = document.getElementById('zAns'), el = stripCard != null ? card(stripCard) : null;
+  if (!box) return;
+  if (!el || isCam(el)){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  const i = stripCard, v = (state[i] || {}).verdict, list = zoomCards(), j = list.findIndex(c=>c.i === i);
+  let h = '<div class="zhead"><button onclick="zoomGap(-1)"' + (j > 0 ? '' : ' disabled') + '>&larr; Prev gap</button>' +
+    '<span><b>Gap ' + i + '</b> \u00b7 ' + whenLabel(+el.dataset.s) + ' \u00b7 ' + fmtDur(+el.dataset.e - +el.dataset.s) + ' gap \u00b7 ' +
+    (v ? '<span class="zcur">' + labelOf(v) + '</span>' : 'not answered') + '</span>' +
+    '<button onclick="zoomGap(1)"' + (j >= 0 && j < list.length - 1 ? '' : ' disabled') + '>Next gap &rarr;</button></div><div class="zopts">';
+  if (lastAnswer && EL[lastAnswer])
+    h += '<button class="opt t-' + EL[lastAnswer].tier + ' zsame" onclick="zAnswer(\'' + lastAnswer + '\')">\u21BA Same as last: ' + EL[lastAnswer].label + '<kbd>S</kbd></button>';
+  QUICK_KEYS.forEach((k, n)=>{
+    h += '<button class="opt t-' + EL[k].tier + (v === k ? ' sel' : '') + '" onclick="zAnswer(\'' + k + '\')">' + (ICON[k] || '') + ' ' + EL[k].label + '<kbd>' + (n + 1) + '</kbd></button>';
+  });
+  h += '<button class="opt t-pause' + (v === 'study_pause' ? ' sel' : '') + '" onclick="zAnswer(\'study_pause\')">\u{1FA91} Nobody on the part (not timed)<kbd>P</kbd></button>' +
+    '<button class="opt t-more" onclick="openMore(\'' + i + '\')">More choices\u2026</button>' +
+    '<button class="opt endbtn' + (endsCycle(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
+    '<button class="opt exbtn" onclick="endAndExport(\'' + i + '\')">\u25A0\u2B07 End &amp; export<kbd>X</kbd></button></div>' +
+    '<label class="zadv"><input type="checkbox"' + (zAdvance ? ' checked' : '') + ' onchange="setZAdvance(this.checked)"> After answering, go to the next unanswered gap</label>';
+  if (!cardList().some(c=>!(state[c.i] || {}).verdict))
+    h += '<div class="zdone">\u2713 Everything here is answered.' + (typeof nextPartHtml === 'function' ? nextPartHtml() : '') + '</div>';
+  box.innerHTML = h;
+}
+function zAnswer(k){
+  const i = stripCard, was = (state[i] || {}).verdict;
+  setVerdict(i, k, true);
+  if (!(zAdvance && was !== k && zoomGap(1, true))) drawZoomAnswers();
+}
+// Move the viewer to the next / previous gap's photos (unanswered only, after an answer).
+function zoomGap(d, unanswered){
+  const list = zoomCards();
+  let j = list.findIndex(c=>c.i === stripCard) + d;
+  while (unanswered && j >= 0 && j < list.length && (state[list[j].i] || {}).verdict) j += d;
+  if (j < 0 || j >= list.length) return false;
+  goTo(list[j].i);
+  zoom(list[j].el.querySelector('.filmstrip img, .frames img'));
+  return true;
+}
+function stepZoom(d){
+  stripIdx = Math.max(0, Math.min(stripImgs.length - 1, stripIdx + d));
+  showZoomFrame();
+}
+function showZoomFrame(){
+  document.getElementById('zoomImg').src = stripImgs[stripIdx];
+  document.getElementById('zoomCap').textContent = (stripImgs.length > 1 ? 'Photo ' + (stripIdx + 1) + ' of ' + stripImgs.length + '  ·  ' : '') + stripCaps[stripIdx];
+  document.getElementById('zPrev').style.visibility = stripIdx > 0 ? 'visible' : 'hidden';
+  document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 ? 'visible' : 'hidden';
+  const pf = document.getElementById('zPlay');
+  if (pf) pf.style.display = (VIDEO_DIR && stripTimes[stripIdx] != null) ? '' : 'none';
+}
+// Listen on the whole page, not just the viewer: clicking an answer redraws the
+// buttons, the clicked one disappears and focus drops out of the viewer - the
+// arrow keys then stopped working until the mouse was used (Chase, 2026-11-24).
+document.addEventListener('keydown', e=>{
+  if (!document.getElementById('zoomDlg').open || document.getElementById('vidDlg').open) return;
+  // Typing in a box, or a dialog open over the photos: not a shortcut.
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || ['expDlg', 'nextDlg', 'splitDlg'].some(id=>document.getElementById(id)?.open)) return;
+  if (e.key === 'ArrowRight'){ stepZoom(1); e.preventDefault(); }
+  if (e.key === 'ArrowLeft'){ stepZoom(-1); e.preventDefault(); }
+  if (e.ctrlKey || e.metaKey || e.altKey || document.getElementById('moreDlg').open) return;
+  const el = stripCard != null ? card(stripCard) : null;
+  if (!el || isCam(el)) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= QUICK_KEYS.length){ zAnswer(QUICK_KEYS[n - 1]); e.preventDefault(); }
+  else if (e.key === 'e' || e.key === 'E'){ toggleCycleEnd(stripCard); drawZoomAnswers(); e.preventDefault(); }
+  else if (e.key === 'x' || e.key === 'X'){ endAndExport(stripCard); e.preventDefault(); }
+  else if (e.key === 'p' || e.key === 'P'){ zAnswer('study_pause'); e.preventDefault(); }
+  else if ((e.key === 's' || e.key === 'S') && lastAnswer && EL[lastAnswer]){ zAnswer(lastAnswer); e.preventDefault(); }
+  else if (e.key === 'ArrowDown' || e.key === 'PageDown'){ zoomGap(1); e.preventDefault(); }
+  else if (e.key === 'ArrowUp' || e.key === 'PageUp'){ zoomGap(-1); e.preventDefault(); }
+});
+// Clicking the dark area around any pop-up closes it.
+document.querySelectorAll('dialog').forEach(d=>d.addEventListener('click', e=>{ if (e.target === d) d.close(); }));
+
+// ---- Video player: the real footage at any gap, right in the report ----
+// Plays straight from C:\TimeStudy\video on this laptop; on any other
+// computer the file isn't there and the player says so.
+let VIDEO_BASE = VIDEO_DIR ? 'file:///' + VIDEO_DIR.replace(/\\/g, '/').split('/')
+  .map((p, i)=>i === 0 ? p : encodeURIComponent(p)).join('/') + '/' : null;
+// Clips copied to the laptop (so a gap plays without the camera plugged in).
+// Tried when the camera's copy won't open.
+const VIDEO_FALLBACK = 'file:///C:/TimeStudy/demo_video/';
+let vTry = 0, vLocal = 0;
+let vk = -1, vFrom = 0, vTo = 0, vKind = 'gap';
+const vEl = () => document.getElementById('vid');
+
+function chunkAt(t){
+  for (let k = 0; k < CHUNKS.length; k++){
+    if (t >= CHUNKS[k].start && t < CHUNKS[k].start + CHUNKS[k].len) return k;
+  }
+  const k = CHUNKS.findIndex(c=>c.start > t);   // in a camera-off stretch: next footage
+  return k < 0 ? CHUNKS.length - 1 : k;
+}
+function playAt(t){
+  if (vMode === 'frames'){ fIdx = nearestFrame(t); showFrame(); return; }
+  const v = vEl(), k = chunkAt(t), c = CHUNKS[k];
+  const local = Math.max(0, Math.min(c.len - 0.5, t - c.start));
+  document.getElementById('vmsg').style.display = 'none';
+  if (vk !== k){
+    vk = k; vTry = 0; vLocal = local;
+    v.src = clipSrc(c.name);   // One App: the clip from the footage folder
+    v.addEventListener('loadedmetadata', ()=>{ v.currentTime = vLocal; v.play().catch(()=>{}); }, {once:true});
+  } else {
+    v.currentTime = local;
+  }
+}
+function showVMsg(t){ const m = document.getElementById('vmsg'); m.textContent = t; m.style.display = 'block'; }
+function clockAt(t){
+  return CLOCK_START ? new Date(new Date(CLOCK_START).getTime() + t * 1000)
+    .toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : fmtDur(t) + ' in';
+}
+// Skipping into a camera-off stretch stops at the edge of the footage
+// instead of leaping hours to the other side of it.
+function nudge(d){
+  if (vMode === 'frames'){
+    let j = nearestFrame(nowGlobal() + d);
+    if (j === fIdx) j = Math.max(0, Math.min(fList.length - 1, fIdx + Math.sign(d)));
+    fIdx = j; showFrame(); return;
+  }
+  const t = nowGlobal() + d, c = CHUNKS[vk];
+  if (!c || CHUNKS.some(x=>t >= x.start && t < x.start + x.len)) return playAt(t);
+  if (d > 0){
+    playAt(c.start + c.len - 0.5);
+    const n = CHUNKS[vk + 1];
+    showVMsg(n ? 'The camera was off after this — no footage until ' + clockAt(n.start) + '.' : 'This is the end of the recording.');
+  } else {
+    playAt(c.start);
+    const p = CHUNKS[vk - 1];
+    showVMsg(p ? 'The camera was off before this — no footage from ' + clockAt(p.start + p.len) + ' until here.' : 'This is the start of the recording.');
+  }
+}
+function nowGlobal(){
+  if (vMode === 'frames') return fList.length ? fList[fIdx].t : vFrom;
+  return vk < 0 ? vFrom : CHUNKS[vk].start + vEl().currentTime;
+}
+// ---- Photos instead of video (Chase, 2026-12-01) ----
+// No footage on this computer (Plant 2's is gone, or the camera isn't plugged
+// in): step through the gap's photos instead. Same buttons; a press marks the
+// photo's time, so it's as exact as the photo spacing.
+let vMode = 'video', fList = [], fIdx = 0;
+function loadFrames(i){
+  const el = card(i);
+  fList = el ? [...el.querySelectorAll('.fframe[data-t]')].map(f=>({t: +f.dataset.t, src: f.querySelector('img')?.src,
+    cap: f.querySelector('.cap')?.textContent || ''})).filter(f=>f.src).sort((a, b)=>a.t - b.t) : [];
+}
+function nearestFrame(t){
+  let best = 0;
+  fList.forEach((f, j)=>{ if (Math.abs(f.t - t) < Math.abs(fList[best].t - t)) best = j; });
+  return best;
+}
+function showFrame(){
+  const f = fList[fIdx];
+  if (!f) return;
+  document.getElementById('fimg').src = f.src;
+  const gapSec = fList.length > 1 ? (fList[fList.length - 1].t - fList[0].t) / (fList.length - 1) : 0;
+  document.getElementById('fcap').textContent = 'Photo ' + (fIdx + 1) + ' of ' + fList.length + '  ·  ' + f.cap +
+    (gapSec ? '  ·  photos about ' + Math.round(gapSec) + ' s apart' : '');
+  vStatus();
+}
+function setVMode(m){
+  const canVideo = !!(VIDEO_BASE && CHUNKS.length);
+  if (m === 'frames' && !fList.length) return;
+  if (m === 'video' && !canVideo) return;
+  const t = nowGlobal();
+  vMode = m;
+  document.getElementById('vidDlg').classList.toggle('fmode', m === 'frames');
+  document.querySelectorAll('#vModes button').forEach(b=>b.classList.toggle('on', b.dataset.m === m));
+  if (m === 'frames'){ vEl().pause(); fIdx = nearestFrame(t); showFrame(); }
+  else { vk = -1; playAt(t); }
+  if (tagGap) tagDraw();
+}
+function setSpeed(r){
+  // defaultPlaybackRate too: loading another file (skipping across files,
+  // Gap end on a gap that spans two) otherwise drops back to 1x while the
+  // button still says 4x.
+  vEl().defaultPlaybackRate = r; vEl().playbackRate = r;
+  document.querySelectorAll('#vSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.r) === r));
+}
+function watch(i, mode){
+  const el = card(i);
+  vFrom = Number(el.dataset.s); vTo = Number(el.dataset.e); vKind = isCam(el) ? 'cam' : 'gap';
+  document.getElementById('vTitle').textContent = (vKind === 'cam' ? 'Camera off' : 'Gap ' + i) + ' \u00b7 ' + el.dataset.clock;
+  document.getElementById('vStartBtn').textContent = vKind === 'cam' ? '\u23EE Before it went off' : '\u23EE Gap start';
+  document.getElementById('vEndBtn').textContent = vKind === 'cam' ? 'When it came back \u23ED' : 'Gap end \u23ED';
+  const v = vEl(); v.pause(); vk = -1;
+  loadFrames(i);
+  const canVideo = !!(VIDEO_BASE && CHUNKS.length);
+  vMode = canVideo ? 'video' : 'frames';
+  document.getElementById('vidDlg').classList.toggle('fmode', vMode === 'frames');
+  document.getElementById('vModes').style.display = canVideo && fList.length ? '' : 'none';
+  document.querySelectorAll('#vModes button').forEach(b=>b.classList.toggle('on', b.dataset.m === vMode));
+  if (vMode === 'frames') fIdx = 0;
+  tagLoad(vKind === 'gap' ? String(i) : null);
+  document.getElementById('vidDlg').showModal();
+  setSpeed(1);
+  if (typeof mode === 'number') playAt(mode - 3);   // from a photo, a few seconds before it
+  // Otherwise start a few seconds early so you see the weld stop.
+  else if (mode === 'after') playAt(vTo); else playAt(vKind === 'cam' ? vFrom - 30 : vFrom - 5);
+}
+function vStart(){ playAt(vKind === 'cam' ? vFrom - 30 : vFrom - 5); }
+function vEnd(){
+  if (vMode === 'frames' && fList.length){ fIdx = fList.length - 1; showFrame(); return; }   // last photo of the gap
+  playAt(vKind === 'cam' ? vTo : vTo - 5);
+}
+function vStatus(){
+  const t = nowGlobal(), st = document.getElementById('vStat');
+  let rel;
+  if (vKind === 'cam') rel = t < (vFrom + vTo) / 2
+    ? (t < vFrom - 0.5 ? 'camera goes off in ' + fmtDur(vFrom - t) : 'camera went off here')
+    : 'camera back on ' + fmtDur(Math.max(0, t - vTo)) + ' ago';
+  else if (t < vFrom) rel = 'gap starts in ' + fmtDur(vFrom - t);
+  else if (t <= vTo) rel = 'in the gap: ' + fmtDur(t - vFrom) + ' of ' + fmtDur(vTo - vFrom);
+  else rel = fmtDur(t - vTo) + ' after the gap ended';
+  st.textContent = (CLOCK_START ? new Date(new Date(CLOCK_START).getTime() + t * 1000)
+    .toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'}) + '  \u00b7  ' : '') + rel;
+  tagTick();
+}
+
+// ---- Split while you watch (Chase, 2026-12-01) ----
+// Under the video / photos: when he FINISHES something, press what it was.
+// That labels the time since the last press (or the gap start) - the time
+// comes from the video or photo itself, nothing typed or guessed. Time after
+// the last press stays "not labeled yet" until the next press; the gap's
+// answer is saved once the whole gap is labeled (presses before that are kept
+// as a draft on the gap, so closing and coming back loses nothing).
+let tagGap = null, tagMarks = [], tagOrder = [];
+const tagDur = () => Math.max(1, vTo - vFrom);
+const tagNow = () => Math.min(tagDur(), Math.max(0, nowGlobal() - vFrom));
+function tagLoad(i){
+  tagGap = i; tagMarks = []; tagOrder = [];
+  const dlg = document.getElementById('vidDlg'), box = document.getElementById('tagBox');
+  dlg.classList.toggle('tagging', !!i);
+  if (!i){ box.innerHTML = ''; return; }
+  const st = state[i] || {}, d = Math.round(tagDur());
+  if (st.tagDraft && st.tagDraft.length) tagMarks = st.tagDraft.map(m=>({t: m.t, k: m.k}));
+  else if (st.parts && st.parts.length && st.verdict === 'split'){ let t = 0; st.parts.forEach(p=>{ t += p.sec; tagMarks.push({t: Math.min(t, d), k: p.k}); }); }
+  else if (st.verdict && (EL[st.verdict] || st.verdict === 'study_pause')) tagMarks.push({t: d, k: st.verdict});
+  tagDraw();
+}
+// Each mark ENDS a stretch: (previous mark, this mark] is mark.k.
+function tagSegs(){
+  const m = tagMarks.slice().sort((a, b)=>a.t - b.t), out = [];
+  let a = 0;
+  m.forEach(x=>{
+    if (x.t - a >= 0.5){
+      if (out.length && out[out.length - 1].k === x.k){ out[out.length - 1].b = x.t; out[out.length - 1].t = x.t; }
+      else out.push({k: x.k, a, b: x.t, t: x.t});
+    }
+    a = Math.max(a, x.t);
+  });
+  return out;
+}
+const tagCovered = segs => segs.length > 0 && segs[segs.length - 1].b >= Math.round(tagDur()) - 0.5;
+function tagHere(k){
+  if (!tagGap || !k) return;
+  const d = Math.round(tagDur());
+  let t = Math.round(tagNow());
+  // At (or right by) the end of the gap - or on the last photo - it labels to the end.
+  // (Gap end parks the video 5 s before the end so you see the weld restart.)
+  if (t >= d - 6 || (vMode === 'frames' && fIdx === fList.length - 1)) t = d;
+  if (t < 1){ alert('Move ahead to where he finishes it, then press what it was \u2014 it labels the time up to that point.'); return; }
+  if (t <= tagLock() + 0.5){ tagLockedMsg(); return; }
+  const same = tagMarks.find(x=>Math.abs(x.t - t) < 1);
+  if (same) same.k = k; else { const x = {t, k}; tagMarks.push(x); tagOrder.push(x); }
+  tagCommit();
+}
+function tagUndo(){
+  const x = tagOrder[tagOrder.length - 1];
+  if (!x) return;
+  if (x.t <= tagLock() + 0.5){ tagLockedMsg(); return; }
+  tagOrder.pop();
+  tagMarks = tagMarks.filter(m=>m !== x);
+  tagCommit();
+}
+function tagRemove(t){
+  if (t <= tagLock() + 0.5){ tagLockedMsg(); return; }
+  tagMarks = tagMarks.filter(m=>m.t !== t); tagCommit();
+}
+function tagClear(){
+  const lock = tagLock();
+  if (lock){
+    if (!confirm('Clear what you labeled after ' + fmtDur(lock) + '? The part exported with the last bucket stays.')) return;
+    tagMarks = tagMarks.filter(m=>m.t <= lock + 0.5); tagOrder = [];
+    tagCommit(); return;
+  }
+  if (!confirm('Clear the parts for this gap?')) return;
+  tagMarks = []; tagOrder = [];
+  const st = state[tagGap] = state[tagGap] || {};
+  delete st.parts; delete st.tagDraft; st.verdict = null; delete st.auto;
+  save(); tagDraw();
+}
+function tagCommit(){
+  const segs = tagSegs(), st = state[tagGap] = state[tagGap] || {}, d = Math.round(tagDur());
+  delete st.auto;
+  if (!tagCovered(segs)){
+    // Not the whole gap yet: keep the presses as a draft, don't answer the gap.
+    st.tagDraft = tagMarks.map(m=>({t: m.t, k: m.k}));
+    delete st.parts; st.verdict = null;
+    save(); tagDraw(false); return;
+  }
+  delete st.tagDraft;
+  if (segs.length === 1){ delete st.parts; st.verdict = segs[0].k; }
+  else {
+    const parts = segs.map(s=>({k: s.k, sec: Math.round(s.b) - Math.round(s.a)}));
+    parts[parts.length - 1].sec = d - parts.slice(0, -1).reduce((x, p)=>x + p.sec, 0);
+    st.verdict = 'split'; st.parts = parts.filter(p=>p.sec > 0);
+  }
+  save(); tagDraw(true);
+}
+function tagDraw(saved){
+  const box = document.getElementById('tagBox');
+  if (!tagGap){ box.innerHTML = ''; return; }
+  const d = tagDur(), segs = tagSegs(), pct = s => (100 * s / d).toFixed(2) + '%';
+  const done = tagCovered(segs), upTo = segs.length ? segs[segs.length - 1].b : 0;
+  let h = '<div class="tgtop"><span class="tgnow" id="tgNow"></span>' +
+    '<span class="tghint">When he <b>finishes</b> something, press what it was \u2014 it labels the time since your last press (the time comes from the ' +
+    (vMode === 'frames' ? 'photo' : 'video') + ').</span></div>' +
+    '<div class="tgbar" id="tgBar" onclick="tagSeek(event)">' +
+    segs.map(s=>'<div class="tgseg" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + ';background:' + colorOf(s.k) + '"><span>' + labelOf(s.k) + '</span></div>').join('') +
+    (!done ? '<div class="tgseg tgrest" style="left:' + pct(upTo) + ';width:' + pct(d - upTo) + '"><span>not labeled yet</span></div>' : '') +
+    (endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? '<div class="tgcycmark" style="left:' + pct(Math.min(d, state[tagGap].cycleEnd)) + '" title="Cycle ends here"></div>' : '') +
+    (tagLock() ? '<div class="tglock" style="left:0;width:' + pct(tagLock()) + '"><span>✓ Exported with the last bucket</span></div>' : '') +
+    '<div class="tghead" id="tgHead"></div></div>' +
+    '<div class="tgticks"><span>0:00</span><span>' + fmtDur(d / 4) + '</span><span>' + fmtDur(d / 2) + '</span><span>' + fmtDur(3 * d / 4) + '</span><span>' + fmtDur(d) + '</span></div>' +
+    '<div class="tgbtns">';
+  QUICK_KEYS.forEach((k, n)=>{ h += '<button style="background:' + EL[k].color + '" onclick="tagHere(\'' + k + '\')">' + (ICON[k] || '') + ' ' + EL[k].label + '<kbd>' + (n + 1) + '</kbd></button>'; });
+  h += '<button style="background:' + PAUSE.color + ';color:#fff" onclick="tagHere(\'study_pause\')">\u{1FA91} Nobody on the part<kbd>P</kbd></button>' +
+    '<select onchange="tagHere(this.value);this.value=\'\'"><option value="">Something else\u2026</option>' + optionsHtml(false, '') + '</select></div>';
+  // End the observation right on the line where the bucket finishes. Works
+  // whether the rest of the gap is labeled yet or not.
+  const ce = endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? Number(state[tagGap].cycleEnd) : null;
+  const lock = tagLock();
+  const rowEnd = s => {
+    if (lock && s.b <= lock + 0.5) return '<span class="tgok">\u2713 exported with the last bucket</span>';
+    if (ce != null && Math.abs(ce - s.b) <= 0.5)
+      return '<span class="tgcyc">\u25A0 cycle ends here</span>' +
+        (lock ? '' : '<button class="tgend ex" onclick="endAndExport(tagGap,' + s.b + ')">\u25A0\u2B07 Export that bucket</button>' +
+                     '<a class="tgun" onclick="tagUnEndCycle()">undo end</a>');
+    if (lock) return '';   // one bucket change per gap once it's exported
+    return '<button class="tgend" onclick="tagEndAt(' + s.b + ',false)">\u25A0 End cycle here</button>' +
+           '<button class="tgend ex" onclick="tagEndAt(' + s.b + ',true)">\u25A0\u2B07 End &amp; export here</button>';
+  };
+  h += '<div class="tglist">' + segs.map(s=>'<div class="tgrow"><i style="background:' + colorOf(s.k) + '"></i>' +
+      '<a onclick="tagJump(' + s.a + ')" title="Go there">' + fmtDur(s.a) + ' \u2192 ' + fmtDur(s.b) + '</a><span><b>' + labelOf(s.k) + '</b> \u00b7 ' + fmtDur(s.b - s.a) + '</span>' +
+      rowEnd(s) +
+      (lock && s.b <= lock + 0.5 ? '' : '<button class="x" title="Take this one out" onclick="tagRemove(' + s.t + ')">&times;</button>') + '</div>').join('') +
+    (!done ? '<div class="tgrow"><i style="background:#3a4660"></i><a onclick="tagJump(' + upTo + ')" title="Go there">' + fmtDur(upTo) + ' \u2192 ' + fmtDur(d) + '</a>' +
+      '<span class="tghint">not labeled yet \u2014 ' + (segs.length ? 'when the next thing ends, press it (use <b>Gap end</b> for the last one)' : 'play / step ahead and press what he was doing when it ends') + '</span></div>' : '') +
+    '</div>' +
+    '<div class="tgfoot"><button onclick="tagUndo()">\u21b6 Undo last</button><button onclick="tagClear()">Clear</button>' +
+    '<button onclick="var g=tagGap;document.getElementById(\'vidDlg\').close();openSplit(g)">Type minutes instead</button>' +
+    (saved ? '<span class="tgsaved">\u2713 Whole gap labeled \u2014 saved to Gap ' + tagGap + '</span>'
+           : segs.length ? '<span class="tghint">Kept as a draft \u2014 the gap is answered once it\u2019s all labeled</span>' : '') + '</div>';
+  box.innerHTML = h;
+  tagTick();
+}
+// Seconds at the start of this gap already exported with the last bucket
+// (End & export partway through the gap) - that piece is its own finished
+// clip and stays locked; the rest of the gap is the new observation.
+function tagLock(){
+  const st = state[tagGap] || {}, el = card(tagGap);
+  if (!el || !endsCycle(st) || !(Number(st.cycleEnd) > 0)) return 0;
+  const endAt = cycleEndAt(+el.dataset.s, st);
+  const seg = cycleSegments().find(s=>Math.abs(s.to - endAt) < 0.01);
+  return seg && isDone(seg) ? Number(st.cycleEnd) : 0;
+}
+function tagLockedMsg(){ alert('That part was already exported with the last bucket. The new observation starts at ' + fmtDur(tagLock()) + ' — label from there on.'); }
+// The bucket changed partway through this gap: the cycle ends where the
+// labeling has got to (e.g. right after Unloading Parts), the rest of the gap
+// starts the next cycle.
+function tagEndCycle(andExport){
+  const segs = tagSegs(), upTo = segs.length ? segs[segs.length - 1].b : 0;
+  if (!(upTo > 0)) return;
+  if (andExport){ endAndExport(tagGap, upTo); tagDraw(); return; }
+  const st = state[tagGap] = state[tagGap] || {};
+  st.cycleEnd = upTo; save(); tagDraw();
+}
+function tagEndAt(t, andExport){
+  if (andExport){ endAndExport(tagGap, t); tagDraw(); return; }
+  const st = state[tagGap] = state[tagGap] || {};
+  st.cycleEnd = t; save(); tagDraw();
+}
+function tagUnEndCycle(){
+  const st = state[tagGap];
+  if (!st) return;
+  delete st.cycleEnd; save(); tagDraw();
+}
+function tagTick(){
+  if (!tagGap) return;
+  const now = document.getElementById('tgNow'), head = document.getElementById('tgHead');
+  if (!now) return;
+  const t = nowGlobal() - vFrom, d = tagDur();
+  const lock = tagLock();
+  now.innerHTML = t < 0 ? 'Gap starts in <b>' + fmtDur(-t) + '</b>' : t > d ? '<b>' + fmtDur(t - d) + '</b> after the gap' :
+    '<b>' + fmtDur(t) + '</b> into a <b>' + fmtDur(d) + '</b> gap' +
+    (lock ? (t >= lock ? ' <span style="font-size:15px">· new observation <b>' + fmtDur(t - lock) + '</b> in</span>'
+                       : ' <span style="font-size:15px;color:#7ee2a8">· exported part</span>') : '');
+  head.style.left = (100 * Math.min(d, Math.max(0, t)) / d) + '%';
+}
+function tagSeek(e){
+  const r = document.getElementById('tgBar').getBoundingClientRect();
+  tagJump(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * tagDur());
+}
+function tagJump(s){ playAt(vFrom + s); }
+function frameStep(n){
+  if (vMode === 'frames'){ fIdx = Math.max(0, Math.min(fList.length - 1, fIdx + n)); showFrame(); return; }
+  const v = vEl();
+  v.pause();
+  v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 0.05, v.currentTime + n / 30));
+}
+document.addEventListener('keydown', e=>{
+  const dlg = document.getElementById('vidDlg');
+  if (!dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  // Typing in a box (part # in Export / Next bucket, a note) is never a shortcut,
+  // and neither is anything while another dialog sits on top of the video.
+  if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable) return;
+  if (['expDlg', 'nextDlg', 'moreDlg', 'splitDlg'].some(id=>document.getElementById(id)?.open)) return;
+  if (e.key === ','){ frameStep(-1); e.preventDefault(); return; }
+  if (e.key === '.'){ frameStep(1); e.preventDefault(); return; }
+  if (e.target === vEl()) return;   // the video's own controls handle their keys
+  if (!tagGap) return;
+  const n = Number(e.key);
+  if (n >= 1 && n <= QUICK_KEYS.length){ tagHere(QUICK_KEYS[n - 1]); e.preventDefault(); }
+  else if (e.key === 'p' || e.key === 'P'){ tagHere('study_pause'); e.preventDefault(); }
+  else if (e.key === 'z' || e.key === 'Z'){ tagUndo(); e.preventDefault(); }
+});
+// "Split into parts" opens the video with these buttons when the footage can play.
+function splitOrWatch(i){
+  const el = card(i);
+  if (el && !isCam(el) && ((VIDEO_BASE && CHUNKS.length) || el.querySelector('.fframe[data-t] img'))) watch(i); else openSplit(i);
+}
+function vEnded(){
+  const c = CHUNKS[vk], n = CHUNKS[vk + 1];
+  if (n && n.start - (c.start + c.len) < 1){ const r = vEl().playbackRate; playAt(n.start); vEl().playbackRate = r; }
+  else showVMsg(n ? 'The camera was off after this — no footage until ' + clockAt(n.start) + '.' : 'This is the end of the recording.');
+}
+function vError(){
+  if (vTry === 0 && vk >= 0 && CHUNKS[vk] && FALLBACK_NAMES.includes(CHUNKS[vk].name)){
+    vTry = 1;
+    const v = vEl();
+    v.src = clipSrc(CHUNKS[vk].name);
+    v.addEventListener('loadedmetadata', ()=>{ v.currentTime = vLocal; v.play().catch(()=>{}); }, {once:true});
+    return;
+  }
+  const m = document.getElementById('vmsg');
+  m.textContent = 'Can\u2019t open the video. It plays only on the laptop that has the footage (' +
+    VIDEO_DIR + '\\' + (CHUNKS[vk]?.name || '') + ').' + (fList.length ? ' Switched to the photos instead.' : '');
+  m.style.display = 'block';
+  if (fList.length && vMode === 'video') setVMode('frames');
+}
+document.getElementById('vidDlg').addEventListener('close', ()=>{
+  // The close event arrives a moment late - if another clip was opened in
+  // the meantime, leave it alone.
+  if (document.getElementById('vidDlg').open) return;
+  const v = vEl(); v.pause(); v.removeAttribute('src'); v.load(); vk = -1;   // let go of the file
+});
+document.getElementById('vidDlg').addEventListener('keydown', e=>{
+  if (e.target === vEl()) return;   // the video's own controls handle their keys
+  if (e.key === 'ArrowRight'){ nudge(10); e.preventDefault(); }
+  if (e.key === 'ArrowLeft'){ nudge(-10); e.preventDefault(); }
+  if (e.key === ' '){ const v = vEl(); v.paused ? v.play() : v.pause(); e.preventDefault(); }
+});
+
+// ---- Export / backup ----
+function exportCsv(){
+  // Plant/stream/process/date on every row so many nights' exports can be
+  // stacked into one spreadsheet without losing which session each came from.
+  const M = SESSION_META;
+  const rows = [['plant','value_stream','process','session_date','item','time_of_day','elapsed_start','elapsed_end',
+                 'duration_sec','duration_min','tier','answer','auto_labeled','video_file','local_timestamp',
+                 'scheduled_break','note']];
+  document.querySelectorAll('.gap').forEach(el=>{
+    const i = el.dataset.i, st = state[i] || {}, cam = isCam(el);
+    const name = cam ? 'camera off' : 'gap ' + i;
+    const base = (item, sec, k) => [M.plant || '', M.stream || '', M.process || '', M.date || '', item,
+      el.dataset.clock, el.dataset.start, el.dataset.end, Math.round(sec), (sec / 60).toFixed(2),
+      k ? (EL[k] ? TIER_NAME[EL[k].tier] : 'Not observed') : '', k ? labelOf(k) : 'NOT ANSWERED', st.auto ? 'yes' : '',
+      el.dataset.video, el.dataset.localts, el.dataset.scheduledbreak || '', st.note || ''];
+    const c = contributions(el);
+    if (!c) rows.push(base(name, Number(el.dataset.dur), null));
+    else if (st.parts?.length) c.forEach(([k, sec], j)=>rows.push(base(name + ' (part ' + (j + 1) + ' of ' + c.length + ')', sec, k)));
+    else rows.push(base(name, c[0][1], c[0][0]));
+  });
+  const csv = rows.map(r=>r.map(c=>'"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+  // Byte-order mark so Excel reads it as UTF-8 (otherwise "→" turns to junk).
+  download(new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8'}), 'NVA_review_' + SESSION_ID + '.csv');
+}
+function download(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  closeMenu();
+}
+function saveBackup(){
+  download(new Blob([JSON.stringify({session: SESSION_ID, saved: new Date().toISOString(), answers: state, link: LINK ? LINK.g : null}, null, 1)],
+    {type:'application/json'}), 'NVA_answers_' + SESSION_ID + '.json');
+}
+function loadBackup(file){
+  if (!file) return;
+  file.text().then(t=>{
+    let d; try { d = JSON.parse(t); } catch(e) { alert('That file isn’t an answers backup.'); return; }
+    if (!d.answers){ alert('That file isn’t an answers backup.'); return; }
+    if (d.session !== SESSION_ID && !confirm('That backup is from a different session (' + d.session + '). Load it anyway?')) return;
+    if (Object.keys(state).length && !confirm('Replace the answers on this computer with the ones in the backup?')) return;
+    state = d.answers; save();
+    if (d.link) restoreLinkFromBackup(d.link);
+  });
+  document.getElementById('backupFile').value = '';
+  closeMenu();
+}
+function resetAll(){
+  closeMenu();
+  if (!confirm('Clear ALL your answers and notes for this session? This can’t be undone (unless you saved a backup).')) return;
+  state = {}; save(); applyScheduledBreaks(); refresh();
+}
+function closeMenu(){ document.getElementById('menu').open = false; }
+document.addEventListener('click', e=>{ const m = document.getElementById('menu'); if (m.open && !m.contains(e.target)) m.open = false; });
+
+// "Next unanswered" - jump straight to where you left off.
+let lastJumpIdx = -1;
+function jumpNextUnreviewed(){
+  const gaps = Array.from(document.querySelectorAll('.gap'));
+  const open = j => !(state[gaps[j].dataset.i]?.verdict);
+  let t = -1;
+  for (let j = lastJumpIdx + 1; j < gaps.length; j++) if (open(j)){ t = j; break; }
+  if (t < 0) for (let j = 0; j <= lastJumpIdx && j < gaps.length; j++) if (open(j)){ t = j; break; }
+  if (t < 0){ document.getElementById('barStatus').innerHTML = 'Everything is answered!' + (typeof nextPartHtml === 'function' ? nextPartHtml() : ''); lastJumpIdx = -1; return; }
+  lastJumpIdx = t;
+  goTo(gaps[t].dataset.i);
+}
+
+// Pre-label gaps that matched a scheduled break, unless already answered.
+function applyScheduledBreaks(){
+  let changed = false;
+  document.querySelectorAll('.gap').forEach(el=>{
+    const i = el.dataset.i;
+    // undefined = never touched; null = Chase cleared it on purpose.
+    if (el.dataset.scheduledbreak && state[i]?.verdict === undefined){
+      state[i] = state[i] || {};
+      state[i].verdict = 'scheduled_break'; state[i].auto = true; changed = true;
+    }
+    // Short stop, part didn't move: Positioning Operator (pretag.py).
+    const at = el.dataset.autotag;
+    if (at && EL[at] && state[i]?.verdict === undefined){
+      state[i] = state[i] || {};
+      state[i].verdict = at; state[i].auto = true; changed = true;
+    }
+  });
+  if (changed) store();
+}
+
+document.addEventListener('DOMContentLoaded', ()=>{
+  migrateCycleEnds();
+  drawAnswerButtons();
+  applyScheduledBreaks();
+  refresh();
+  const hideToggle = document.getElementById('hideDoneToggle');
+  document.body.classList.toggle('hide-done', hideToggle.checked);
+  if (Object.keys(state).some(k=>state[k]?.verdict && !state[k].auto)) setTimeout(jumpNextUnreviewed, 80);
+});
+
+// Keyboard: 1-6 answer the gap in the middle of the screen, 7 = more choices.
+function centeredGap(){
+  const mid = window.innerHeight / 2;
+  let best = null, bestDist = Infinity;
+  document.querySelectorAll('.gap').forEach(el=>{
+    if (el.offsetParent === null) return;   // hidden by "Hide answered"
+    const r = el.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > window.innerHeight) return;
+    const dist = Math.abs((r.top + r.bottom) / 2 - mid);
+    if (dist < bestDist){ bestDist = dist; best = el; }
+  });
+  return best;
+}
+document.addEventListener('keydown', e=>{
+  // Ctrl+1 etc. are browser shortcuts - never let them set an answer.
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const tag = document.activeElement && document.activeElement.tagName;
+  if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'n' || e.key === 'N'){ jumpNextUnreviewed(); return; }
+  if (e.key === '?'){ document.getElementById('helpDlg').showModal(); return; }
+  const n = (e.key === 'e' || e.key === 'E') ? 'E' : (e.key === 'p' || e.key === 'P') ? 'P' : (e.key === 'x' || e.key === 'X') ? 'X' : Number(e.key);
+  if (n !== 'E' && n !== 'P' && n !== 'X' && !(n >= 1 && n <= 7)) return;
+  // The card "Next unanswered" just highlighted wins while it's on screen -
+  // otherwise a short card at the top would lose to the one below it.
+  const hit = document.querySelector('.gap.jump-target');
+  const hr = hit && hit.offsetParent !== null ? hit.getBoundingClientRect() : null;
+  const el = (hr && hr.bottom > 60 && hr.top < window.innerHeight) ? hit : centeredGap();
+  if (!el || isCam(el)) return;
+  if (n === 'P') setVerdict(el.dataset.i, 'study_pause');
+  else if (n === 'X') endAndExport(el.dataset.i);
+  else if (n === 'E') toggleCycleEnd(el.dataset.i); else if (n === 7) openMore(el.dataset.i); else setVerdict(el.dataset.i, QUICK[n - 1]);
+});
+</script>
+<script>
+// ---- Export for the cycle time database ----
+// Turns the reviewed session into the Time Study app's own cycle records and
+// hands them to the Time Study app's own buildExportWorkbook, so the file is
+// laid out by the same code the tablet uses.
+const STUDY_PAUSE = 'Study Pause';
+
+function tsLayout(){
+  const s = SESSION_META.stream;
+  if (!TS) return null;
+  if (TS.isQuantityStream(s)) return 'qty';
+  if (TS.isPartNumberStream(s)) return 'pn';
+  if (TS.isDualKeyStream(s)) return 'dual';
+  return 'frame';   // Large Bucket, Quick Hitch, Pin On: Frame # + width, 1 observation per cycle, teeth / ear fields
+}
+// Steps renamed in the Time Study app since a session was filmed.
+// Retired steps -> their new Time Study names (from the Time Study chat, 2026-10-27).
+const STEP_RENAMES = {
+  'Grapple Bucket': {'Weld': 'Body Weld', 'Pivot Ear & Bushing Install': 'Pivot Ear Install', 'Pivot Ear & Bushing Weld': 'Pivot Ear Weld', 'Arm Install': 'Pivot Arm and Bushing Install'},
+  'Rollout Bucket': {'Weld': 'Body Weld'},   // Fabrication 1 / 2 have no 1:1 match - Chase picks the step
+  'Fork Carriage': {'Fabrication': 'Body Fab'},
+  'Boon': {'Base Fab': 'Base Build', 'Base Fab Weld': 'Base Weld'}
+};
+Object.entries(TS_STEP_RENAMES).forEach(([st, m])=>{ STEP_RENAMES[st] = Object.assign({}, STEP_RENAMES[st], m); });
+function stepOptions(){
+  const M = SESSION_META, procs = (TS && TS.PROCESSES_BY_STREAM[M.stream]) || [];
+  return procs.map(p=>({proc: p, label: TS.exportSheetBaseName(p, M.stream)}));
+}
+function defaultProc(){
+  const M = SESSION_META, o = stepOptions();
+  const direct = o.find(x=>x.label === M.process || x.proc === M.process || x.proc === M.stream + ' ' + M.process);
+  if (direct) return direct.proc;
+  const renamed = (STEP_RENAMES[M.stream] || {})[M.process];
+  const m = renamed && o.find(x=>x.label === renamed);
+  return m ? m.proc : '';
+}
+function tsProcess(){ return defaultProc() || null; }
+function sessionMs(t){
+  const base = CLOCK_START ? new Date(CLOCK_START).getTime() : new Date(SESSION_META.date + 'T00:00:00').getTime();
+  return base + Math.round(t * 1000);
+}
+function weldWithin(a, b){
+  let s = 0;
+  for (const [x, y] of WELDS){ const o = Math.min(b, y) - Math.max(a, x); if (o > 0) s += o; }
+  return s;
+}
+function cardList(){
+  return [...document.querySelectorAll('.gap')].map(el=>({el, i:el.dataset.i, s:+el.dataset.s, e:+el.dataset.e, cam:isCam(el)}))
+    .sort((a, b)=>a.s - b.s);
+}
+// Each cycle runs from one End cycle mark to the next.
+function cycleSegments(){
+  const marks = [0];
+  cardList().forEach(c=>{
+    const st = state[c.i] || {};
+    if (!c.cam && endsCycle(st)) marks.push(cycleEndAt(c.s, st));
+    if (c.cam && st.verdict === 'cam_changed') marks.push(c.e);
+  });
+  const m = [...new Set(marks)].sort((a, b)=>a - b);
+  m.push(SESSION_SPAN + 1);
+  return m.slice(0, -1).map((a, k)=>({from:a, to:m[k + 1]}));
+}
+function elOf(k){
+  if (k === 'study_pause') return {name: STUDY_PAUSE, tier: 'red'};
+  const e = EL[k];
+  return e ? {name: e.name, tier: e.tier} : null;
+}
+// Everything that happened, in order, as Time Study elements.
+function timelineElements(){
+  const out = [], push = (t, name, tier, sec, note)=>{ sec = Math.round(sec); if (sec >= 1) out.push({t, name, tier, durationSec: sec, note: note || ''}); };
+  const cards = cardList();
+  let cur = 0;
+  const work = (a, b)=>{
+    if (b - a < 0.5) return;
+    const w = weldWithin(a, b);
+    push(a, 'Weld', 'green', w);
+    push(a + w, 'Short Pause (<30s, camera)', 'amber', (b - a) - w);
+  };
+  cards.forEach(c=>{
+    work(cur, c.s);
+    const st = state[c.i] || {}, dur = c.e - c.s;
+    if (c.cam){
+      if (st.verdict === 'cam_same') out.push({t: c.s, name: '__CAMOFF__', tier: 'red', durationSec: Math.round(dur), note: '', s: c.s, e: c.e});
+      else if (st.verdict === 'cam_filled'){
+        let t = c.s;
+        (st.parts || []).forEach(p=>{
+          const e = elOf(p.k);
+          if (e) push(t, e.name, e.tier, p.sec, 'filled in, camera off');
+          else push(t, STUDY_PAUSE, 'red', p.sec, 'Camera off, not observed');
+          t += p.sec;
+        });
+      }
+      // cam_changed / cam_unknown: nothing exported for the stretch itself
+    } else {
+      // A cycle that ends partway into this gap cuts any piece spanning that
+      // point, so each bucket gets exactly its own seconds.
+      const ce = endsCycle(st) && Number(st.cycleEnd) > 0 ? c.s + Number(st.cycleEnd) : null;
+      const P = (t, name, tier, sec, note)=>{
+        if (ce != null && t < ce - 0.5 && t + sec > ce + 0.5){ push(t, name, tier, ce - t, note); push(ce, name, tier, t + sec - ce, ''); }
+        else push(t, name, tier, sec, note);
+      };
+      if (!st.verdict && st.tagDraft && st.tagDraft.length){
+        // Split still being labeled: the part labeled so far (End & export of the
+        // cycle that ended partway into this gap uses it).
+        let a = 0;
+        st.tagDraft.slice().sort((x, y)=>x.t - y.t).forEach(m=>{
+          const e = elOf(m.k);
+          if (e && m.t > a) P(c.s + a, e.name, e.tier, m.t - a, '');
+          a = Math.max(a, m.t);
+        });
+      } else if (st.parts && st.parts.length){
+        let t = c.s;
+        st.parts.forEach((p, j)=>{ const e = elOf(p.k); P(t, e.name, e.tier, p.sec, j === 0 ? st.note : ''); t += p.sec; });
+      } else if (st.verdict === 'study_pause'){
+        P(c.s, STUDY_PAUSE, 'red', dur, st.note || 'Nobody on this part');
+      } else if (st.verdict && EL[st.verdict]){
+        const e = elOf(st.verdict);
+        P(c.s, e.name, e.tier, dur, st.note);
+      }
+    }
+    cur = Math.max(cur, c.e);
+  });
+  work(cur, SESSION_SPAN);
+  return out;
+}
+// Anything that would make the export wrong or impossible.
+function exportProblems(){
+  const p = [], only = exOnlySeg();
+  // End & export: only this bucket's gaps have to be answered. Full export: skip buckets already exported.
+  // A gap counts for every cycle it overlaps (a cycle can end partway into a gap).
+  const overlaps = (c, s) => c.s < s.to - 0.01 && c.e > s.from + 0.01;
+  const inScope = c => only ? overlaps(c, only) : cycleSegments().some(s=>!isDone(s) && overlaps(c, s));
+  // Labeled far enough for this export? A split still being labeled (draft) is
+  // enough for End & export when it's labeled up to where that cycle ends.
+  const answered = (c, st) => {
+    if (st.verdict) return true;
+    if (!only || !(st.tagDraft && st.tagDraft.length)) return false;
+    const upTo = Math.max(...st.tagDraft.map(m=>m.t));
+    return c.s + upTo >= Math.min(c.e, only.to) - 0.5;
+  };
+  if (!TS) p.push('<b>Can\u2019t read the Time Study app\u2019s export code</b> (Desktop\\APPS\\TAG Time Study\\index.html), so this report can\u2019t build the file. Rebuild the report on the laptop that has the Time Study app.');
+  else if (!tsLayout()) p.push('<b>' + SESSION_META.stream + ' isn\u2019t set up for this export yet.</b> Its cycle time database has its own column layout \u2014 ask Claude to add it.');
+  if (!WELDS.length) p.push('<b>This report was built without the second-by-second weld detail</b>, so Weld and short pauses can\u2019t be laid out. Rebuild it from the saved session results.');
+  if (LINK && LINK.prev && (!only || only.from < 0.5)){
+    const c = prevCarry();
+    if (!c) p.push('<b>This is Part ' + (LINK.k + 1) + ' of a linked part.</b> Open ' + linkA(LINK.prev) + ' once so its time can be carried into this cycle.');
+    else if (c.open) p.push('<b>' + c.open + ' gap' + (c.open > 1 ? 's' : '') + ' not answered yet in the earlier part</b> (' + linkA(LINK.prev) + ') \u2014 finish those first, the cycle covers both.');
+  }
+  const open = [], other = [];
+  cardList().filter(inScope).forEach(c=>{
+    const st = state[c.i] || {};
+    if (!answered(c, st)) open.push(c);
+    else if (st.verdict === 'other' || (st.parts || []).some(x=>x.k === 'other')) other.push(c);
+  });
+  const name = c => c.cam ? 'Camera off' : 'Gap ' + c.i;
+  if (open.length) p.push('<b>' + open.length + ' not answered yet:</b> ' + open.slice(0, 8).map(name).join(', ') + (open.length > 8 ? '\u2026' : '') +
+    ' &nbsp;<button class="btn ghost" onclick="document.getElementById(\'expDlg\').close();document.getElementById(\'vidDlg\').close();document.getElementById(\'zoomDlg\').close();goTo(\'' + open[0].i + '\')">Go to ' + name(open[0]) + '</button>');
+  if (other.length) p.push('<b>\u201cOther\u201d isn\u2019t a Time Study element</b> \u2014 re-tag these as a real element: ' + other.map(name).join(', ') +
+    ' &nbsp;<button class="btn ghost" onclick="document.getElementById(\'expDlg\').close();document.getElementById(\'vidDlg\').close();document.getElementById(\'zoomDlg\').close();goTo(\'' + other[0].i + '\')">Go there</button>');
+  return p;
+}
+const hasKey = f => !!((f.pn || '').trim() || (f.fn || '').trim());
+const included = f => hasKey(f) || !!f.nokey;
+function xStatus(k){
+  const el = document.getElementById('xs' + k), f = exportPrefs().cycles[k] || {};
+  if (!el) return;
+  el.textContent = hasKey(f) ? '\u2713 In the file' : f.nokey ? '\u2713 In the file \u2014 no part # (counts only in the all-times lead time)'
+    : 'Not in the file \u2014 give it a Part # / Frame #, or tick \u201cno part #\u201d below';
+  el.style.color = included(f) ? 'var(--low)' : 'var(--muted)';
+  el.closest('.xcyc').style.opacity = included(f) ? 1 : .6;
+  const nk = document.getElementById('nk' + k);
+  if (nk) nk.style.display = hasKey(f) ? 'none' : '';
+}
+function exportPrefs(){ const x = state._export = state._export || {}; x.reviewer = x.reviewer || ''; x.cycles = x.cycles || {}; return x; }
+// Operator for the whole video, typed at the top. A bucket's own Operator box in Export wins over it.
+function setOperator(v){ exportPrefs().operator = v; store(); writeCarry(); }
+function opOf(f){ return String((f && f.op) || exportPrefs().operator || '').trim(); }
+
+function buildBuckets(){
+  const prefs = exportPrefs(), segs = cycleSegments(), els = timelineElements();
+  const out = segs.map(seg=>{
+    const f = prefs.cycles[Math.round(seg.from)] || {};
+    const filled = fillCameraOff(els.filter(e=>e.t >= seg.from && e.t < seg.to)), mine = filled.els;
+    return {
+      plant: SESSION_META.plant, stream: SESSION_META.stream, startTs: sessionMs(seg.from), isDraft: false,
+      header: {process: f.proc || defaultProc(), partNumber: (f.pn || '').trim(), frameNumber: (f.fn || '').trim(),
+               frameWidth: (f.fw || '').trim(), operator: opOf(f), quantity: (f.qty || '').trim(),
+               numObservations: '1', toothType: (f.tt || '').trim(), numTeeth: (f.nt || '').trim(), earType: (f.et || '').trim(),
+               notes: ''},   // no automatic notes (Chase, 2026-10-26) - the Notes column is his
+      observerName: 'Gap Review (camera)' + (prefs.reviewer.trim() ? ' - ' + prefs.reviewer.trim() : ''),
+      elements: mine.map(({name, tier, durationSec, note, t})=>({name, tier, durationSec, note, t})),
+      _from: seg.from, _to: seg.to, _skip: !included(f) || !!f.deleted, _deleted: !!f.deleted, _done: isDone(seg),
+    };
+  });
+  linkBuckets(out);
+  return out;
+}
+// Camera off but the same bucket (Chase, 2026-10-22): the time belongs in the
+// cycle, but nobody saw it. Scheduled break minutes inside it become Break;
+// the rest is split in the same proportions the camera saw for this bucket,
+// so the cycle time is whole and every percentage stays what was observed.
+function fillCameraOff(mine){
+  const pool = {}; let total = 0;
+  mine.forEach(e=>{
+    if (e.name === '__CAMOFF__' || e.name === STUDY_PAUSE || e.name === 'Break' || e.name === 'Scheduled Break') return;
+    (pool[e.name] = pool[e.name] || {tier: e.tier, sec: 0}).sec += e.durationSec;
+    total += e.durationSec;
+  });
+  const names = Object.keys(pool).sort((a, b)=>pool[b].sec - pool[a].sec);
+  const out = [], notes = [];
+  mine.forEach(e=>{
+    if (e.name !== '__CAMOFF__'){ out.push(e); return; }
+    let brk = 0;
+    BREAKS.forEach(([a, b])=>{ const o = Math.min(b, e.e) - Math.max(a, e.s); if (o > 0) brk += o; });
+    brk = Math.round(brk);
+    const rest = Math.max(0, e.durationSec - brk);
+    if (brk >= 1) out.push({t: e.t, name: 'Scheduled Break', tier: 'break', durationSec: brk, note: ''});   // One App: kept out of cycle time
+    if (!total){ out.push({t: e.t, name: STUDY_PAUSE, tier: 'red', durationSec: rest, note: 'Camera off, not observed'}); return; }
+    let left = rest;
+    names.forEach((n, j)=>{
+      const sec = j === names.length - 1 ? left : Math.min(left, Math.round(rest * pool[n].sec / total));
+      left -= sec;
+      if (sec >= 1) out.push({t: e.t, name: n, tier: pool[n].tier, durationSec: sec, note: ''});
+    });
+    notes.push('Camera off ' + fmtDur(e.durationSec) + ': ' + (brk ? fmtDur(brk) + ' scheduled break + ' : '') +
+               fmtDur(rest) + ' estimated from the observed mix');
+  });
+  return {els: out, note: notes.join(' / ')};
+}
+// ---- Linked sessions ----
+// One part filmed in more than one spot (the camera followed it to another bay)
+// is ONE observation, like Study Pause + Resume on the tablet: the last bucket of
+// Part 1 carries into the first bucket of Part 2, and the time between the
+// recordings goes in as Study Pause (not counted). Only the last part exports it.
+// Linked here (the link button) or on the Session Archive screen - any time,
+// answers are kept per recording so linking never touches them.
+const LINKS_KEY = 'tag_gap_links', CARRY_KEY = 'tag_gap_carry_', SESS_KEY = 'tag_gap_sessions';
+const SESSION_DATE_LABEL = new Date(SESSION_META.date + 'T00:00:00').toLocaleDateString('en-US', {weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'});
+const ME = {id: SESSION_ID, file: SESSION_FILE, label: SESSION_DATE_LABEL};
+const MY_SPAN = {a: sessionMs(0), b: sessionMs(SESSION_SPAN)};
+const HEAD = ['pn', 'fn', 'fw', 'op', 'qty', 'tt', 'nt', 'et', 'proc', 'nokey'];
+function readLinks(){ try { return (JSON.parse(localStorage.getItem(LINKS_KEY) || '[]') || []).filter(g=>Array.isArray(g) && g.length > 1); } catch(e){ return []; } }
+function saveLinks(gs){ try { localStorage.setItem(LINKS_KEY, JSON.stringify(gs.filter(g=>g.length > 1))); } catch(e){} }
+function findLink(){
+  for (const g of readLinks()){
+    const k = g.findIndex(x=>x && x.id === SESSION_ID);
+    if (k >= 0) return {g, n: g.length, k, prev: g[k - 1] || null, next: g[k + 1] || null, prev2: g[k - 2] || null};
+  }
+  return null;
+}
+let LINK = findLink();
+function readCarry(id){ try { return JSON.parse(localStorage.getItem(CARRY_KEY + id) || 'null'); } catch(e){ return null; } }
+// The earlier part's open bucket - null until that report has been open since the link was made.
+function prevCarry(){
+  if (!LINK || !LINK.prev) return null;
+  const c = readCarry(LINK.prev.id);
+  if (!c || !c.elements) return null;
+  if (c.single){   // its only bucket also holds the part before it (3+ linked), so that has to be current too
+    if ((c.prev || null) !== (LINK.prev2 ? LINK.prev2.id : null)) return null;
+    if (LINK.prev2){ const c2 = readCarry(LINK.prev2.id); if (c.needsPrev || !c2 || c.prevSaved !== c2.saved) return null; }
+  }
+  return c;
+}
+function linkBuckets(bs){
+  if (!LINK) return;
+  const live = bs.filter(b=>!b._deleted);
+  if (!live.length) return;
+  const c = prevCarry();
+  if (c){
+    const b = live[0], gap = Math.max(0, Math.round((sessionMs(0) - c.endMs) / 1000));
+    b.elements = c.elements.concat(gap >= 1 ? [{t: null, ms: c.endMs, name: STUDY_PAUSE, tier: 'red', durationSec: gap,
+      note: 'Part moved to the next spot - camera off between recordings, not counted'}] : [], b.elements);
+    b.startTs = c.startTs;
+    b._carriedIn = c;
+  }
+  if (LINK.next){ const b = live[live.length - 1]; b._carriedOut = true; b._skip = true; }
+}
+// Every report keeps its last bucket where a later part can read it, linked or
+// not, so a link made after the fact works without reopening anything.
+function writeCarry(){
+  try {
+    const live = buildBuckets().filter(b=>!b._deleted), b = live[live.length - 1];
+    if (!b){ localStorage.removeItem(CARRY_KEY + SESSION_ID); return; }
+    const p = exportPrefs(), f = p.cycles[Math.round(b._from)] || {}, single = live.length === 1;
+    const dep = single && LINK && LINK.prev ? LINK.prev.id : null, pc = dep ? b._carriedIn : null;
+    const body = {label: SESSION_DATE_LABEL, file: SESSION_FILE, startTs: b.startTs, fromMs: sessionMs(b._from), endMs: MY_SPAN.b,
+      open: cardList().filter(c=>c.e > b._from && !(state[c.i] || {}).verdict).length + ((pc && pc.open) || 0),
+      single, prev: dep, needsPrev: !!(dep && !pc), prevSaved: pc ? pc.saved : null,
+      head: Object.fromEntries(HEAD.map(x=>[x, x === 'op' ? opOf(f) : f[x]]).filter(e=>e[1])),
+      exported: p.exported && (p.exported.keys || []).includes(Math.round(b._from)) ? p.exported.at : null,
+      elements: b.elements.map(e=>({name: e.name, tier: e.tier, durationSec: e.durationSec, note: e.note, t: null,
+        ms: e.ms != null ? e.ms : (e.t != null ? sessionMs(e.t) : null)}))};
+    // "saved" only moves when something changed, so a later part can tell if it's current.
+    const old = readCarry(SESSION_ID);
+    body.saved = old && JSON.stringify({...old, saved: 0}) === JSON.stringify({...body, saved: 0}) ? old.saved : Date.now();
+    localStorage.setItem(CARRY_KEY + SESSION_ID, JSON.stringify(body));
+  } catch(e) {}
+}
+// Part # / operator / step typed in the earlier part fill the blanks in this part's first bucket.
+function adoptHead(){
+  const c = prevCarry();
+  if (!c || !c.head) return;
+  const live = buildBuckets().filter(b=>!b._deleted);
+  if (!live.length) return;
+  const p = exportPrefs(), k = Math.round(live[0]._from), f = p.cycles[k] = p.cycles[k] || {};
+  if (f.adopted === c.saved) return;
+  HEAD.forEach(x=>{ if (c.head[x] && !String(f[x] || '').trim()) f[x] = c.head[x]; });
+  f.adopted = c.saved;
+  store();
+}
+function relink(){
+  LINK = findLink();
+  adoptHead();
+  writeCarry();
+  drawLinkBanner();
+  const x = document.getElementById('expDlg');
+  if (x && x.open){ x.close(); openExport(); }
+}
+const linkA = x => '<a href="' + encodeURI(x.file) + '">' + x.label + '</a>';
+const clockOf = ms => new Date(ms).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
+function sessCache(){ try { return JSON.parse(localStorage.getItem(SESS_KEY) || '[]') || []; } catch(e){ return []; } }
+const sKey = s => s.reviewKey || s.id;
+function spanOf(id){
+  if (id === SESSION_ID) return MY_SPAN;
+  const s = sessCache().find(x=>sKey(x) === id);
+  if (!s || !s.clockStart) return null;
+  const a = new Date(s.clockStart).getTime();
+  return {a, b: a + (s.spanSec || 0) * 1000};
+}
+function drawLinkBanner(){
+  const hero = document.querySelector('.hero');
+  if (!hero) return;
+  hero.querySelectorAll('.linkban').forEach(x=>x.remove());
+  const d = document.createElement('div');
+  d.className = 'linkban' + (LINK ? '' : ' off');
+  if (!LINK){
+    d.innerHTML = '<button class="btn ghost" onclick="openLinkDlg()">\u{1F517} Link to another recording</button> ' +
+      'Same part filmed in more than one spot? Link it any time — your answers stay put.';
+    hero.appendChild(d);
+    return;
+  }
+  let h = '\u{1F517} <b>Part ' + (LINK.k + 1) + ' of ' + LINK.n + '</b> — same part, filmed in more than one spot. ';
+  if (LINK.prev){
+    const c = prevCarry();
+    h += 'It started in ' + linkA(LINK.prev) + ' — ' + (c ? 'that time is added to the first bucket here' + (c.open ? ' (<b>' + c.open + ' gap' + (c.open > 1 ? 's' : '') + ' still unanswered there</b>)' : '') + '. '
+      : '<b>open that report once</b> so its time can be carried over. ');
+  }
+  h += LINK.next ? 'It continues in ' + linkA(LINK.next) + ', so the last bucket here goes in the file from that report. ' +
+      '<a class="btn" href="' + encodeURI(LINK.next.file) + '" style="text-decoration:none;color:#091d44;background:#ffd54f;border-color:#ffd54f;padding:3px 12px;font-size:13px">Next part \u2192</a>'
+    : '<b>Export from this report</b> — the file gets one cycle covering every part.';
+  d.innerHTML = h + ' <button class="btn ghost" onclick="openLinkDlg()">Change</button>';
+  hero.appendChild(d);
+  drawBarNext();
+}
+// Same "Next part" button down in the bottom bar (Chase, 2026-11-24), so it's
+// there when he finishes at the bottom of the page.
+function drawBarNext(){
+  const b = document.getElementById('barNext');
+  if (!b) return;
+  b.innerHTML = LINK && LINK.next ? '<a class="btn" href="' + encodeURI(LINK.next.file) +
+    '" style="text-decoration:none;color:#091d44;background:#ffd54f;border-color:#ffd54f;margin-right:6px">Next part →</a>' : '';
+}
+// "Next part" link for when this one is all answered.
+function nextPartHtml(){
+  return LINK && LINK.next ? ' <a href="' + encodeURI(LINK.next.file) + '">Next part: ' + LINK.next.label + ' \u2192</a>' : '';
+}
+function gapLine(a, b){
+  const x = spanOf(a), y = spanOf(b);
+  if (!x || !y) return '';
+  if (y.a < x.a) return '<div class="lk-gap warn">⚠ The one below was recorded first — ▲ Move up if the order is wrong</div>';
+  if (y.a < x.b) return '<div class="lk-gap warn">⚠ These two overlap in time — two cameras at once?</div>';
+  return '<div class="lk-gap">⋮ ' + fmtDur((y.a - x.b) / 1000) + ' between recordings — Study Pause, not counted</div>';
+}
+function openLinkDlg(msg){
+  closeMenu();
+  let dlg = document.getElementById('linkDlg');
+  if (!dlg){ dlg = document.createElement('dialog'); dlg.id = 'linkDlg'; document.body.appendChild(dlg); }
+  const S = sessCache(), gs = readLinks(), groupOf = id => gs.find(g=>g.some(m=>m.id === id));
+  let h = '<div class="dlg"><button class="dlg-x" onclick="this.closest(\'dialog\').close()">&times;</button><h3>\u{1F517} Link recordings</h3>' +
+    '<p class="sub">Same part filmed in more than one spot? Linked recordings become <b>one cycle</b>: the last bucket of the earlier one carries into the ' +
+    'first bucket of the next, and the time between them is Study Pause (not counted). Link or unlink any time — your answers stay put.</p>';
+  if (msg) h += '<div class="lk-ok">' + msg + '</div>';
+  if (LINK){
+    h += '<div class="lk-h">Linked — in the order it happened</div>';
+    LINK.g.forEach((m, k)=>{
+      if (k) h += gapLine(LINK.g[k - 1].id, m.id);
+      h += '<div class="lk-p' + (m.id === SESSION_ID ? ' me' : '') + '"><span class="n">PART ' + (k + 1) + '</span><span class="sp">' +
+        (m.id === SESSION_ID ? '<b>' + m.label + '</b> (this one)' : linkA(m)) + (k === LINK.n - 1 ? ' · <i>export from here</i>' : '') + '</span>' +
+        (k ? '<button class="btn ghost" onclick="moveLink(' + k + ')">▲ Move up</button>' : '') + '</div>';
+    });
+    h += '<div class="lk-b">' + ((LINK.k === 0 || LINK.k === LINK.n - 1) && LINK.n > 2 ? '<button class="btn ghost" onclick="dropMe()">Take this recording out</button>' : '') +
+      '<button class="btn ghost" onclick="unlinkAll()">Unlink</button></div>';
+  }
+  const canBefore = !LINK || LINK.k === 0, canAfter = !LINK || LINK.k === LINK.n - 1;
+  const cands = S.filter(s=>sKey(s) !== SESSION_ID && s.mode !== 'sampling' && s.plant === SESSION_META.plant && s.stream === SESSION_META.stream &&
+      !(LINK && LINK.g.some(m=>m.id === sKey(s))))
+    .sort((a, b)=>((a.clockStart || a.date) < (b.clockStart || b.date) ? -1 : 1));
+  if (!S.length) h += '<div class="xprob">Open the session list once (<b>← All sessions</b>) so this report can see the other recordings, then come back.</div>';
+  else if (canBefore || canAfter){
+    h += '<div class="lk-h">' + (LINK ? 'Add another recording to this part' : 'Which recording is the same part?') + '</div>';
+    if (!cands.length) h += '<p class="sub">No other weld recordings for ' + SESSION_META.stream + ' yet.</p>';
+    cands.forEach(s=>{
+      const id = sKey(s), sp = spanOf(id), g = groupOf(id);
+      let rel = '', order = null, warn = '';
+      if (sp){
+        if (sp.a >= MY_SPAN.b){ rel = 'starts ' + fmtDur((sp.a - MY_SPAN.b) / 1000) + ' after this one ends'; order = 'after'; }
+        else if (sp.b <= MY_SPAN.a){ rel = 'ended ' + fmtDur((MY_SPAN.a - sp.b) / 1000) + ' before this one started'; order = 'before'; }
+        else { warn = '⚠ overlaps this recording in time'; order = sp.a < MY_SPAN.a ? 'before' : 'after'; }
+      }
+      // A recording already in another link can only join at that link's matching end.
+      const bOk = canBefore && (!g || (!LINK && g[g.length - 1].id === id));
+      const aOk = canAfter && (!g || (!LINK && g[0].id === id));
+      const near = sp && !warn && (order === 'after' ? sp.a - MY_SPAN.b : MY_SPAN.a - sp.b) <= 16 * 3600e3;
+      const likely = near && !g && (order === 'after' ? aOk : bOk);
+      const notes = [rel, warn, g ? 'linked with ' + g.filter(m=>m.id !== id).map(m=>m.label).join(', ') : '',
+        g && !aOk && !bOk ? 'can’t join from here' : ''].filter(Boolean);
+      h += '<div class="lk-c' + (likely ? ' likely' : '') + '"><div><b>' + s.dateLabel + '</b>' + (sp ? ' · ' + clockOf(sp.a) + ' – ' + clockOf(sp.b) : '') +
+        ' · ' + s.duration + (likely ? '<span class="lk-tag">Likely</span>' : '') +
+        (s.process !== SESSION_META.process ? '<span class="lk-tag warn">' + s.process + '</span>' : '') + '</div>' +
+        '<div class="lk-rel">' + notes.join(' · ') + '</div><div class="lk-b">' +
+        (bOk ? '<button class="btn' + (order === 'after' ? ' ghost' : '') + '" onclick="doLink(\'' + id + '\',true)">← It came before this one</button>' : '') +
+        (aOk ? '<button class="btn' + (order === 'before' ? ' ghost' : '') + '" onclick="doLink(\'' + id + '\',false)">It came after this one →</button>' : '') +
+        '</div></div>';
+    });
+  }
+  dlg.innerHTML = h + '</div>';
+  if (!dlg.open) dlg.showModal();
+}
+// before = the other recording came first.
+function doLink(id, before){
+  const s = sessCache().find(x=>sKey(x) === id);
+  if (!s) return;
+  const them = {id, file: s.file, label: s.dateLabel}, sp = spanOf(id), warn = [];
+  if (sp){
+    if (before && sp.a > MY_SPAN.a) warn.push(s.dateLabel + ' was recorded AFTER this one, but you picked it as the earlier part.');
+    if (!before && sp.a < MY_SPAN.a) warn.push(s.dateLabel + ' was recorded BEFORE this one, but you picked it as the later part.');
+    if (sp.a < MY_SPAN.b && MY_SPAN.a < sp.b) warn.push('The two recordings overlap in time (two cameras at once?). Linking puts them end to end.');
+  }
+  if (s.process !== SESSION_META.process) warn.push('That recording is a different step (' + s.process + ', this one is ' + SESSION_META.process + ').');
+  const ec = readCarry(before ? id : SESSION_ID);
+  if (ec && ec.exported) warn.push((before ? s.dateLabel : 'This recording') + ' was already exported on its own (' + new Date(ec.exported).toLocaleDateString() +
+    ') with its last bucket in that file. After linking, that time goes in the file from the last part — leave the old row out of the database.');
+  if (warn.length && !confirm(warn.join('\n\n') + '\n\nLink them anyway?')) return;
+  const gs = readLinks();
+  let g = gs.find(x=>x.some(m=>m.id === SESSION_ID)) || gs.find(x=>x.some(m=>m.id === id));
+  if (!g){ g = []; gs.push(g); }
+  if (g.some(m=>m.id === SESSION_ID)){ if (before) g.unshift(them); else g.push(them); }
+  else if (g.length){ if (before) g.push(ME); else g.unshift(ME); }
+  else g.push(...(before ? [them, ME] : [ME, them]));
+  saveLinks(gs);
+  relink();
+  const last = LINK.g[LINK.n - 1];
+  openLinkDlg('<b>Linked.</b> ' + (last.id === SESSION_ID ? 'Export from this report' : 'Export from ' + linkA(last)) + ' — its file gets the whole part as one cycle.' +
+    (LINK.prev && !prevCarry() ? ' Open ' + linkA(LINK.prev) + ' once first so its time carries over.' : ''));
+}
+function moveLink(k){
+  const gs = readLinks(), g = gs.find(x=>x.some(m=>m.id === SESSION_ID));
+  if (!g || !g[k]) return;
+  [g[k - 1], g[k]] = [g[k], g[k - 1]];
+  saveLinks(gs); relink(); openLinkDlg();
+}
+function dropMe(){
+  const gs = readLinks(), g = gs.find(x=>x.some(m=>m.id === SESSION_ID));
+  if (!g) return;
+  g.splice(g.findIndex(m=>m.id === SESSION_ID), 1);
+  saveLinks(gs); relink(); openLinkDlg('This recording is on its own again. Your answers are as they were.');
+}
+function unlinkAll(){
+  if (!confirm('Unlink these recordings? Each one goes back to exporting on its own. Your gap answers stay as they are.')) return;
+  saveLinks(readLinks().filter(g=>!g.some(m=>m.id === SESSION_ID)));
+  relink(); openLinkDlg('Unlinked. Each recording exports on its own again; your answers are as they were.');
+}
+// A backup carries this recording's link, so it can be put back on another computer.
+function restoreLinkFromBackup(g){
+  if (!Array.isArray(g) || g.length < 2 || LINK) return;
+  const gs = readLinks();
+  if (g.some(m=>gs.some(x=>x.some(y=>y.id === m.id)))) return;
+  if (!confirm('This backup has ' + g.map(m=>m.label).join(' → ') + ' linked as one part. Link them on this computer too?')) return;
+  gs.push(g); saveLinks(gs); relink();
+}
+store = (orig => function(){ orig(); writeCarry(); })(store);
+// Answers or links changed in another tab (the other part, or the session list) - catch up.
+window.addEventListener('storage', e=>{
+  if (e.key === null || e.key === LINKS_KEY || (LINK && e.key.startsWith(CARRY_KEY) && LINK.g.some(m=>CARRY_KEY + m.id === e.key))) relink();
+});
+// Chase's notes for this footage (work_orders.json) fill the operator and the
+// first cycle's Part # once - anything typed or cleared after that wins.
+function seedNotes(){
+  if (!NOTES || state._notesSeeded) return;
+  const p = exportPrefs();
+  if (NOTES.op && !String(p.operator || '').trim()) p.operator = NOTES.op;
+  const live = buildBuckets().filter(b=>!b._deleted);
+  if (live.length){
+    const k = Math.round(live[0]._from), f = p.cycles[k] = p.cycles[k] || {};
+    ['pn', 'fn', 'fw'].forEach(x=>{ if (NOTES[x] && !String(f[x] || '').trim()) f[x] = NOTES[x]; });
+  }
+  state._notesSeeded = true;
+  store();
+}
+window.addEventListener('load', ()=>{ seedNotes(); adoptHead(); writeCarry(); drawLinkBanner();
+  const o = document.getElementById('opTop'); if (o) o.value = exportPrefs().operator || ''; });
+
+function setPref(k, field, v){
+  const prefs = exportPrefs();
+  if (k === null) prefs.reviewer = v;
+  else (prefs.cycles[k] = prefs.cycles[k] || {})[field] = v;
+  store();
+}
+function openExport(){
+  closeMenu();
+  const body = document.getElementById('expBody'), go = document.getElementById('expGo');
+  const probs = exportProblems();
+  document.getElementById('expSub').innerHTML = 'Each cycle goes straight into the Database tab, on its step\u2019s tab. ' +
+    '<span style="opacity:.7">Time Study format ' + TS_VERSION + '</span>';
+  if (probs.length){
+    body.innerHTML = probs.map(x=>'<div class="xprob">' + x + '</div>').join('');
+    go.disabled = true; go.style.opacity = .45;
+    document.getElementById('expDlg').showModal();
+    return;
+  }
+  go.disabled = false; go.style.opacity = 1;
+  const only = exOnlySeg();
+  go.textContent = only ? 'Save this bucket' : 'Save to the Database';
+  const prefs = exportPrefs(), layout = tsLayout(), all = buildBuckets().filter(b=>!b._deleted);
+  const buckets = only ? all.filter(b=>Math.round(b._from) === EX_ONLY) : all;
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const field = (k, f, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '" oninput="' + (up ? 'this.value=this.value.toUpperCase();' : '') + 'setPref(' + k + ',\'' + f + '\',this.value);xStatus(' + k + ')"></label>';
+  let h = '';
+  if (only) h += '<div class="xonly"><b>End &amp; export</b> — just this bucket. Check its details, then export. ' +
+    'Its gaps fold away and you keep reviewing; the next <b>End &amp; export</b> takes everything from here to there.</div>';
+  else h += '<p class="sub" style="margin-top:-6px">' + (buckets.length > 1 ? 'Each <b>\u25A0 End cycle</b> mark starts a new cycle. ' : 'One cycle \u2014 press <b>\u25A0 End cycle here</b> on a gap to split it. ') +
+    'Cycles left without a <b>Part # or Frame #</b> stay out of the file unless you tick \u201cno part #\u201d.</p>';
+  buckets.forEach((b, n)=>{
+    const k = Math.round(b._from), f = prefs.cycles[k] || {};
+    n = all.indexOf(b);
+    if (b._done && !only){
+      h += '<div class="xcyc" style="opacity:.7"><h4>Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' → ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
+        '<div class="xnums" style="color:var(--low)">✓ Already exported ' + new Date(doneMap()[k].at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) +
+        (f.pn || f.fn ? ' (' + esc(f.pn || f.fn) + ')' : '') + ' with End &amp; export — not in this file again.</div></div>';
+      return;
+    }
+    if (b._carriedOut){
+      h += '<div class="xcyc"><h4>Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
+        '<div class="xnums">\u{1F517} Continues in ' + linkA(LINK.next) + ' \u2014 it goes in the file from that report, together with its time there.</div></div>';
+      return;
+    }
+    const sum = t => b.elements.filter(e=>e.tier === t && e.name !== STUDY_PAUSE).reduce((s, e)=>s + e.durationSec, 0);
+    const va = sum('green'), nec = sum('amber') + sum('red');   // One App: cycle = VA + NVA
+    h += '<div class="xcyc"><h4><span id="xs' + k + '" style="float:right;font-size:12.5px;font-weight:700"></span>' +
+      'Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4><div class="xgrid">' +
+      field(k, 'pn', 'Part Number', f.pn) +
+      ((layout === 'dual' || layout === 'frame') ? field(k, 'fn', 'Frame #', f.fn, true) + field(k, 'fw', 'Frame Width', f.fw, true) : '') +
+      (/teeth/i.test(f.proc || defaultProc()) ? field(k, 'tt', 'Tooth Type', f.tt) + field(k, 'nt', '# of Teeth', f.nt) : '') +
+      (/ear/i.test(f.proc || defaultProc()) && layout === 'frame' ? field(k, 'et', 'Ear Type', f.et) : '') +
+      (layout === 'qty' ? field(k, 'qty', 'Quantity', f.qty) : '') +
+      field(k, 'op', 'Operator', f.op || exportPrefs().operator) +
+      '<label>Step<select onchange="setPref(' + k + ',\'proc\',this.value);openExport()"><option value="">' + (SESSION_META.process && !defaultProc() ? esc(SESSION_META.process) + ' (old step) — pick the new step' : '(pick the step)') + '</option>' +
+        stepOptions().map(o=>'<option value="' + esc(o.proc) + '"' + (o.proc === (f.proc || defaultProc()) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></label>' +
+      '</div>' +
+      ((f.proc || defaultProc()) ? '' : '<div class="xnums" style="color:var(--high)">Pick the step \u2014 \u201c' + esc(SESSION_META.process) + '\u201d isn\u2019t a Time Study step any more.</div>') +
+      '<label id="nk' + k + '" style="font-size:12.5px;display:block;margin-top:6px"><input type="checkbox"' + (f.nokey ? ' checked' : '') +
+        ' onchange="setPref(' + k + ',\'nokey\',this.checked);xStatus(' + k + ')"> No part # \u2014 export anyway (counts only in the all-times lead time)</label>' +
+      '<div class="xnums">Cycle time ' + fmtDur(va + nec) + ' \u00b7 VA ' + fmtDur(va) + ' \u00b7 NVA ' + fmtDur(nec) +
+      ' \u00b7 ' + b.elements.length + ' element rows</div>' +
+      (f.prefilled ? '<div class="xfill">↺ Filled in from the last bucket — make sure these are right for this one.</div>' : '') +
+      (b._carriedIn ? carriedNote(b, f, esc) : '') + '</div>';
+  });
+  h += '<div class="xgrid" style="margin-top:4px"><label>Your name (\u201cTimed by\u201d)<input value="' + esc(prefs.reviewer) + '" oninput="setPref(null,null,this.value)"></label></div>';
+  body.innerHTML = h;
+  buckets.forEach(b=>{ if (!b._carriedOut && !(b._done && !only)) xStatus(Math.round(b._from)); });
+  if (!buckets.some(b=>!b._carriedOut && !(b._done && !only))){ go.disabled = true; go.style.opacity = .45; }
+  document.getElementById('expDlg').showModal();
+}
+function carriedNote(b, f, esc){
+  const c = b._carriedIn, h = c.head || {}, moved = Math.max(0, Math.round((sessionMs(0) - c.endMs) / 1000));
+  const earlier = c.elements.filter(e=>e.name !== STUDY_PAUSE).reduce((s, e)=>s + e.durationSec, 0);
+  let t = '<div class="xnums">\u{1F517} Includes ' + fmtDur(earlier) + ' from ' + linkA(LINK.prev) + ' (earlier part)' +
+    (moved ? ' \u2014 the ' + fmtDur(moved) + ' between recordings is Study Pause, not counted' : '') + '.</div>';
+  const pn = x => String(x || '').trim().toUpperCase();
+  if (pn(h.pn) && pn(f.pn) && pn(h.pn) !== pn(f.pn))
+    t += '<div class="xnums" style="color:var(--high)">\u26a0 ' + c.label + ' has Part # <b>' + esc(h.pn) + '</b> \u2014 this says <b>' + esc(f.pn) + '</b>. Same part?</div>';
+  if (c.exported)
+    t += '<div class="xnums" style="color:var(--high)">\u26a0 ' + c.label + ' was already exported on its own (' + new Date(c.exported).toLocaleDateString() +
+      ') with this part\u2019s time in it \u2014 use this file for the part and leave that old row out of the database.</div>';
+  return t;
+}
+function runExport(){
+  if (exportProblems().length){ openExport(); return; }
+  const only = exOnlySeg();
+  const keep = buildBuckets().filter(b=>!b._skip && (only ? Math.round(b._from) === EX_ONLY : !b._done));
+  if (only && !keep.length){ alert('Give this bucket a Part # or Frame # (or tick “no part #”) to export it.'); return; }
+  if (!keep.length && LINK && LINK.next){ alert('Nothing to export here \u2014 this part\’s bucket goes in the file from ' + LINK.next.label + '.'); return; }
+  if (!keep.length){ alert('Give the cycle you timed a Part # or Frame # (or tick \u201cno part #\u201d) \u2014 blank cycles aren\u2019t exported.'); return; }
+  if (keep.some(b=>!b.header.process)){ alert('Pick the Step for every cycle going in the file.'); return; }
+  // One App: the cycles go straight into the Database (no Excel file in between).
+  const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0)});
+  if (!saved || !saved.ok){ alert((saved && saved.msg) || 'The cycles could not be saved.'); return; }
+  exportPrefs().exported = {at: Date.now(), keys: keep.map(b=>Math.round(b._from))};
+  if (only){
+    doneMap()[EX_ONLY] = {at: Date.now(), to: only.to};
+    const f = exportPrefs().cycles[EX_ONLY];
+    if (f) delete f.prefilled;
+  }
+  store();
+  EX_ONLY = null;
+  document.getElementById('expDlg').close();
+  if (only){
+    refresh(); setTimeout(jumpNextUnreviewed, 60);
+    if (typeof tagGap !== 'undefined' && tagGap && document.getElementById('vidDlg').open) tagDraw();   // show the locked, exported part right away
+    // The next bucket starts where this one ended - offer its details now (optional).
+    if (only.to < SESSION_SPAN - 1) setTimeout(()=>openNextDetails(only.to), 120);
+  }
+}
+
+// ---- End & export (Chase, 2026-12-01) ----
+// One press on the gap where the next bucket shows up: the cycle ends there,
+// that bucket's details pop up (filled in from the last bucket - check them),
+// and it exports on its own. Its gaps fold away and review carries on; the
+// next End & export takes everything from this mark to that one. A plain
+// Export at the end only picks up what hasn't gone out yet.
+let EX_ONLY = null;   // start (rounded sec) of the bucket being exported on its own
+function doneMap(){ const p = exportPrefs(); return p.done = p.done || {}; }
+function isDone(seg){ const d = doneMap()[Math.round(seg.from)]; return !!d && Math.abs(d.to - seg.to) < 0.5; }
+function doneSegs(){ return cycleSegments().filter(isDone); }
+function exOnlySeg(){ return EX_ONLY == null ? null : cycleSegments().find(s=>Math.round(s.from) === EX_ONLY) || null; }
+// at = seconds into the gap (from the split screen: the bucket changed partway
+// through this gap); without it the cycle ends where the gap starts.
+function endAndExport(i, at){
+  i = String(i);
+  const el = card(i);
+  if (!el || isCam(el)) return;
+  const st = state[i] = state[i] || {};
+  if (at != null){ st.cycleEnd = Math.max(0, Number(at) || 0); save(); }
+  else if (!endsCycle(st)){ st.cycleEnd = 0; save(); }
+  const endAt = cycleEndAt(+el.dataset.s, st);
+  const seg = cycleSegments().find(s=>Math.abs(s.to - endAt) < 0.01);
+  if (!seg) return;
+  if (isDone(seg) && !confirm('This bucket was already exported with End & export. Export it again?')) return;
+  prefillFromLast(seg);
+  EX_ONLY = Math.round(seg.from);
+  _exArm = true;
+  openExport();
+}
+// Blank details for this bucket come from the bucket before it (same job,
+// usually the same part) - flagged so Chase checks them before exporting.
+function prefillFromLast(seg){
+  const p = exportPrefs(), k = Math.round(seg.from), f = p.cycles[k] = p.cycles[k] || {};
+  if (String(f.pn || '').trim() || String(f.fn || '').trim()) return;
+  const prev = Object.keys(p.cycles).map(Number).filter(x=>x < k && hasKey(p.cycles[x])).sort((a, b)=>b - a)[0];
+  if (prev == null) return;
+  const src = p.cycles[prev];
+  ['pn', 'fn', 'fw', 'op', 'qty', 'tt', 'nt', 'et', 'proc'].forEach(x=>{ if (src[x] && !String(f[x] || '').trim()) f[x] = src[x]; });
+  f.prefilled = true;
+  store();
+}
+// Right after End & export: the next bucket's details, filled in from the one
+// just exported. Optional - Later leaves them to fill in when that bucket ends
+// (they're filled in from the last bucket then too).
+let NEXT_K = null;
+function openNextDetails(fromSec){
+  const k = Math.round(fromSec), p = exportPrefs();
+  const seg = cycleSegments().find(s=>Math.round(s.from) === k);
+  if (!seg) return;
+  NEXT_K = k;
+  const prevK = Object.keys(p.cycles).map(Number).filter(x=>x < k && hasKey(p.cycles[x])).sort((a, b)=>b - a)[0];
+  const prev = prevK != null ? p.cycles[prevK] : {}, f = p.cycles[k] || {};
+  const val = x => String((f[x] || '').trim() ? f[x] : (prev[x] || (x === 'op' ? opOf(prev) : '')) || '');
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const layout = tsLayout();
+  const fld = (x, label, up) => '<label>' + label + '<input data-f="' + x + '" value="' + esc(val(x)) + '"' + (up ? ' oninput="this.value=this.value.toUpperCase()"' : '') + '></label>';
+  document.getElementById('nextSub').innerHTML = 'Starts ' + fmtClock(seg.from) + '. Filled in from the bucket you just exported — change anything that’s different and Save, or press <b>Later</b> and do it when this bucket ends.';
+  document.getElementById('nextBody').innerHTML = '<div class="xgrid">' + fld('pn', 'Part Number') +
+    ((layout === 'dual' || layout === 'frame') ? fld('fn', 'Frame #', true) + fld('fw', 'Frame Width', true) : '') +
+    (layout === 'qty' ? fld('qty', 'Quantity') : '') + fld('op', 'Operator') + '</div>';
+  document.getElementById('nextDlg').showModal();
+}
+function saveNext(){
+  if (NEXT_K == null) return;
+  const p = exportPrefs(), f = p.cycles[NEXT_K] = p.cycles[NEXT_K] || {};
+  document.querySelectorAll('#nextBody input[data-f]').forEach(i=>{ f[i.dataset.f] = i.value.trim(); });
+  const prevK = Object.keys(p.cycles).map(Number).filter(x=>x < NEXT_K && hasKey(p.cycles[x])).sort((a, b)=>b - a)[0];
+  if (prevK != null && !f.proc && p.cycles[prevK].proc) f.proc = p.cycles[prevK].proc;   // same step as the last bucket
+  delete f.prefilled;
+  store();
+  document.getElementById('nextDlg').close();
+}
+// Exported buckets' gaps fold into one line.
+function foldExported(){
+  if (!document.querySelector('.gap')) return;
+  const segs = cycleSegments(), cards = cardList();
+  document.querySelectorAll('.gxbar').forEach(x=>x.remove());
+  // Fold only gaps wholly inside an exported cycle - one the cycle ended partway
+  // through still has time in the next cycle.
+  const isGx = c => segs.some(s=>isDone(s) && c.s >= s.from && c.e <= s.to + 0.5);
+  cards.forEach(c=>c.el.classList.toggle('gx', isGx(c)));
+  segs.forEach((s, n)=>{
+    if (!isDone(s)) return;
+    const mine = cards.filter(c=>c.s >= s.from && c.e <= s.to + 0.5);
+    if (!mine.length) return;
+    const k = Math.round(s.from), f = exportPrefs().cycles[k] || {}, d = doneMap()[k];
+    const bar = document.createElement('div');
+    bar.className = 'gxbar';
+    bar.innerHTML = '<span>✓ <b>Cycle ' + (n + 1) + ' exported</b>' + (f.pn || f.fn ? ' — ' + String(f.pn || f.fn).replace(/</g, '&lt;') : '') +
+      ' · ' + new Date(d.at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) +
+      ' · Gap' + (mine.length > 1 ? 's ' + mine[0].i + '–' + mine[mine.length - 1].i : ' ' + mine[0].i) + ' folded away</span>' +
+      '<button class="btn ghost" onclick="document.body.classList.toggle(\'show-gx\');foldExported()">' + (document.body.classList.contains('show-gx') ? 'Fold' : 'Show') + '</button>' +
+      '<button class="btn ghost" onclick="undoDone(' + k + ')">Undo</button>';
+    mine[mine.length - 1].el.after(bar);
+  });
+}
+function undoDone(k){
+  if (!confirm('Put this bucket back? Its gaps come back and it goes in the next Export again.\n\nThe file you already downloaded is not touched — don’t paste both into the database.')) return;
+  delete doneMap()[k];
+  save();
+}
+// Cancel / X / Esc on the dialog: back to the normal Export.
+(function(){
+  const hook = ()=>{ const d = document.getElementById('expDlg'); if (d && !d._exHook){ d._exHook = true; d.addEventListener('close', ()=>{ EX_ONLY = null; }); } };
+  hook(); document.addEventListener('DOMContentLoaded', hook);
+})();
+// The menu's Export is always the whole-session one.
+openExport = (orig => function(){ if (!document.getElementById('expDlg').open && !_exArm) EX_ONLY = null; _exArm = false; return orig.apply(this, arguments); })(openExport);
+let _exArm = false;</script>
+<script>// ---- Log view: the Time Study app's Log screen (CYCLES | PARETO), same card markup and wording as the tablet (v111) ----
+// Each report supplies logCycles() -> [{ms, plant, stream, proc, pn, fn, fw, op, by, out, els:[{name,tier,durationSec,note,ms?}], go}]
+// (proc = the full Time Study process, e.g. "Grapple Bucket Body Weld") and logGo(cycle) to jump back to that cycle.
+let logTab = 'cycles', logUndo = null;
+const LOG_PAUSE = 'Study Pause';
+// The tablet's formatMS: minutes are not rolled into hours (57:00, 125:30).
+function mmss(s){ s = Math.round(s); const p = n=>String(n).padStart(2, '0'); return p(Math.floor(s / 60)) + ':' + p(s % 60); }
+const logEsc = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+function logClock(ms){ return new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'}); }
+function logClockSec(ms){ return new Date(ms).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit', second: '2-digit'}); }
+function logDay(ms){ return new Date(ms).toLocaleDateString([], {month: 'short', day: 'numeric'}); }
+function logTotals(els){
+  const t = {green: 0, amber: 0, red: 0, pause: 0};
+  els.forEach(e=>{ if (e.name === LOG_PAUSE) t.pause += e.durationSec; else t[e.tier] = (t[e.tier] || 0) + e.durationSec; });
+  return t;
+}
+function openLog(tab){
+  if (tab) logTab = tab;
+  const menu = document.getElementById('menu'); if (menu) menu.open = false;
+  const dlg = document.getElementById('logDlg');
+  if (!dlg.open) dlg.showModal();
+  document.querySelectorAll('#log-view-tabs button').forEach(b=>b.classList.toggle('active', b.dataset.tab === logTab));
+  const cycles = logCycles();
+  const undo = logUndo ? '<div class="log-undo"><span>Cycle deleted.</span><button onclick="logUndoNow()">Undo</button></div>' : '';
+  const gone = logTab === 'cycles' && typeof logDeleted === 'function' ? renderDeleted(logDeleted()) : '';
+  document.getElementById('logBody').innerHTML = undo + (logTab === 'pareto' ? renderPareto(cycles) : renderCycles(cycles)) + gone;
+}
+function renderDeleted(list){
+  if (!list.length) return '';
+  return '<div class="log-deleted"><div class="log-deleted-h">Deleted (' + list.length + ')</div>' + list.map(d=>
+    '<div class="log-deleted-row"><span>' + logEsc(d.label) + '</span><button onclick="logRestoreNow(\'' + d.id + '\')">Restore</button></div>').join('') + '</div>';
+}
+function logDeleteAt(k){
+  const c = logCycles()[k];
+  if (!c || !confirm(logDeleteMsg())) return;
+  logUndo = logDelete(c);
+  openLog();
+}
+function logUndoNow(){ if (logUndo) logUndo(); logUndo = null; openLog(); }
+function logRestoreNow(id){ logRestore(id); openLog(); }
+document.getElementById('logDlg').addEventListener('close', ()=>{ logUndo = null; });
+// Opened from the home page's "View Log": the report URL ends in #log.
+if (location.hash === '#log') window.addEventListener('load', ()=>setTimeout(()=>openLog('cycles'), 300));
+function logToggle(card){
+  const open = card.classList.toggle('expanded');
+  const h = card.querySelector('.expand-hint');
+  if (h) h.textContent = h.textContent.replace(/^[▲▼]/, open ? '▲' : '▼');
+}
+function renderCycles(cycles){
+  if (!cycles.length) return '<div class="empty-log-msg">No cycles yet<br><small style="color:#7a8aaa;">' + logEmptyHint() + '</small></div>';
+  return cycles.map((c, k)=>{
+    const t = logTotals(c.els), tot = t.green + t.amber + t.red + t.pause;
+    const fields = [['Part #', c.pn], ['Frame', c.fn], ['Width', c.fw], ['Operator', c.op], ['Timed by', c.by]].filter(x=>x[1])
+      .map(x=>'<span><span class="lbl">' + x[0] + ':</span> ' + logEsc(x[1]) + '</span>').join('');
+    const notes = c.els.filter(e=>e.note).length;
+    let clk = c.ms;
+    const rows = c.els.map(e=>{
+      const at = e.ms != null ? e.ms : clk; clk = at + e.durationSec * 1000;
+      const dot = e.name === LOG_PAUSE ? 'var(--red)' : 'var(--' + e.tier + ')';
+      return '<div class="bucket-element-row"><span><span class="el-tier-dot" style="background:' + dot + '"></span>' + logEsc(e.name) + '</span>' +
+        '<span>' + mmss(e.durationSec) + ' <span style="color:#b9c4d8;">' + logClockSec(at) + '</span></span></div>' +
+        (e.note ? '<div class="bucket-element-note">📝 ' + logEsc(e.note) + '</div>' : '');
+    }).join('');
+    return '<div class="bucket-row' + (c.out ? ' not-in-file' : '') + '" onclick="logToggle(this)">' +
+      '<div class="bucket-row-header"><div class="bucket-row-meta">' +
+        '<div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;"><span class="bucket-time-label">' + logDay(c.ms) + ' · ' + logClock(c.ms) + '</span>' +
+          '<span class="bucket-origin-badge">' + logEsc(c.plant.replace('Plant ', 'P')) + ' · ' + logEsc(c.stream) + '</span>' +
+          (c.proc ? '<span class="bucket-process-badge">' + logEsc(c.proc) + '</span>' : '<span class="bucket-origin-badge" style="color:#ffb74d">no step</span>') +
+          (c.out ? '<span class="bucket-origin-badge" style="color:#ffb74d">not in the file</span>' : '<span class="bucket-exported-badge">✓ in the file</span>') + '</div>' +
+        '<div class="bucket-fields">' + fields + '</div>' +
+        '<div class="bucket-tier-bar">' +
+          '<span class="tier-chip"><span class="tier-dot" style="background:var(--green)"></span>VA ' + mmss(t.green) + '</span>' +
+          '<span class="tier-chip"><span class="tier-dot" style="background:var(--amber)"></span>Nec ' + mmss(t.amber) + '</span>' +
+          '<span class="tier-chip"><span class="tier-dot" style="background:var(--red)"></span>Waste ' + mmss(t.red) + '</span>' +
+          '<span class="tier-chip" style="color:#b9c4d8;">⏸ ' + mmss(t.pause) + '</span>' +
+          '<span class="tier-chip" style="color:#b9c4d8;">Total ' + mmss(tot) + '</span>' +
+          (notes ? '<span class="tier-chip" style="color:#7ab8f5;">📝 ' + notes + ' note' + (notes > 1 ? 's' : '') + '</span>' : '') +
+          '<span class="expand-hint">▼ ' + c.els.length + ' element' + (c.els.length === 1 ? '' : 's') + '</span></div>' +
+      '</div><div class="bucket-row-btns"><button class="bucket-action-btn edit" onclick="event.stopPropagation();logGoTo(' + k + ')">Review →</button>' +
+        '<button class="bucket-action-btn delete" onclick="event.stopPropagation();logDeleteAt(' + k + ')">Delete</button></div></div>' +
+      '<div class="bucket-elements">' + rows + '</div></div>';
+  }).join('');
+}
+function renderPareto(cycles){
+  const agg = {}; let va = 0;
+  cycles.forEach(c=>c.els.forEach(e=>{
+    if (e.name === LOG_PAUSE) return;
+    if (e.tier === 'green'){ va += e.durationSec; return; }   // Value Added is not ranked
+    const a = agg[e.name] = agg[e.name] || {name: e.name, tier: e.tier, sec: 0, notes: new Set()};
+    a.sec += e.durationSec; if (e.note) a.notes.add(String(e.note));
+  }));
+  const rows = Object.values(agg).sort((a, b)=>b.sec - a.sec), target = rows.reduce((s, r)=>s + r.sec, 0);
+  if (!rows.length) return '<div class="empty-log-msg">Nothing to chart yet.<br><small style="color:#7a8aaa;">No Necessary or Waste time has been answered yet.</small></div>';
+  let run = 0, cutIdx = -1;
+  rows.forEach((r, i)=>{ run += r.sec; r.cum = run / target; });
+  for (let i = 0; i < rows.length; i++){ cutIdx = i; if (rows[i].cum >= 0.8) break; }
+  const thin = cycles.length < 3, max = rows[0].sec;
+  const days = cycles.map(c=>c.ms).sort((a, b)=>a - b);
+  const range = logDay(days[0]) === logDay(days[days.length - 1]) ? logDay(days[0]) : logDay(days[0]) + ' – ' + logDay(days[days.length - 1]);
+  const ops = [...new Set(cycles.map(c=>c.op).filter(Boolean))];
+  return '<div class="pareto-head"><div class="pareto-scope">' + logEsc(cycles[0].plant.replace('Plant ', 'P') + ' · ' + cycles[0].stream) + '</div>' +
+    '<div class="pareto-meta"><span class="' + (thin ? 'pareto-thin' : '') + '">n = ' + cycles.length + ' reviewed cycle' + (cycles.length !== 1 ? 's' : '') + (thin ? ' ⚠ small sample' : '') + '</span><span>' + range + '</span>' +
+      (ops.length ? '<span>' + logEsc(ops.join(', ')) + '</span>' : '') + '</div>' +
+    '<div class="pareto-totals"><span class="pareto-target">Improvement target: <b>' + mmss(target) + '</b></span><span class="pareto-va">Value Added: ' + mmss(va) + ' (not ranked)</span></div></div>' +
+    '<div class="pareto-cols"><span class="pareto-rank">#</span><span class="pareto-name">Element</span><span style="flex:1;"></span><span style="flex:0 0 52px;text-align:right;">Time</span><span style="flex:0 0 44px;text-align:right;">Cum%</span></div>' +
+    '<div class="pareto-bars">' + rows.map((r, i)=>{
+      const above = i <= cutIdx, notes = [...r.notes].join(' / ');
+      return '<div class="pareto-row ' + (above ? 'above-cut' : 'below-cut') + '"><div class="pareto-rank">' + (i + 1) + '</div>' +
+        '<div class="pareto-name" title="' + logEsc(r.name) + '">' + logEsc(r.name) + '</div>' +
+        '<div class="pareto-track"><div class="pareto-bar ' + (r.tier === 'red' ? 'waste' : 'nec') + '" style="width:' + Math.max(2, r.sec / max * 100) + '%"></div></div>' +
+        '<div class="pareto-val">' + mmss(r.sec) + '</div><div class="pareto-cum">' + Math.round(r.cum * 100) + '%</div><div class="pareto-notes-hint">' + (notes ? '📝' : '') + '</div></div>' +
+        (notes ? '<div class="pareto-notes expanded">' + logEsc(notes) + '</div>' : '') +
+        (i === cutIdx && i < rows.length - 1 ? '<div class="pareto-cut"><span>⚑ 80% of the loss is above this line</span></div>' : '');
+    }).join('') + '</div>' +
+    '<div class="pareto-legend"><span><span class="legend-dot" style="background:var(--amber)"></span>Necessary</span><span><span class="legend-dot" style="background:var(--red)"></span>Waste</span>' +
+    '<span style="color:#8a9ab8;">Every reviewed answer in this session is charted.</span></div>';
+}
+function logGoTo(k){
+  const c = logCycles()[k];
+  document.getElementById('logDlg').close();
+  logGo(c);
+}
+
+function logEmptyHint(){ return 'nothing to chart yet.'; }
+function logCycles(){
+  document.getElementById('logSub').textContent = SESSION_META.plant + ' · ' + SESSION_META.stream + ' · ' + SESSION_META.process;
+  return buildBuckets().filter(b=>!b._deleted).map(b=>({
+    id: Math.round(b._from), ms: b.startTs, plant: b.plant, stream: b.stream,
+    proc: b.header.process || '',
+    pn: b.header.partNumber, fn: b.header.frameNumber, fw: b.header.frameWidth, op: b.header.operator,
+    by: b.observerName, out: b._skip, go: b._from,
+    els: b.elements.map(e=>({name: e.name, tier: e.tier, durationSec: e.durationSec, note: e.note, ms: e.ms != null ? e.ms : (e.t != null ? sessionMs(e.t) : null)}))}));
+}
+function logGo(c){ const x = cardList().find(y=>y.e > c.go); if (x) goTo(x.i); }
+// Delete = leave the cycle out of the Log, Pareto and export. Gap answers are untouched; Restore brings it back.
+function logDeleteMsg(){ return 'Delete this cycle from the Log and the export?\n\nYour gap answers stay as they are, and you can restore it from the bottom of the Log.'; }
+function logDelete(c){ setPref(c.id, 'deleted', true); return ()=>setPref(c.id, 'deleted', false); }
+function logDeleted(){
+  return buildBuckets().filter(b=>b._deleted).map(b=>({id: String(Math.round(b._from)), label: new Date(b.startTs).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + ' \u00b7 ' + fmtDur(b._to - b._from)}));
+}
+function logRestore(id){ setPref(+id, 'deleted', false); }
+</script>
+<script>
+// One App: the reviewer's name from Settings > Video Review fills a blank "Timed by".
+try { if (!exportPrefs().reviewer && D.reviewer) { exportPrefs().reviewer = D.reviewer; store(); } } catch (e) {}
+</script>
+</body></html>
