@@ -1116,13 +1116,13 @@ async function vrPick(which){
   if (!dirOK()) return toast("This browser can't open folders. Use Chrome or Edge on the laptop.");
   let h; try { h = await showDirectoryPicker({ id: 'tag-' + which, mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') toast('Could not open the folder: ' + e.message); return; }
   VR[which] = h; VR[which + 'Status'] = 'on'; await idbSet('cam_' + which, h);
-  if (which === 'out') await vrLoadSessions(); else vrRender();
+  if (which === 'out') await vrLoadSessions(); else { await vrScanFootage(); vrRender(); }
 }
 async function vrReconnect(which){
   const h = VR[which] || await idbGet('cam_' + which); if (!h) return vrPick(which);
   try { if ((await h.requestPermission({ mode: 'read' })) !== 'granted') return toast('The app needs permission to read that folder.'); } catch (e) { return vrPick(which); }
   VR[which] = h; VR[which + 'Status'] = 'on';
-  if (which === 'out') await vrLoadSessions(); else vrRender();
+  if (which === 'out') await vrLoadSessions(); else { await vrScanFootage(); vrRender(); }
 }
 async function vrStartup(){
   for (const which of ['out', 'foot']) {
@@ -1141,6 +1141,7 @@ async function vrLoadSessions(){
   VR.sessions = man;
   for (const s of man) if (s.mode !== 'sampling' && !VR.reports[s.id]) VR.reports[s.id] = await vrJson('report_data/' + s.id + '.json');
   vrWriteSessCache(); await vrApplyPresetLinks(); vrRender();
+  await vrScanFootage(); vrRender();
 }
 
 /* ---- answers: the database file holds them; this browser's storage is only the working copy for the open session ---- */
@@ -1283,6 +1284,7 @@ async function vrOpenSession(id){
   window.__vrLast = { id, foot: VR.foot && VR.foot.name, footStatus: VR.footStatus, clipsFound, nClips: Object.keys(clips).length };
 }
 function vrCloseSession(){
+  vrReviewStatus();
   vrLocalToFile();
   $('vr-frame').src = 'about:blank'; VR.openId = null;
   $('vr-review').hidden = true; $('vr-hub').hidden = false; vrRender();
@@ -1357,10 +1359,77 @@ function vrRender(){
   if (!gapS.length) list = '<p class="note">No camera sessions found in that folder yet.</p>';
   if (removed.length) list += `<p class="note" style="margin-top:10px">${removed.length} session${removed.length !== 1 ? 's were' : ' was'} removed on the old Gap Review page and ${removed.length !== 1 ? 'are' : 'is'} hidden here too.</p>`;
   if (sampling.length) list += `<p class="note" style="margin-top:10px">${sampling.length} Fab Tables work-sampling session${sampling.length !== 1 ? 's stay' : ' stays'} on the old Gap Review page for now.</p>`;
-  $('vr-list').innerHTML = list;
+  $('vr-list').innerHTML = list + vrFootageHtml();
   $('vr-list').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => vrOpenSession(tr.dataset.open));
 }
 vrStartup();
+
+/* ---------- Footage on the drive: how full it is, and which day folders are safe to delete ----------
+   A day's footage can go once every session filmed in it is fully answered and every bucket is saved to the Database
+   (the numbers live in the database, and the photos stay on the laptop). The app never deletes anything itself. */
+VR.footInfo = null;
+// Each session's review status, saved in the database file when you leave it (and while it's open).
+function vrReviewStatus(){
+  try {
+    const w = $('vr-frame').contentWindow; if (!VR.openId || !w || typeof w.eval !== 'function') return;
+    const open = w.eval("cardList().filter(c => { const st = state[c.i] || {}; return !(st.verdict || (st.parts || []).length); }).length");
+    const unsaved = w.eval("buildBuckets().filter(b => !b._deleted && !b._skip && !b._done && !b._carriedOut).length");
+    const saved = w.eval("Object.keys(doneMap()).length");
+    const r = vrReviewStore(); if (!r) return;
+    const st = r.status = r.status || {}, old = st[VR.openId] || {};
+    if (old.open === open && old.unsaved === unsaved && old.saved === saved) return;
+    st[VR.openId] = { open, unsaved, saved, at: new Date().toISOString() };
+    clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(() => {}), 1500);
+  } catch (e) {}
+}
+setInterval(vrReviewStatus, 5000);
+async function vrScanFootage(){
+  if (!VR.foot || VR.footStatus !== 'on') { VR.footInfo = null; return; }
+  const info = { folders: {}, bySession: {}, drive: null };
+  try { info.drive = JSON.parse(await (await (await VR.foot.getFileHandle('_drive.json')).getFile()).text()); } catch (e) {}
+  try {
+    for await (const d of VR.foot.values()) {
+      if (d.kind !== 'directory') continue;
+      let bytes = 0, files = 0;
+      for await (const f of d.values()) { if (f.kind === 'file' && /\.(mp4|mov|m4v)$/i.test(f.name)) { try { bytes += (await f.getFile()).size; files++; } catch (e) {} } }
+      info.folders[d.name] = { bytes, files };
+    }
+  } catch (e) {}
+  for (const s of VR.sessions.filter(x => x.mode !== 'sampling')) {
+    const rep = VR.reports[s.id] && VR.reports[s.id].report; if (!rep || !(rep.chunks || []).length) continue;
+    try { const cd = await vrClipDir(rep.video_dir, rep.chunks, (rep.session_meta || {}).date);
+      if (cd) info.bySession[s.id] = cd.multi ? [...new Set(Object.values(cd.multi).map(x => x.name))] : [cd.name]; } catch (e) {}
+  }
+  VR.footInfo = info;
+}
+function vrFootageHtml(){
+  const fi = VR.footInfo; if (!fi) return '';
+  const gb = b => (b / 1073741824).toFixed(0) + ' GB';
+  const st = (DBF.data && DBF.data.review && DBF.data.review.status) || {};
+  const name = id => { const s = VR.sessions.find(x => x.id === id); return s ? `${s.stream} ${s.dateLabel || s.date}${s.process && !/weld/i.test(s.process) ? ' ' + s.process : ''}` : id; };
+  const rows = Object.entries(fi.folders).filter(([, f]) => f.files).sort((a, b) => a[0].localeCompare(b[0])).map(([folder, f]) => {
+    const users = Object.entries(fi.bySession).filter(([, fs]) => fs.includes(folder)).map(([id]) => id);
+    let status, ok = false;
+    if (!users.length) status = 'Keep: not made into a camera session yet';
+    else {
+      const notOpened = users.filter(id => !st[id]), open = users.filter(id => st[id] && st[id].open), unsaved = users.filter(id => st[id] && !st[id].open && st[id].unsaved);
+      if (open.length) status = `Keep: ${open.map(id => `${st[id].open} gap${st[id].open !== 1 ? 's' : ''} not answered in ${name(id)}`).join('; ')}`;
+      else if (unsaved.length) status = `Keep: ${unsaved.map(id => `${st[id].unsaved} bucket${st[id].unsaved !== 1 ? 's' : ''} not saved in ${name(id)}`).join('; ')}`;
+      else if (notOpened.length) status = `Open ${notOpened.map(name).join(' and ')} once here to check it`;
+      else { status = '✓ Safe to delete: everything from it is in the Database'; ok = true; }
+    }
+    return `<tr><td><b>${esc(folder)}</b></td><td style="text-align:right">${gb(f.bytes)}</td><td>${users.map(id => esc(name(id))).join('<br>') || '<span class="note">none yet</span>'}</td><td style="color:${ok ? 'var(--good)' : 'inherit'};font-weight:${ok ? 800 : 600}">${status}</td></tr>`;
+  }).join('');
+  const used = Object.values(fi.folders).reduce((t, f) => t + f.bytes, 0);
+  const d = fi.drive, free = d ? d.free_gb : null;
+  const shifts = free != null ? Math.floor(free / 180) : null;
+  const head = d
+    ? `<b>${free.toLocaleString()} GB free</b> of ${Number(d.total_gb).toLocaleString()} GB <span class="note">(as of ${new Date(d.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })})</span> · about <b>${shifts} more full shifts</b> with the Vivitar (~180 GB a shift)${free < 200 ? ' · <b style="color:var(--bad)">Getting full: delete the oldest day marked safe.</b>' : ''}`
+    : `<span class="note">Free space isn't known yet (it's written to the drive each time footage is copied).</span>`;
+  return `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 6px">Footage on the drive</h2><p style="margin:0 0 10px">${head} · footage uses ${gb(used)}</p>
+    <div class="dbwrap" style="max-height:none"><table class="db"><thead><tr><th>Day folder</th><th style="text-align:right">Size</th><th>Sessions</th><th>Can it be deleted?</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="note">No footage folders found.</td></tr>'}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Delete a day only when it says <b>Safe to delete</b>. Its sessions then open with the photos, like the older ones. The app never deletes anything itself: delete the folder in File Explorer.</p></div>`;
+}
 
 /* ---------- Drag and drop: the database file, the answers file, the camera folder and the footage folder ----------
    Easier than the pickers: drag any of them from File Explorer onto the app and it knows what it is. */
@@ -1387,7 +1456,7 @@ vrStartup();
     if (h.kind === 'directory') {
       let isCam = false; try { await h.getFileHandle('sessions_manifest.json'); isCam = true; } catch (e) {}
       if (isCam) { VR.out = h; VR.outStatus = 'on'; await idbSet('cam_out', h); show('vr'); await vrLoadSessions(); toast('Camera data connected: ' + h.name); }
-      else { VR.foot = h; VR.footStatus = 'on'; await idbSet('cam_foot', h); show('vr'); vrRender(); toast('Footage folder connected: ' + h.name); }
+      else { VR.foot = h; VR.footStatus = 'on'; await idbSet('cam_foot', h); show('vr'); await vrScanFootage(); vrRender(); toast('Footage folder connected: ' + h.name); }
       return;
     }
     const f = await h.getFile();
