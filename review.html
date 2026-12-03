@@ -1848,7 +1848,7 @@ function vError(){
     return;
   }
   const m = document.getElementById('vmsg');
-  m.textContent = 'Can\u2019t open the video. It plays only on the laptop that has the footage (' +
+  m.textContent = 'Can\u2019t open the video. Plug in the footage drive and press Reconnect on the Video Review tab (' +
     VIDEO_DIR + '\\' + (CHUNKS[vk]?.name || '') + ').' + (fList.length ? ' Switched to the photos instead.' : '');
   m.style.display = 'block';
   if (fList.length && vMode === 'video') setVMode('frames');

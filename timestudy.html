@@ -8740,6 +8740,30 @@ const askDelete = (function () {
   saveState();
 })();
 
+/* ═══════ Changed after export → export again (One App, 12/3) ═══════
+   Each exported cycle remembers what it looked like when it was exported. If it's changed afterwards (a time fixed, a
+   split, an element deleted, the details or a note edited), it goes back to Active so the next export carries the fix. */
+(function () {
+  const sigOf = b => JSON.stringify([b.header || {}, b.observerName || '', (b.elements || []).map(e => [e.name, e.tier, e.durationSec, e.note || ''])]);
+  function markEditedAfterExport() {
+    let changed = 0;
+    state.buckets.forEach(b => {
+      if (!b.exportedAt) { if (b.exportedSig) { delete b.exportedSig; delete b.exportedSigAt; } return; }
+      const sig = sigOf(b);
+      if (b.exportedSigAt !== b.exportedAt) { b.exportedSig = sig; b.exportedSigAt = b.exportedAt; return; }   // just exported: remember it
+      if (sig !== b.exportedSig) { b.exportedAt = null; delete b.exportedSig; delete b.exportedSigAt; changed++; }
+    });
+    return changed;
+  }
+  const _rlEdited = renderLog;
+  renderLog = function () {
+    const n = markEditedAfterExport();
+    if (n) { saveState(); showHint(n === 1 ? 'Changed after export: it’s back in Active, ready to export again' : n + ' cycles changed after export are back in Active'); }
+    return _rlEdited.apply(this, arguments);
+  };
+  markEditedAfterExport(); saveState();
+})();
+
 /* ═══════ Cycle ID: permanent, one per cycle, TS-<tablet code>-<YYYYMMDD-HHMMSS of the cycle start> ═══════ */
 const DEVICE_CODE_KEY = 'tagTimeStudy_deviceCode';
 function deviceCode() {

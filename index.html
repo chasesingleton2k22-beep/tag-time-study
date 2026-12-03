@@ -22,6 +22,37 @@
 body.tabletmode > header{display:none}
 #tb-exit{display:none;position:fixed;right:10px;bottom:10px;z-index:60;padding:6px 12px;font-size:.8rem;opacity:.85}
 body.tabletmode.tbpreview #tb-exit{display:block}
+
+/* ---- Guide (collapsible) ---- */
+.guide details.gsec{margin:0 0 12px;border:2px solid var(--line);border-radius:12px;background:var(--panel)}
+.guide details.gsec > summary{cursor:pointer;list-style:none;padding:12px 16px;font-weight:800;font-size:1.08rem;color:var(--gold2)}
+.guide details.gsec > summary::-webkit-details-marker{display:none}
+.guide details.gsec > summary::before{content:'\25B8';display:inline-block;width:1.2em;transition:transform .15s}
+.guide details.gsec[open] > summary::before{transform:rotate(90deg)}
+.guide .gbody{padding:0 14px 14px}
+.guide .gbody .card{margin-bottom:12px}
+/* ---- A+ bigger text ---- */
+#big-text.on{border-color:var(--gold);color:var(--gold2)}
+body.bigtext #v-overview .page,body.bigtext #v-db,body.bigtext #vr-hub{zoom:1.2}
+
+/* ---- How to panel ---- */
+#howto{position:fixed;inset:0;z-index:70;background:rgba(9,29,68,.45);display:flex;justify-content:flex-end}
+#howto[hidden]{display:none}
+.howto-panel{width:min(560px,100%);height:100%;background:var(--deep);border-left:3px solid var(--gold);display:flex;flex-direction:column;box-shadow:-8px 0 30px rgba(0,0,0,.25)}
+.howto-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:2px solid var(--line);font-size:1.15rem;color:var(--gold2)}
+#howto-body{overflow:auto;padding:12px 16px 40px}
+.htabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.htabs button{background:var(--panel);color:var(--text);border:2px solid var(--line);border-radius:999px;padding:5px 12px;font-weight:700}
+.htabs button.on{border-color:var(--gold);color:var(--gold2)}
+details.htopic{border:2px solid var(--line);border-radius:10px;margin:0 0 8px;background:var(--panel)}
+details.htopic > summary{cursor:pointer;list-style:none;padding:11px 14px;font-weight:800;font-size:1.02rem}
+details.htopic > summary::-webkit-details-marker{display:none}
+details.htopic > summary::before{content:'\25B8';display:inline-block;width:1.2em;color:var(--gold2);transition:transform .15s}
+details.htopic[open] > summary::before{transform:rotate(90deg)}
+.hbody{padding:0 16px 12px 34px;line-height:1.55}
+.hbody ul,.hbody ol{margin:0;padding-left:18px}.hbody li{margin:3px 0}
+.happ{margin:18px 0 8px;color:var(--gold2);font-size:1rem;text-transform:uppercase;letter-spacing:.04em}
+body.bigtext #howto .howto-panel{zoom:1.2}
 </style></head><body>
 <title>TAG Time Study</title>
 <link rel="manifest" href="manifest.json">
@@ -289,23 +320,65 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 <header>
   <div class="brand"><b>TAG Time Study</b><span>ONE APP &middot; CONTINUOUS IMPROVEMENT</span></div>
   <nav id="nav">
-    <button data-v="overview" hidden>Overview</button>
     <button data-v="ts" class="active">Time Study</button>
     <button data-v="vr" id="nav-vr">Video Review</button>
     <button data-v="db">Database</button>
+      <button data-v="overview" hidden>Guide</button>
   </nav>
-  <div class="device">Viewing on: <button id="dev-laptop" class="on">Laptop</button><button id="dev-tablet">Tablet</button><span class="theme-sw"><button id="th-light" type="button">&#127769; Dark mode</button><button id="th-dark" type="button" hidden></button><button id="set-open" type="button" title="Settings for every tab">&#9881; Settings</button></span></div>
+  <div class="device">Viewing on: <button id="dev-laptop" class="on">Computer</button><button id="dev-tablet">Tablet</button><span class="theme-sw"><button id="th-light" type="button">&#127769; Dark mode</button><button id="th-dark" type="button" hidden></button><button id="howto-open" type="button" title="How to use this tab">&#10067; How to</button><button id="big-text" type="button" title="Bigger text (press again for normal size)">A+</button><button id="set-open" type="button" title="Settings for every tab">&#9881; Settings</button></span></div>
 </header>
 
 <div id="stage">
 <div id="set-strip"><span class="stitle">&#9881; Settings</span><div id="set-tabs"></div><button type="button" class="btn" id="set-close">&#10003; Done</button></div>
 <section class="view" id="v-set"><div class="page" id="set-panel"></div></section>
 <!-- OVERVIEW -->
-<section class="view" id="v-overview"><div class="page">
-  <h1>One app: time it, review it, see it in the database</h1>
-  <p class="lead">The <b>Time Study</b> tab is the new version of the app, with every change kept: Settings, hit list targets, the two-category timing, and the cycle review. The <b>Video Review</b> and <b>Database</b> tabs join it, so a study is timed, reviewed and lands in the database in one place. <b>Try it:</b> time a cycle on the Time Study tab, then open Database. It's there.</p>
+<section class="view" id="v-overview"><div class="page guide">
+  <h1>Guide</h1>
+  <p class="lead">How the TAG Time Study app works, for anyone new to it. Tap a heading to open or close it.</p>
 
-  <div class="grid2" style="margin-bottom:16px">
+  <details class="gsec" open><summary>Quick start</summary><div class="gbody">
+    <div class="grid2">
+      <div class="card"><h2>&#9201; Timing on the floor (tablet)</h2><ol class="steps">
+        <li>Pick the <b>plant</b>, then a <b>Hit List</b> part or a <b>value stream</b>, then the <b>process</b>. Timing starts right away.</li>
+        <li>Tap what the operator is doing. Each tap starts that element and stops the last one.</li>
+        <li><b>Pause</b> for breaks or interruptions. Paused time isn't counted.</li>
+        <li><b>END CYCLE</b> (tap twice) when the part is done, check the review, then <b>Complete</b> (or <b>Complete &amp; next cycle</b>).</li>
+        <li>When you're done for the day: <b>View Log</b>, then <b>Export</b>. Bring the file to the computer.</li>
+      </ol></div>
+      <div class="card"><h2>&#128190; The Database (computer)</h2><ol class="steps">
+        <li>The database is one file on OneDrive: <b>DATABASES\TAG CYCLE TIME DATABASE.json</b>. Connect it once by dragging it onto the app.</li>
+        <li><b>Import export files</b> puts tablet and camera exports into it. A cycle already in the database is never added twice.</li>
+        <li>Pick a department on the left: process tabs and the Master Dashboard, like the old Excel workbooks.</li>
+        <li><b>Download a copy</b> saves the open database as Excel, to send to someone.</li>
+      </ol></div>
+      <div class="card"><h2>&#127909; Video Review (computer)</h2><ol class="steps">
+        <li>Connect the camera data (<b>C:\TimeStudy\output</b>) and the footage (<b>TAG Time Study Footage</b> on the Seagate) once, by dragging them onto the app.</li>
+        <li><b>Open</b> a session. Answer each gap with the buttons or keys <b>1&ndash;6</b>.</li>
+        <li><b>E</b> ends a cycle on a gap. <b>X</b> ends it and saves that bucket straight into the Database.</li>
+        <li>Answers save by themselves into the database file.</li>
+      </ol></div>
+      <div class="card"><h2>&#128260; A new visit</h2><ul>
+        <li>Edge asks again for the database file and folders once per visit: press <b>Reconnect everything</b>.</li>
+        <li>Pick <b>Allow on every visit</b> if Edge offers it, and it stops asking.</li>
+        <li>Updates to the app load by themselves the next time a tablet or computer opens it online.</li>
+        <li><b>A+</b> makes the text bigger; press it again for normal size.</li>
+      </ul></div>
+    </div>
+  </div></details>
+
+  <details class="gsec"><summary>How the data moves</summary><div class="gbody"><div class="card">
+    <div class="flow">
+      <div class="node"><b>Time Study (tablet or computer)</b><small>Stopwatch on the floor.<br>END CYCLE, review, Complete.</small></div>
+      <div class="arrow">&#10140;</div>
+      <div class="node" style="border-width:3px"><b>Database (computer)</b><small>The official database. No more Excel workbooks.<br>Laid out like our cycle time databases: department, then process tabs, then a Master Dashboard.<br>Every cycle has its own ID, so nothing is counted twice.</small></div>
+      <div class="arrow">&#10148;</div>
+      <div class="node"><b>Video Review (computer only)</b><small>Plays each gap's clip from the footage drive (or the photo).<br>Answer and split gaps. Each bucket exports as its own cycle.</small></div>
+    </div>
+    <p class="note" style="margin:8px 0 0">The app's code is online so the tablets can load it. Footage, photos and the database stay on the computer.</p>
+  </div></div></details>
+
+  <details class="gsec"><summary>The Database tab: what's kept from Excel and from the app</summary><div class="gbody">
+  <div class="grid2">
     <div class="card">
       <h2>Kept from our Excel databases</h2>
       <ul>
@@ -325,20 +398,18 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
       </ul>
     </div>
   </div>
-  <div class="card" style="margin-bottom:16px">
-    <h2>How the data moves</h2>
-    <div class="flow">
-      <div class="node"><b>Time Study (tablet or laptop)</b><small>Stopwatch on the floor.<br>END CYCLE, review, Complete.</small></div>
-      <div class="arrow">&#10140;</div>
-      <div class="node" style="border-width:3px"><b>Database (laptop)</b><small>The official database. No more Excel workbooks.<br>Laid out like our cycle time databases: department, then process tabs, then a Master Dashboard.<br>Every cycle has its own ID, so nothing is counted twice.</small></div>
-      <div class="arrow">&#10148;</div>
-      <div class="node"><b>Video Review (laptop only)</b><small>Plays each gap's clip from the footage drive (or the photo).<br>Answer and split gaps. Each bucket exports as its own cycle.</small></div>
-    </div>
-    <p class="note" style="margin:8px 0 0">The app's code is online so the tablets can load it. Footage, photos and the database stay on the laptop.</p>
-  </div>
+  </div></details>
 
-  <h1 style="font-size:1.45rem">Who can change what</h1>
-  <p class="lead" style="margin-bottom:12px">Goal: a new CI person can run the system and make the everyday changes in the app's Settings, with no Claude needed. Claude is only for building new kinds of things.</p>
+  <details class="gsec"><summary>Video Review and the footage drive</summary><div class="gbody"><div class="card"><ul>
+    <li>Each camera session lists its gaps (30 s or more with no welding). Pre-tags and scheduled breaks are filled in for you; check them.</li>
+    <li><b>Split into parts</b> when one gap was two things. <b>Nobody on the part</b> is Study Pause, not counted.</li>
+    <li>Clips play from the footage drive when the session's footage is still on it. Otherwise the session opens with its photos.</li>
+    <li><b>Footage on the drive</b> (bottom of the Video Review tab) shows free space, and marks a day folder <b>Safe to delete</b> only when every session using it is fully answered and every bucket is saved. The app never deletes anything; delete the folder in File Explorer.</li>
+    <li>With the Vivitar, a full shift is about 180 GB.</li>
+  </ul></div></div></details>
+
+  <details class="gsec"><summary>Who can change what</summary><div class="gbody">
+  <p class="lead" style="margin-bottom:12px">A new CI person can run the system and make the everyday changes in the app's Settings, with no Claude needed. Claude is only for building new kinds of things.</p>
   <div class="who">
     <div class="card">
       <h2><span class="icon">&#128119;</span> Anyone timing on the floor</h2>
@@ -350,7 +421,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
         <li>Review the cycle: fix a time, split, delete, Complete</li>
         <li>Part # lookup, view the log and Pareto</li>
       </ul>
-      <p class="note">They can't change the lists. Settings sits behind a PIN.</p>
+      <p class="note">They don't need to change the lists. Settings can be locked with a PIN (Settings &rsaquo; General).</p>
     </div>
     <div class="card gold">
       <h2><span class="icon">&#128295;</span> CI tech in Settings (no Claude)</h2>
@@ -379,26 +450,16 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
     </div>
   </div>
 
-  <div class="grid2" style="margin-top:16px">
-    <div class="card">
-      <h2>Rollout, one safe step at a time</h2>
-      <ol class="steps">
-        <li><b>The new Time Study app goes live</b> with all of these changes, tested on the tablets first.</li>
-        <li><b>Cycle IDs, then the Database tab becomes the official database.</b> Every study in today's Excel workbooks is loaded in once, Import replaces copy and paste, and the workbooks are retired.</li>
-        <li><b>Video Review moves in,</b> with past review answers carried over.</li>
-        <li><b>Sharing between devices</b> later, only if it's needed (IT).</li>
-      </ol>
-    </div>
-    <div class="card gold">
-      <h2>Decisions before it goes live</h2>
-      <ol class="steps">
-        <li><b>Two categories (VA / NVA).</b> Cycle time would now include all non-value-added time except scheduled breaks. That's right going forward, but new numbers won't line up with the old ones. Mark a start date.</li>
-        <li><b>Tooth beads.</b> Keep Filler Bead and Bead as their own buttons on Large Bucket Weld. They feed the tooth weld estimator, and merging them into Weld would lose that.</li>
-        <li><b>Settings PIN</b> and who holds it.</li>
-        <li><b>The date the Excel workbooks are retired.</b> After that day, the app is the only place the numbers live.</li>
-      </ol>
-    </div>
-  </div>
+  </div></details>
+
+  <details class="gsec"><summary>Good to know</summary><div class="gbody"><div class="card"><ul>
+    <li><b>Cycle time = VA + NVA.</b> Scheduled breaks and pauses are kept but not counted.</li>
+    <li><b>Old Excel rows</b> are in the database too, tagged <b>EXCEL</b>. They were figured the old way (VA + Necessary), so compare them with care.</li>
+    <li>Every cycle gets a permanent <b>Cycle ID</b> (TS-&hellip; from a tablet, CAM-&hellip; from the camera). That's how nothing gets counted twice.</li>
+    <li>Filler Bead and Bead are timed as <b>Weld</b>.</li>
+    <li>Tablets work without a connection. Cycles stay on the tablet until they're exported.</li>
+    <li>The database file, photos and footage stay on the computer and OneDrive. Only the app itself is online.</li>
+  </ul></div></div></details>
 </div></section>
 
 <!-- TIME STUDY (the new app, embedded as-is) -->
@@ -408,8 +469,8 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 <section class="view" id="v-vr">
   <div id="vr-laptop">
     <div class="page" id="vr-hub">
-      <h1>Video Review <span class="tag good">LAPTOP ONLY</span></h1>
-      <p class="lead">Review the camera sessions: answer every gap, mark where each bucket ends, and save the buckets straight into the Database. It's the Gap Review app, inside this app. The photos and footage are read from this laptop and the footage drive. Nothing is uploaded.</p>
+      <h1>Video Review <span class="tag good">COMPUTER ONLY</span></h1>
+      <p class="lead">Review the camera sessions: answer every gap, mark where each bucket ends, and save the buckets straight into the Database. It's the Gap Review app, inside this app. The photos and footage are read from this computer and the footage drive. Nothing is uploaded.</p>
       <div id="vr-bars"></div>
       <div id="vr-list"></div>
       <input type="hidden" id="vr-vstart" value="06:56:00">
@@ -417,7 +478,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
     <div id="vr-review" hidden><iframe id="vr-frame" title="Video Review session"></iframe></div>
     <div id="vr-loading" class="vr-loading" hidden></div>
   </div>
-  <div class="card tabletonly" id="vr-tablet"><h2>Video Review isn't on the tablet</h2><p>The footage and photos stay on the laptop, so this tab only shows there.</p></div>
+  <div class="card tabletonly" id="vr-tablet"><h2>Video Review isn't on the tablet</h2><p>The footage and photos stay on the computer, so this tab only shows there.</p></div>
 </section>
 
 <!-- DATABASE -->
@@ -442,7 +503,8 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 </section>
 </div>
 <div class="toast" id="toast"></div>
-<button class="btn" id="tb-exit" type="button" title="Back to the laptop view with every tab">&#128187; Laptop view</button>
+<div id="howto" hidden><div class="howto-panel"><div class="howto-head"><b>&#10067; How to</b><button type="button" class="btn ghost" id="howto-close">&times; Close</button></div><div id="howto-body"></div></div></div>
+<button class="btn" id="tb-exit" type="button" title="Back to the computer view with every tab">&#128187; Computer view</button>
 
 <script src="history.js"></script>
 <script>
@@ -467,7 +529,7 @@ function setDevice(d, quiet){
   $('vr-tablet').style.display = d === 'tablet' ? 'block' : 'none';
   $('v-ts').classList.toggle('tablet', d === 'tablet');
   if (d === 'tablet' && document.querySelector('#v-vr.active')) show('ts');
-  if (!quiet) toast(d === 'tablet' ? 'Tablet view: the Time Study app full screen, like on the tablets.' : 'Laptop view: all tabs.');
+  if (!quiet) toast(d === 'tablet' ? 'Tablet view: the Time Study app full screen, like on the tablets.' : 'Computer view: all tabs.');
 }
 $('dev-laptop').onclick = () => setDevice('laptop'); $('dev-tablet').onclick = () => setDevice('tablet');
 $('tb-exit').onclick = () => setDevice('laptop');
@@ -591,7 +653,7 @@ async function useDbHandle(h, data){
   renderDbFile(); renderDbAll();
 }
 async function dbCreate(){
-  if (!fsOK()) return toast("This browser can't save to a file. Use Chrome or Edge on the laptop.");
+  if (!fsOK()) return toast("This browser can't save to a file. Use Chrome or Edge on the computer.");
   let h; try { h = await showSaveFilePicker({ suggestedName: 'TAG CYCLE TIME DATABASE.json', types: [{ description: 'TAG cycle time database', accept: { 'application/json': ['.json'] } }] }); }
   catch (e) { if (e.name !== 'AbortError') toast('Could not create the file: ' + e.message); return; }
   try {   // picked a file that already IS the database? open it, never wipe it
@@ -604,7 +666,7 @@ async function dbCreate(){
   toast(`New database file made with the ${DBF.data.excelHistory.length} Excel history rows. Keep it in OneDrive.`);
 }
 async function dbOpen(){
-  if (!fsOK()) return toast("This browser can't open the database file. Use Chrome or Edge on the laptop.");
+  if (!fsOK()) return toast("This browser can't open the database file. Use Chrome or Edge on the computer.");
   let h; try { [h] = await showOpenFilePicker({ startIn: 'desktop', types: [{ description: 'TAG cycle time database', accept: { 'application/json': ['.json'] } }] }); }
   catch (e) { if (e.name !== 'AbortError') toast('Could not open: ' + e.message); return; }
   try { if ((await h.requestPermission({ mode: 'readwrite' })) !== 'granted') return toast('The app needs permission to save to that file.');
@@ -637,7 +699,7 @@ function renderDbFile(){
     : DBF.status === 'reconnect'
     ? `<span class="dot warn"></span><b>Database file:</b> ${esc(DBF.name)} <span class="note">· click to reconnect (the browser asks once per visit)</span> <button class="btn" id="dbf-re" type="button">Reconnect</button>`
     : DBF.status === 'nofs'
-    ? `<span class="dot warn"></span>This browser can't save to the database file. Use Chrome or Edge on the laptop. <span class="note">(Showing the Excel history only.)</span>`
+    ? `<span class="dot warn"></span>This browser can't save to the database file. Use Chrome or Edge on the computer. <span class="note">(Showing the Excel history only.)</span>`
     : `<span class="dot warn"></span><b>No database file connected.</b> <span class="note">Showing the Excel history only. Open the database file in OneDrive (or create it once).</span> <button class="btn" id="dbf-open" type="button">Open database file</button> <button class="btn ghost" id="dbf-new" type="button">Create new database file</button>`;
   if (typeof needReconnect === 'function' && needReconnect().length >= 2) el.insertAdjacentHTML('beforeend', ' <button class="btn" type="button" data-reconnect-all="1">Reconnect everything</button>');
   const o = $('dbf-open'); if (o) o.onclick = dbOpen;
@@ -648,6 +710,7 @@ function renderDbFile(){
 
 /* ---- what the file stores: one cycle = the app's own cycle (header + elements), plus where it came from ---- */
 const fpOf = c => `${c.plant}|${(c.header && c.header.process) || ''}|${Math.floor((c.startTs || 0) / 1000)}`;
+const contentOf = c => JSON.stringify([c.header || {}, c.observerName || '', (c.elements || []).map(e => [e.name, e.tier, e.durationSec, e.note || ''])]);
 function storeCycle(b, src, from){
   return { id: b.cycleId || b._id, src, plant: b.plant || '', stream: b.stream || '', header: JSON.parse(JSON.stringify(b.header || {})),
     startTs: b.startTs, observerName: b.observerName || '', elements: (b.elements || []).map(e => ({ name: e.name, tier: e.tier, startTs: e.startTs, endTs: e.endTs, durationSec: e.durationSec, note: e.note || '' })),
@@ -660,9 +723,12 @@ async function saveLiveToDb(){
   let named = false, added = 0;
   a.state.buckets.filter(b => b.sealed && !b.isDraft && b.header && b.header.process && (b.elements || []).length).forEach(b => {
     if (typeof a.w.ensureCycleId === 'function' && a.w.ensureCycleId(b)) named = true;
-    if (!b.cycleId || ids.has(b.cycleId) || fps.has(fpOf({ plant: b.plant, header: b.header, startTs: b.startTs }))) return;
+    if (!b.cycleId) return;
+    const k = DBF.data.cycles.findIndex(c => c.id === b.cycleId);
+    if (k >= 0) { if (DBF.data.cycles[k].src === 'ts' && contentOf(DBF.data.cycles[k]) !== contentOf(b)) { DBF.data.cycles[k] = Object.assign(storeCycle(b, 'ts', 'Time Study tab on this computer'), { stream: a.bucketStream(b) || b.stream || '', updatedAt: new Date().toISOString() }); added++; } return; }
+    if (fps.has(fpOf({ plant: b.plant, header: b.header, startTs: b.startTs }))) return;
     const st = a.bucketStream(b) || b.stream || '';
-    DBF.data.cycles.push(Object.assign(storeCycle(b, 'ts', 'Time Study tab on this laptop'), { stream: st })); ids.add(b.cycleId); added++;
+    DBF.data.cycles.push(Object.assign(storeCycle(b, 'ts', 'Time Study tab on this computer'), { stream: st })); ids.add(b.cycleId); added++;
   });
   if (named) { try { a.w.saveState(); } catch (e) {} }
   if (added) { DBF.busy = true; try { await writeDbFile(); renderDbFile(); } catch (e) { toast('Could not save to the database file: ' + e.message); } finally { DBF.busy = false; } }
@@ -757,7 +823,7 @@ async function importFiles(files){
   const a = app(); if (!a || !a.w || !a.w.ExcelJS) return toast('Open the Time Study tab once first (Import uses its Excel reader).');
   if (!DBF.data) return toast('Connect the database file first (Open database file), then Import.');
   const ids = new Set(DBF.data.cycles.map(c => c.id)), fps = new Set(DBF.data.cycles.map(fpOf));
-  const res = { added: 0, ts: 0, cam: 0, have: 0, excel: 0, noStream: 0, problems: [] };
+  const res = { added: 0, updated: 0, ts: 0, cam: 0, have: 0, excel: 0, noStream: 0, problems: [] };
   for (const f of files) {
     try {
       // The Excel reader lives in the Time Study frame, which only accepts its own kind of byte buffer: copy the bytes over.
@@ -770,16 +836,21 @@ async function importFiles(files){
       list.forEach(b => {
         if (b.bad) { res.problems.push(`${f.name}: ${b.bad}`); return; }
         if (!b.stream || !b.header.process) { res.noStream++; res.problems.push(`${f.name}: a cycle with process "${b.header.process}" didn't match any department, so it was skipped`); return; }
-        if (ids.has(b.cycleId) || fps.has(fpOf(b))) { res.have++; return; }
+        const k = DBF.data.cycles.findIndex(c => c.id === b.cycleId || fpOf(c) === fpOf(b));
+        if (k >= 0) {
+          if (contentOf(DBF.data.cycles[k]) === contentOf(b)) { res.have++; return; }
+          const keepId = DBF.data.cycles[k].id; DBF.data.cycles[k] = Object.assign(storeCycle(b, b.src, f.name), { id: keepId, updatedAt: new Date().toISOString() }); res.updated++; return;
+        }
         if (inExcelHistory(b, a)) { res.excel++; return; }
         DBF.data.cycles.push(storeCycle(b, b.src, f.name)); ids.add(b.cycleId); fps.add(fpOf(b)); res.added++; res[b.src]++;
       });
     } catch (e) { res.problems.push(`${f.name}: ${e.message}`); }
   }
-  if (res.added) { try { await writeDbFile(); } catch (e) { res.problems.push('Saving the database file failed: ' + e.message); } }
+  if (res.added || res.updated) { try { await writeDbFile(); } catch (e) { res.problems.push('Saving the database file failed: ' + e.message); } }
   renderDbFile(); renderDbAll();
   const msg = [`${res.added} new cycle${res.added !== 1 ? 's' : ''} added${res.added ? ` (${res.ts} Time Study, ${res.cam} camera)` : ''}.`,
-    res.have ? `${res.have} were already in the database.` : '', res.excel ? `${res.excel} were already in the Excel history.` : ''].filter(Boolean).join(' ');
+    res.updated ? `${res.updated} already there were updated with the newer copy.` : '',
+    res.have ? `${res.have} were already in the database, unchanged.` : '', res.excel ? `${res.excel} were already in the Excel history.` : ''].filter(Boolean).join(' ');
   showImportResult(msg, res.problems);
 }
 function showImportResult(msg, problems){
@@ -1114,7 +1185,7 @@ const dirOK = () => typeof window.showDirectoryPicker === 'function';
 
 /* ---- folders: the camera data (C:\TimeStudy\output) and the footage drive; remembered like the database file ---- */
 async function vrPick(which){
-  if (!dirOK()) return toast("This browser can't open folders. Use Chrome or Edge on the laptop.");
+  if (!dirOK()) return toast("This browser can't open folders. Use Chrome or Edge on the computer.");
   let h; try { h = await showDirectoryPicker({ id: 'tag-' + which, mode: 'read' }); } catch (e) { if (e.name !== 'AbortError') toast('Could not open the folder: ' + e.message); return; }
   VR[which] = h; VR[which + 'Status'] = 'on'; await idbSet('cam_' + which, h);
   if (which === 'out') await vrLoadSessions(); else { await vrScanFootage(); vrRender(); }
@@ -1326,7 +1397,7 @@ function vrRender(){
   const bar = (ok, html) => `<div class="dbfile ${ok ? 'on' : 'none'}"><span class="dot ${ok ? 'ok' : 'warn'}"></span>${html}</div>`;
   const nAns = DBF.data && DBF.data.review ? Object.keys(DBF.data.review.keys).filter(k => k.startsWith('tag_gap_review_')).length : 0;
   let html = reconnectAllHtml();
-  html += !dirOK() ? bar(false, "This browser can't open folders. Use Chrome or Edge on the laptop.")
+  html += !dirOK() ? bar(false, "This browser can't open folders. Use Chrome or Edge on the computer.")
     : VR.outStatus === 'on' ? bar(true, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· ${VR.sessions.filter(s => s.mode !== 'sampling').length} sessions</span> <button class="linkbtn" type="button" data-vr="pick-out">change</button>`)
     : VR.outStatus === 'reconnect' ? bar(false, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· click to reconnect</span> <button class="btn" type="button" data-vr="re-out">Reconnect</button>`)
     : bar(false, `<b>Camera data folder not connected.</b> <span class="note">Pick <b>C:\\TimeStudy\\output</b> once.</span> <button class="btn" type="button" data-vr="pick-out">Connect camera data</button>`);
@@ -1436,7 +1507,7 @@ function vrFootageHtml(){
 function needReconnect(){
   const n = [];
   if (DBF.status === 'reconnect' && DBF.handle) n.push('database file');
-  if (typeof VR !== 'undefined') { if (VR.out && VR.outStatus === 'reconnect') n.push('camera data'); if (VR.foot && VR.footStatus === 'reconnect') n.push('footage'); }
+  try { if (VR.out && VR.outStatus === 'reconnect') n.push('camera data'); if (VR.foot && VR.footStatus === 'reconnect') n.push('footage'); } catch (e) { /* Video Review not set up yet (page still loading) */ }
   return n;
 }
 function reconnectAllHtml(){
@@ -1510,6 +1581,203 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
     toast("That isn't the database file, the answers file, or a camera folder.");
   }
 })();
+
+/* ---------- How to: a guide for each tab (the ❓ How to button), collapsible topics ---------- */
+const HOWTO = {
+  ts: { title: 'How to: Time Study', intro: 'Timing on the floor, step by step. Tap a topic to open it.', topics: [] },   // filled from TS_HOWTO below
+  vr: { title: 'How to: Video Review', intro: 'Reviewing camera sessions on the computer. Tap a topic to open it.', topics: [
+    ['Connect the camera data and the footage (once)', `<ol><li>Drag the <b>output</b> folder (in <b>C:\\TimeStudy</b>) onto the app. That's the camera data: sessions, gaps and photos.</li>
+      <li>Drag <b>TAG Time Study Footage</b> from the Seagate onto the app. That lets the clips play.</li>
+      <li>Both are remembered. On a new visit, press <b>Reconnect everything</b>.</li></ol>`],
+    ['Open a session', `<ul><li>Sessions are listed by plant and department, newest first. <b>Answered</b> shows how many gaps have an answer; <b>Buckets saved</b> how many buckets are in the Database.</li>
+      <li>Press <b>Open</b>. <b>&larr; All sessions</b> at the top takes you back to the list.</li>
+      <li>Fab Tables work sampling still opens on the old Gap Review page.</li></ul>`],
+    ['Answer a gap', `<ul><li>Each card is a stretch of 30 seconds or more with no welding.</li>
+      <li>Tap what it was. The first six are on keys <b>1&ndash;6</b>; <b>More choices&hellip;</b> (key <b>7</b>) has every element.</li>
+      <li><b>Nobody on the part</b> (key <b>P</b>) is Study Pause: kept, but not counted in the cycle.</li>
+      <li>Tap an answer again to clear it.</li>
+      <li>&#129302; <b>Pre-tagged</b> and &#9749; <b>Scheduled break</b> gaps come up answered already. Check them and change any that are wrong.</li></ul>`],
+    ['Split a gap into parts', `<ul><li>Two things happened in one gap? <b>&#9986; Split into parts</b> and give each part its minutes.</li>
+      <li>Or play the clip and tap an answer at each moment it changes.</li>
+      <li><b>Clear this answer</b> in the split window takes the split off again.</li></ul>`],
+    ['Watch the video or step through the photos', `<ul><li><b>&#9654; Watch the video</b> plays the footage at that gap. The <b>&#9654;</b> on a photo plays from that exact moment.</li>
+      <li>&minus;10 s / &minus;1 s / +1 s / +10 s, frame by frame, speed up to 8&times;.</li>
+      <li>Click a photo to see it full screen; arrow keys step through them, and you can answer from there.</li>
+      <li>No video button? That session's footage isn't on the drive any more, so it opens with the photos.</li></ul>`],
+    ['End a cycle (a new bucket comes in)', `<ul><li>On the gap where the next bucket starts, press <b>&#9632; End cycle here</b> (key <b>E</b>). That gap starts the next cycle.</li>
+      <li><b>&#9632;&#11015; End &amp; export</b> (key <b>X</b>) does the same and saves that bucket to the Database right away. Its details pop up first, filled in from the last bucket. Check them.</li>
+      <li>A bucket that's saved is locked. Its gaps fold away and you keep going.</li></ul>`],
+    ['Save buckets to the Database', `<ul><li><b>Save to the Database</b> (bottom bar) saves every bucket that has a Part # or Frame # and isn't saved yet.</li>
+      <li>A bucket with no part # stays out unless you tick <b>No part # &mdash; export anyway</b>.</li>
+      <li>Saved buckets show up on the Database tab as camera cycles (<b>CAM</b>).</li></ul>`],
+    ['Camera-off stretches', `<ul><li><b>Same part</b>: the time counts toward the cycle (split the way the camera saw the rest of it).</li>
+      <li><b>New part while off</b>: a new cycle starts there.</li><li><b>Can't tell</b>: left out.</li>
+      <li><b>I know what happened</b>: fill it in yourself.</li></ul>`],
+    ['One part filmed in two spots', `<ul><li><b>&#128279; Link to another recording</b> makes it one cycle across both recordings. Save it from the last one.</li>
+      <li>The time between the recordings is Study Pause, not counted.</li></ul>`],
+    ['Footage on the drive (what can be deleted)', `<ul><li>Bottom of the Video Review list: free space on the Seagate and every day folder.</li>
+      <li>A day is <b>Safe to delete</b> only when every session that uses it is fully answered and every bucket is saved.</li>
+      <li>The app never deletes anything. Delete the folder in File Explorer. Its sessions then open with the photos.</li>
+      <li>A full shift with the Vivitar is about 180 GB.</li></ul>`],
+  ] },
+  db: { title: 'How to: Database', intro: 'The official cycle time database, on the computer. Tap a topic to open it.', topics: [
+    ['Connect the database file (once)', `<ul><li>The database is one file on OneDrive: <b>DATABASES\\TAG CYCLE TIME DATABASE.json</b>.</li>
+      <li>Drag it onto the app once. Allow Edge to save to it.</li>
+      <li>On a new visit press <b>Reconnect everything</b> (or <b>Reconnect</b> on the database bar).</li>
+      <li>Every answer, import and saved bucket goes into that file. OneDrive backs it up.</li></ul>`],
+    ['Bring in a tablet or camera export', `<ul><li><b>&#8681; Import export files</b>, then pick one or more export files (or drag them onto the app).</li>
+      <li>Each cycle lands on its department and process tab. A cycle already in the database is skipped, and so is a study that's already a row from the old Excel workbooks.</li>
+      <li>A short report says what came in and anything that couldn't be read.</li></ul>`],
+    ['Find a part # or frame', `<ul><li>On the start page, type in <b>Find a part # or frame</b>. It searches every department and tab.</li>
+      <li>Click a result to open that database on that tab.</li></ul>`],
+    ['Read a database', `<ul><li>Pick a department on the left (Plant, then department, then Custom Fab folders).</li>
+      <li>Each process has its own tab, in flow order, with the same columns as the old workbooks.</li>
+      <li>Click a row to see that cycle's elements. Old Excel rows say where they came from.</li>
+      <li>Search a tab with the box at the top of it.</li></ul>`],
+    ['The Master Dashboard', `<ul><li><b>LOOK UP</b>: pick a part # or frame in the yellow box to see its time on every step, the total lead time and the bottleneck.</li>
+      <li>The list under it fills itself from every tab.</li>
+      <li><b>Lead time from all times</b> uses every time on each step, with or without a part #. Change the yellow <b>Qty</b> when a unit needs more than one of a step.</li>
+      <li><b>Where the non-value-added time goes</b> ranks the NVA, the improvement targets.</li></ul>`],
+    ['Filter by date or source', `<ul><li><b>When</b>: any time, last 7 / 30 / 90 days, or since the hit list rule date.</li>
+      <li><b>From</b>: everything, Time Study only, Camera only, or Excel history only.</li></ul>`],
+    ['Hit list progress', `<ul><li>On the start page: each hit list part, and how many studies each process has (green = 2 or more).</li>
+      <li>Pick the plant in the box above it.</li></ul>`],
+    ['Send the numbers to someone', `<ul><li>Open a database, then <b>Download a copy</b>. It saves an Excel file laid out like the old workbooks (Master Dashboard plus a tab per process).</li>
+      <li>It's a snapshot. The app stays the official database.</li></ul>`],
+    ['What the tags mean', `<ul><li><b>TS</b> = timed on a tablet, <b>CAM</b> = from Video Review, <b>EXCEL</b> = an old workbook row.</li>
+      <li>Old Excel rows were figured the old way (cycle = VA + Necessary). New cycles are VA + NVA, so compare with care.</li>
+      <li>Rows marked "Date estimated" had no date in the workbook.</li></ul>`],
+  ] },
+  app: [
+    ['How the data moves', `<ul><li><b>Tablet</b> times the study, then exports a file.</li><li><b>Computer</b>: Import puts it in the <b>database file</b> on OneDrive.</li>
+      <li><b>Video Review</b> on the computer saves camera buckets straight into the same file.</li>
+      <li>The app itself is online so the tablets can load it. The database file, photos and footage never are.</li></ul>`],
+    ['Who can change what', `<ul><li><b>Anyone timing:</b> time, pause, review, fix times, export. No lists to change.</li>
+      <li><b>CI tech in Settings (no Claude):</b> elements, value streams and processes, timers, the hit list, NVA sub-categories, sending settings to the other tablets, the Settings PIN.</li>
+      <li><b>Needs Claude:</b> new kinds of screens or fields, new calculations or reports, app-wide rules, the camera side, publishing updates.</li></ul>`],
+    ['Bigger text, light / dark, new visits', `<ul><li><b>A+</b> makes the text bigger. Press it again for normal size.</li><li>The <b>Dark mode / Light mode</b> button switches every tab.</li>
+      <li>Updates load by themselves the next time the app opens online.</li></ul>`],
+  ],
+};
+HOWTO.ts.topics = [
+  ['Start timing', `<ol><li>Tap <b>PLANT 1</b> or <b>PLANT 2</b>. The app remembers it.</li>
+    <li>Tap a value stream, then the process. Timing opens right away.</li>
+    <li><b>Custom Fab:</b> tap it, then the product, then the step.</li>
+    <li><b>Custom Process:</b> <b>＋ Name a new one-off study</b>, type the name, <b>✓ Save &amp; Start Timing</b>.</li>
+    <li><b>Hit List:</b> tap <b>★ Hit List</b>, tap the part, pick the value stream (the usual one is marked ★), then the process. The part # or frame is filled in for you.</li></ol>`],
+  ['Fill in the details (Part #, frame, operator, timer)', `<ul><li>The <b>DETAILS</b> panel opens on every new cycle. Fill in <b>Part #</b> or <b>Frame #</b> and <b>Frame Width</b>, the <b>Operator</b>, and <b>Timer (who is timing)</b>.</li>
+    <li>It saves as you type. <b>✓ Save &amp; Close</b> won't close until there's a Part # or Frame # and a timer.</li>
+    <li>Extra boxes show only when they apply: Quantity (Machine Shop), Tooth Type and # of Teeth (teeth and Large Bucket Weld), Ear Type (ears).</li>
+    <li>Tap the panel any time to open it again.</li></ul>`],
+  ['Time the elements', `<ul><li>Tap what the operator is doing. That element starts and the last one stops.</li>
+    <li>The running one pulses and shows its time. The bar at the bottom shows the cycle so far, VA and NVA.</li>
+    <li>Tapping the element that's already running does nothing, so a double tap can't mess it up.</li>
+    <li>Groups (Value Added, Non-Value Added, Scheduled Break) fold up with <b>Hide ▾</b> / <b>Show ▸</b>.</li>
+    <li><b>Log</b> and <b>Home</b> don't stop the timer. <b>Resume ›</b> brings you back.</li></ul>`],
+  ['Add a note to an element', `<ul><li><b>Hold</b> the running element for 1 second, type the note, <b>✓ Save Note</b>.</li>
+    <li>Elements marked 📝 need a note. The note box opens by itself when they start (the timer keeps running). <b>Add later</b> if you're busy, and the review will remind you.</li></ul>`],
+  ['Add a new element while timing', `<ul><li>Tap <b>＋ Element</b> at the top, type the name, pick <b>Value Added</b>, <b>Non-Value Added</b> or <b>Scheduled Break</b>.</li>
+    <li>Optional: require a note, or add it to every value stream on both plants.</li>
+    <li><b>Start timing it now</b> is ticked, so <b>＋ Add Element</b> starts it right away.</li></ul>`],
+  ['Pause, breaks and resume', `<ul><li><b>⏸ Pause</b> asks why: <b>☕ Scheduled Break</b>, <b>✋ Interrupted</b>, or <b>✎ Other reason…</b>. Paused time is kept but not counted in cycle time.</li>
+    <li><b>▶ Resume</b> to come back. Then <b>tap the next element</b>: nothing is timing until you do.</li></ul>`],
+  ['Restart a cycle', `<ul><li><b>↺ Restart Cycle</b>, then <b>↺ Restart cycle</b> to confirm.</li>
+    <li>All the times are cleared. The process, part/frame, operator and timer stay.</li></ul>`],
+  ['End the cycle', `<ul><li>Tap <b>END CYCLE</b> once (it changes to <b>TAP AGAIN TO END</b>) and tap again within 3 seconds, or hold it.</li>
+    <li>A cycle with details but no times is saved as a draft. An empty one is thrown away.</li></ul>`],
+  ['Review and complete', `<ul><li>After END CYCLE the cycle opens for review, marked <b>JUST ENDED</b>.</li>
+    <li>Fix anything (see the topics below), then <b>✓ Complete</b>.</li>
+    <li><b>▶ Complete &amp; next cycle</b> starts the next one with the same details. Change the Part # / Frame # if it's a different part.</li>
+    <li>Missing a Part #, the timer or a required note? It says so, with quick fixes. <b>Complete anyway</b> if you have to.</li>
+    <li><b>↺ Resume cycle</b> goes back to timing it.</li></ul>`],
+  ['Add or take away time on an element', `<ol><li><b>Log</b> → tap the cycle to open it → <b>✎</b> on the element.</li>
+    <li>Tap the nudge buttons: <b>+5m +10m +15m +30m +1h</b>, <b>−5m … −1h</b>, or the small ones <b>−1m −5s +5s +1m</b>.</li>
+    <li>Or type the new time: <b>25m</b>, <b>25 min</b>, <b>2:30</b>, or <b>90</b> (seconds). Put <b>+</b> or <b>−</b> in front to add or take away, like <b>+2:00</b> or <b>-2:00</b>.</li>
+    <li>Check <b>Was … → now …</b>, then <b>✓ Save Duration</b>.</li></ol>`],
+  ['Add an element you forgot to time', `<ol><li><b>Log</b> → open the cycle → <b>＋ Add Element</b>.</li>
+    <li>Pick the element, type the <b>min</b> and <b>sec</b>, add a note if you want.</li>
+    <li><b>✓ Add Element</b>. It shows at the end of the cycle's list.</li></ol>`],
+  ['Split one element into two', `<ol><li><b>Log</b> → open the cycle → <b>✎</b> on the element → <b>✂ Split into multiple elements</b>.</li>
+    <li>Pick an element for each part and give the added parts their time (m:ss). The first part keeps whatever is left.</li>
+    <li><b>＋ Add another part</b> for more, then <b>✂ Save Split</b>.</li></ol>`],
+  ['Delete an element or a whole cycle', `<ul><li>Element: <b>Log</b> → open the cycle → <b>✕</b> on the element → confirm.</li>
+    <li>Cycle: <b>Delete</b> on the cycle → <b>Delete cycle</b>. Tick boxes and <b>Delete Selected</b> for several.</li>
+    <li><b>There's no undo.</b> The message tells you if the cycle was already exported.</li></ul>`],
+  ['Fix a cycle\'s Part #, frame or operator', `<ul><li><b>Log</b> → <b>Edit</b> on the cycle. Change the Process, Frame #, Width, Part Number, Operator, Quantity, tooth or ear fields, or Notes → <b>Save Changes</b>.</li></ul>`],
+  ['Look up a part\'s times', `<ul><li>Home → type in <b>Part # or frame</b> (2+ characters) → <b>Search</b>.</li>
+    <li>It shows the average lead time, VA and NVA, and a table by process. Tap a process for its breakdown, or a cycle to open it.</li></ul>`],
+  ['See where the waste is (NVA Pareto)', `<ul><li><b>Log</b> → <b>NVA PARETO</b>. It ranks the non-value-added time of <b>exported</b> cycles; the line marks 80% of the loss.</li>
+    <li>Group by <b>Element</b> or <b>Sub-category</b>. Tap a 📝 row to read its notes.</li></ul>`],
+  ['Export at the end of the day', `<ol><li><b>Log</b>. Pick the value stream in <b>Showing</b> (an export covers one value stream at a time).</li>
+    <li><b>Export Unexported</b> (or Export All / Export Selected, or <b>Export</b> on one cycle).</li>
+    <li>The Excel file is saved on the tablet. Bring it to the computer and <b>Import</b> it on the Database tab.</li>
+    <li>Exported cycles move from <b>Active</b> to <b>History</b>.</li></ol>`],
+  ['Tablet storage, archive and mass export', `<ul><li><b>⚙ Settings → BACKUP</b> shows how full the tablet is.</li>
+    <li><b>Mass export</b> makes one Excel file per value stream in one .zip.</li>
+    <li><b>Archive</b> saves exported cycles older than 30 / 60 / 90 / 180 days to a .zip, then removes them from the tablet. Cycles that aren't exported are never removed.</li></ul>`],
+  ['Settings (for the CI tech)', `<ul><li><b>ELEMENTS:</b> per plant and stream, add, rename or remove elements, set VA / NVA / Break, turn 📝 notes on, then <b>Save changes</b>. New timing only.</li>
+    <li><b>VA BY STREAM:</b> which Value Added elements each stream gets.</li>
+    <li><b>NVA SUB-CATEGORIES:</b> the groups NVA elements are sorted into.</li>
+    <li><b>VALUE STREAMS:</b> add a stream or a process. The database makes room by itself.</li>
+    <li><b>TIMERS:</b> the names in the timer list.</li>
+    <li><b>BACKUP:</b> <b>Download settings file</b> here, then <b>Import settings file</b> on the other tablets so they all match.</li>
+    <li>The <b>Hit List</b> is edited on the Hit List screen (<b>Edit list</b>).</li></ul>`],
+  ['If the app closes while timing', `<ul><li>Your cycles are saved on the tablet. Open the app again: the running element stops at the moment the app closed (it warns you if that was 10 minutes or more).</li>
+    <li>Fix that element's time in the Log if you need to.</li></ul>`],
+];
+let howtoTab = 'ts';
+function openHowto(tab){
+  howtoTab = HOWTO[tab] ? tab : 'ts';
+  const g = HOWTO[howtoTab], tabs = [['ts', 'Time Study'], ['vr', 'Video Review'], ['db', 'Database']].filter(x => !(device === 'tablet' && x[0] !== 'ts'));   // the tablet only has Time Study
+  const sec = (q, a, open) => `<details class="htopic"${open ? ' open' : ''}><summary>${q}</summary><div class="hbody">${a}</div></details>`;
+  $('howto-body').innerHTML = `<div class="htabs">${tabs.map(([k, l]) => `<button type="button" data-ht="${k}" class="${k === howtoTab ? 'on' : ''}">${l}</button>`).join('')}</div>
+    <h2 style="margin:6px 0 2px">${g.title}</h2><p class="note" style="margin:0 0 10px">${g.intro}</p>
+    ${g.topics.length ? g.topics.map(([q, a]) => sec(q, a)).join('') : '<p class="note">Coming soon.</p>'}
+    <h3 class="happ">The whole app</h3>${HOWTO.app.map(([q, a]) => sec(q, a)).join('')}`;
+  $('howto-body').querySelectorAll('[data-ht]').forEach(b => b.onclick = () => openHowto(b.dataset.ht));
+  $('howto').hidden = false; $('howto-body').scrollTop = 0;
+}
+function closeHowto(){ $('howto').hidden = true; }
+$('howto-open').onclick = () => { const v = (document.querySelector('.view.active') || {}).id || 'v-ts'; openHowto({ 'v-vr': 'vr', 'v-db': 'db' }[v] || 'ts'); };
+$('howto-close').onclick = closeHowto;
+$('howto').addEventListener('click', e => { if (e.target.id === 'howto') closeHowto(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('howto').hidden) closeHowto(); });
+// tablet view: a "? How to" button next to the Time Study app's own A+ and Settings buttons
+function frameHowto(){
+  try { const d = $('ts-frame').contentDocument; if (!d || d.getElementById('howto-ts')) return;
+    const st = d.createElement('style'); st.textContent = 'html.embedded .howto-ts{display:none!important}'; d.head.appendChild(st);
+    ['open-settings-plant', 'open-settings-home'].forEach((id, k) => { const s = d.getElementById(id); if (!s) return;
+      const bt = d.createElement('button'); bt.type = 'button'; bt.className = s.className + ' howto-ts'; if (k === 0) bt.id = 'howto-ts';
+      bt.textContent = '? How to'; bt.style.marginRight = '6px'; bt.onclick = () => openHowto('ts');
+      const big = s.parentNode.querySelector('.big-text-ts'); s.parentNode.insertBefore(bt, big || s); });
+  } catch (e) {}
+}
+$('ts-frame').addEventListener('load', () => setTimeout(frameHowto, 80)); frameHowto();
+
+/* ---------- A+ Bigger text: one switch, remembered on this device ---------- */
+const BIG_KEY = 'tagOneApp_bigText';
+let bigText = false; try { bigText = localStorage.getItem(BIG_KEY) === '1'; } catch (e) {}
+function frameBig(fr){
+  try { const d = fr && fr.contentDocument; if (!d || !d.documentElement) return;
+    d.documentElement.style.zoom = bigText ? '1.2' : '';
+    if (fr.id === 'ts-frame' && !d.getElementById('big-text-ts')) {   // tablet view: A+ next to the app's own Settings buttons
+      const st = d.createElement('style'); st.textContent = 'html.embedded .big-text-ts{display:none!important} .big-text-ts.on{outline:2px solid #ffd54f}'; d.head.appendChild(st);
+      ['open-settings-plant', 'open-settings-home'].forEach((id, k) => { const s = d.getElementById(id); if (!s) return;
+        const bt = d.createElement('button'); bt.type = 'button'; bt.className = s.className + ' big-text-ts'; if (k === 0) bt.id = 'big-text-ts';
+        bt.textContent = 'A+'; bt.title = 'Bigger text (press again for normal size)'; bt.style.marginRight = '6px';
+        bt.onclick = () => setBigText(!bigText); s.parentNode.insertBefore(bt, s); });
+    }
+    d.querySelectorAll('.big-text-ts').forEach(x => x.classList.toggle('on', bigText));
+  } catch (e) {}
+}
+function setBigText(on){
+  bigText = !!on; try { localStorage.setItem(BIG_KEY, bigText ? '1' : '0'); } catch (e) {}
+  document.body.classList.toggle('bigtext', bigText); $('big-text').classList.toggle('on', bigText);
+  frameBig($('ts-frame')); frameBig($('vr-frame'));
+}
+$('big-text').onclick = () => setBigText(!bigText);
+['ts-frame', 'vr-frame'].forEach(id => $(id) && $(id).addEventListener('load', () => setTimeout(() => frameBig($(id)), 50)));
+setBigText(bigText);
 
 /* ---------- Light / Dark (one switch for the whole app, shared with the Time Study tab) ---------- */
 const THEME_KEY = 'tagTimeStudy_theme';   // same key Adam's Time Study screens use
