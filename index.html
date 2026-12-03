@@ -13,6 +13,18 @@
 .vr-loading[hidden]{display:none}
 #vr-bars .dbfile{margin:0 0 8px}
 
+/* ---- footage card: clear keep / delete ---- */
+.fsum{margin:0 0 10px;padding:8px 12px;border-radius:8px;font-size:.98rem;border:2px solid}
+.fsum.ok{border-color:var(--good);color:var(--good)}.fsum.no{border-color:var(--bad);color:var(--bad)}
+.fsess{margin:0 0 6px;padding-left:8px;border-left:4px solid}
+.fsess.ok{border-color:var(--good)}.fsess.no{border-color:var(--bad)}
+.ftag{font-size:.74rem;font-weight:800;letter-spacing:.03em}
+.fsess.ok .ftag{color:var(--good)}.fsess.no .ftag{color:var(--bad)}
+.fverd{display:inline-block;font-weight:800;font-size:1.02rem;padding:6px 12px;border-radius:8px;border:2px solid;white-space:nowrap}
+.fverd.ok{color:var(--good);border-color:var(--good);background:rgba(67,160,71,.14)}
+.fverd.no{color:var(--bad);border-color:var(--bad);background:rgba(229,57,53,.12)}
+.fwhy{margin-top:5px;font-size:.84rem;color:var(--muted)}
+tr.frow-no td{background:rgba(229,57,53,.04)}tr.frow-ok td{background:rgba(67,160,71,.07)}
 /* ---- drag and drop ---- */
 .dropover{position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;background:rgba(12,44,146,.35);pointer-events:none}
 .dropover.on{display:flex}
@@ -1479,19 +1491,34 @@ function vrFootageHtml(){
   const gb = b => (b / 1073741824).toFixed(0) + ' GB';
   const st = (DBF.data && DBF.data.review && DBF.data.review.status) || {};
   const name = id => { const s = VR.sessions.find(x => x.id === id); return s ? `${s.stream} ${s.dateLabel || s.date}${s.process && !/weld/i.test(s.process) ? ' ' + s.process : ''}` : id; };
+  // One session: is it reviewed (every gap answered) and exported (every bucket saved to the Database)?
+  const sessState = id => {
+    const sObj = VR.sessions.find(x => x.id === id), p = sObj ? vrProgress(sObj) : { total: 0, done: 0, saved: 0 }, s = st[id];
+    const plural = (n, w) => `${n} ${w}${n !== 1 ? 's' : ''}`;
+    if (s) {
+      if (s.open > 0) return { ok: false, tag: 'NOT REVIEWED', text: `${plural(s.open, 'gap')} still not answered` };
+      if (s.unsaved > 0) return { ok: false, tag: 'NOT EXPORTED', text: `${plural(s.unsaved, 'bucket')} not saved to the Database yet` };
+      return { ok: true, tag: 'DONE', text: 'reviewed, and every bucket is in the Database' };
+    }
+    // never opened in the new app: judge by the saved answers only
+    if (p.total && p.done < p.total) return { ok: false, tag: 'NOT REVIEWED', text: p.done ? `only ${p.done} of ${p.total} gaps answered` : 'not started' };
+    return { ok: false, tag: 'NOT CONFIRMED', text: 'answers look complete, but open it once to confirm every bucket is exported' };
+  };
+  let nSafe = 0, safeBytes = 0;
   const rows = Object.entries(fi.folders).filter(([, f]) => f.files).sort((a, b) => a[0].localeCompare(b[0])).map(([folder, f]) => {
     const users = Object.entries(fi.bySession).filter(([, fs]) => fs.includes(folder)).map(([id]) => id);
-    let status, ok = false;
-    if (!users.length) status = 'Keep: not made into a camera session yet';
-    else {
-      const notOpened = users.filter(id => !st[id]), open = users.filter(id => st[id] && st[id].open), unsaved = users.filter(id => st[id] && !st[id].open && st[id].unsaved);
-      if (open.length) status = `Keep: ${open.map(id => `${st[id].open} gap${st[id].open !== 1 ? 's' : ''} not answered in ${name(id)}`).join('; ')}`;
-      else if (unsaved.length) status = `Keep: ${unsaved.map(id => `${st[id].unsaved} bucket${st[id].unsaved !== 1 ? 's' : ''} not saved in ${name(id)}`).join('; ')}`;
-      else if (notOpened.length) status = `Open ${notOpened.map(name).join(' and ')} once here to check it`;
-      else { status = '✓ Safe to delete: everything from it is in the Database'; ok = true; }
-    }
-    return `<tr><td><b>${esc(folder)}</b></td><td style="text-align:right">${gb(f.bytes)}</td><td>${users.map(id => esc(name(id))).join('<br>') || '<span class="note">none yet</span>'}</td><td style="color:${ok ? 'var(--good)' : 'inherit'};font-weight:${ok ? 800 : 600}">${status}</td></tr>`;
+    const states = users.map(id => ({ id, ...sessState(id) }));
+    const ok = states.length > 0 && states.every(x => x.ok);
+    if (ok) { nSafe++; safeBytes += f.bytes; }
+    const lines = states.length
+      ? states.map(x => `<div class="fsess ${x.ok ? 'ok' : 'no'}"><span class="ftag">${x.ok ? '✓' : '✗'} ${x.tag}</span> <b>${esc(name(x.id))}</b><br><span class="note">${esc(x.text)}</span></div>`).join('')
+      : `<div class="fsess no"><span class="ftag">✗ NO SESSION YET</span><br><span class="note">no camera session has been built from this footage</span></div>`;
+    const why = ok ? '' : `<div class="fwhy">${states.length ? 'Not everything from this day is reviewed and exported yet.' : 'Nothing has been reviewed from this day.'}</div>`;
+    const verdict = ok ? '<div class="fverd ok">✓ SAFE TO DELETE</div><div class="fwhy">Reviewed, and every bucket is in the Database.</div>' : `<div class="fverd no">✗ DON’T DELETE</div>${why}`;
+    return `<tr class="${ok ? 'frow-ok' : 'frow-no'}"><td><b>${esc(folder)}</b></td><td style="text-align:right">${gb(f.bytes)}</td><td>${lines}</td><td>${verdict}</td></tr>`;
   }).join('');
+  const total = Object.values(fi.folders).filter(f => f.files).length;
+  const summary = `<p class="fsum ${nSafe ? 'ok' : 'no'}">${nSafe ? `<b>${nSafe} of ${total} day${total !== 1 ? 's' : ''} can be deleted</b> (${gb(safeBytes)} would be freed).` : `<b>Nothing can be deleted yet.</b> Every day still has something that isn’t reviewed or exported.`}</p>`;
   const used = Object.values(fi.folders).reduce((t, f) => t + f.bytes, 0);
   const d = fi.drive, free = d ? d.free_gb : null;
   const shifts = free != null ? Math.floor(free / 180) : null;
@@ -1499,8 +1526,9 @@ function vrFootageHtml(){
     ? `<b>${free.toLocaleString()} GB free</b> of ${Number(d.total_gb).toLocaleString()} GB <span class="note">(as of ${new Date(d.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })})</span> · about <b>${shifts} more full shifts</b> with the Vivitar (~180 GB a shift)${free < 200 ? ' · <b style="color:var(--bad)">Getting full: delete the oldest day marked safe.</b>' : ''}`
     : `<span class="note">Free space isn't known yet (it's written to the drive each time footage is copied).</span>`;
   return `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 6px">Footage on the drive</h2><p style="margin:0 0 10px">${head} · footage uses ${gb(used)}</p>
-    <div class="dbwrap" style="max-height:none"><table class="db"><thead><tr><th>Day folder</th><th style="text-align:right">Size</th><th>Sessions</th><th>Can it be deleted?</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="note">No footage folders found.</td></tr>'}</tbody></table></div>
-    <p class="note" style="margin:8px 0 0">Delete a day only when it says <b>Safe to delete</b>. Its sessions then open with the photos, like the older ones. The app never deletes anything itself: delete the folder in File Explorer.</p></div>`;
+    ${summary}
+    <div class="dbwrap" style="max-height:none"><table class="db"><thead><tr><th>Day folder</th><th style="text-align:right">Size</th><th>What’s reviewed and exported</th><th>Can it be deleted?</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="note">No footage folders found.</td></tr>'}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">A day is <b>safe to delete</b> only when <b>every</b> session filmed in it is fully <b>reviewed</b> (every gap answered) and <b>exported</b> (every bucket saved to the Database). Deleted days still open with the photos. The app never deletes anything itself: delete the folder in File Explorer.</p></div>`;
 }
 
 /* ---- Reconnect everything: one click on a new visit (Edge asks again for files and folders once per visit) ---- */
