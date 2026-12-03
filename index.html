@@ -330,7 +330,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 
 <div class="mock-banner" hidden>VIDEO REVIEW COMING NEXT</div>
 <header>
-  <div class="brand"><b>TAG Time Study</b><span>ONE APP &middot; CONTINUOUS IMPROVEMENT</span></div>
+  <div class="brand"><b>TAG Time Study</b><span>CONTINUOUS IMPROVEMENT</span></div>
   <nav id="nav">
     <button data-v="ts" class="active">Time Study</button>
     <button data-v="vr" id="nav-vr">Video Review</button>
@@ -1123,7 +1123,7 @@ async function downloadCopy(){
   const head = (ws, r, labels) => { labels.forEach((h, i) => { const c = ws.getCell(r, i + 1); c.value = h; c.font = { bold: true, color: { argb: WHITE } }; c.fill = fill(NAVY); c.border = box; c.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true }; }); ws.getRow(r).height = 32; };
   const cell = (ws, r, c, v, fmt, bold, bg) => { const x = ws.getCell(r, c); x.value = (v === '' || v == null) ? null : v; x.border = box; if (fmt) x.numFmt = fmt; x.font = { bold: !!bold }; if (bg) x.fill = fill(bg); return x; };
   const filt = [$('g-date').selectedOptions[0].text, $('g-src').selectedOptions[0].text].join(' · ');
-  const wb = new X.Workbook(); wb.creator = 'TAG One App'; wb.created = new W.Date();
+  const wb = new X.Workbook(); wb.creator = 'TAG Time Study'; wb.created = new W.Date();
 
   // Master Dashboard: per part # / frame, the average of every tab, total lead time and bottleneck; then lead time from all times
   const D = wb.addWorksheet('Master Dashboard', { views: [{ state: 'frozen', ySplit: 4, showGridLines: false }] });
@@ -1131,7 +1131,7 @@ async function downloadCopy(){
   const lastCol = steps.length + 4;
   D.mergeCells(1, 1, 1, lastCol); const t = D.getCell(1, 1); t.value = `${name} CYCLE TIME DATABASE`; t.font = { bold: true, size: 16, color: { argb: WHITE } }; t.fill = fill(NAVY);
   D.mergeCells(2, 1, 2, lastCol); const n2 = D.getCell(2, 1);
-  n2.value = `${plant} · copy made ${new Date().toLocaleString()} from the TAG One App (${filt}). A snapshot to send: the app is the official database.`; n2.font = { italic: true, color: { argb: MUTED } };
+  n2.value = `${plant} · copy made ${new Date().toLocaleString()} from TAG Time Study (${filt}). A snapshot to send: the app is the official database.`; n2.font = { italic: true, color: { argb: MUTED } };
   head(D, 4, [keyLabel, ...steps.map(s => s + ' (min)'), 'Total Lead Time (min)', 'Bottleneck Operation', 'Bottleneck Time (min)']);
   const keys = [...new Set(recs.map(r => r.key).filter(Boolean))].sort();
   let r = 5;
@@ -1826,7 +1826,7 @@ $('th-light').onclick = () => applyTheme(theme === 'dark' ? 'light' : 'dark'); $
 const SET_KEY = 'tagOneApp_settings';
 const SET_DEF = {
   pin: '',
-  vr: { quick: QUICK.slice(), reviewer: 'Chase', operator: 'Levi', vstart: '06:56:00', preTagMin: 3, breakPretag: true, shortSec: 30,
+  vr: { quick: QUICK.slice(), reviewer: 'Chase', operator: '', vstart: '06:56:00', preTagMin: 3, breakPretag: true, shortSec: 30,
         breaks: '9:00-9:15, 12:00-12:30, 2:30-2:45 PM' },
   db: { when: '', src: '', hitRule: '2026-08-01', methodStart: '', retireDate: '', refresh: true }
 };

@@ -2510,7 +2510,7 @@ function openExport(){
   const body = document.getElementById('expBody'), go = document.getElementById('expGo');
   const probs = exportProblems();
   document.getElementById('expSub').innerHTML = 'Each cycle goes straight into the Database tab, on its step\u2019s tab. ' +
-    '<span style="opacity:.7">Time Study format ' + TS_VERSION + '</span>';
+    '';
   if (probs.length){
     body.innerHTML = probs.map(x=>'<div class="xprob">' + x + '</div>').join('');
     go.disabled = true; go.style.opacity = .45;
