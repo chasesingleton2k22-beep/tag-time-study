@@ -639,6 +639,7 @@ function renderDbFile(){
     : DBF.status === 'nofs'
     ? `<span class="dot warn"></span>This browser can't save to the database file. Use Chrome or Edge on the laptop. <span class="note">(Showing the Excel history only.)</span>`
     : `<span class="dot warn"></span><b>No database file connected.</b> <span class="note">Showing the Excel history only. Open the database file in OneDrive (or create it once).</span> <button class="btn" id="dbf-open" type="button">Open database file</button> <button class="btn ghost" id="dbf-new" type="button">Create new database file</button>`;
+  if (typeof needReconnect === 'function' && needReconnect().length >= 2) el.insertAdjacentHTML('beforeend', ' <button class="btn" type="button" data-reconnect-all="1">Reconnect everything</button>');
   const o = $('dbf-open'); if (o) o.onclick = dbOpen;
   const n = $('dbf-new'); if (n) n.onclick = dbCreate;
   const r = $('dbf-re'); if (r) r.onclick = dbReconnect;
@@ -1324,7 +1325,7 @@ function vrRender(){
   if (!$('vr-bars')) return;
   const bar = (ok, html) => `<div class="dbfile ${ok ? 'on' : 'none'}"><span class="dot ${ok ? 'ok' : 'warn'}"></span>${html}</div>`;
   const nAns = DBF.data && DBF.data.review ? Object.keys(DBF.data.review.keys).filter(k => k.startsWith('tag_gap_review_')).length : 0;
-  let html = '';
+  let html = reconnectAllHtml();
   html += !dirOK() ? bar(false, "This browser can't open folders. Use Chrome or Edge on the laptop.")
     : VR.outStatus === 'on' ? bar(true, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· ${VR.sessions.filter(s => s.mode !== 'sampling').length} sessions</span> <button class="linkbtn" type="button" data-vr="pick-out">change</button>`)
     : VR.outStatus === 'reconnect' ? bar(false, `<b>Camera data:</b> ${esc(VR.out.name)} <span class="note">· click to reconnect</span> <button class="btn" type="button" data-vr="re-out">Reconnect</button>`)
@@ -1389,7 +1390,7 @@ async function vrScanFootage(){
   try { info.drive = JSON.parse(await (await (await VR.foot.getFileHandle('_drive.json')).getFile()).text()); } catch (e) {}
   try {
     for await (const d of VR.foot.values()) {
-      if (d.kind !== 'directory') continue;
+      if (d.kind !== 'directory' || !/^\d{4}-\d\d-\d\d/.test(d.name)) continue;   // only the day folders
       let bytes = 0, files = 0;
       for await (const f of d.values()) { if (f.kind === 'file' && /\.(mp4|mov|m4v)$/i.test(f.name)) { try { bytes += (await f.getFile()).size; files++; } catch (e) {} } }
       info.folders[d.name] = { bytes, files };
@@ -1431,6 +1432,37 @@ function vrFootageHtml(){
     <p class="note" style="margin:8px 0 0">Delete a day only when it says <b>Safe to delete</b>. Its sessions then open with the photos, like the older ones. The app never deletes anything itself: delete the folder in File Explorer.</p></div>`;
 }
 
+/* ---- Reconnect everything: one click on a new visit (Edge asks again for files and folders once per visit) ---- */
+function needReconnect(){
+  const n = [];
+  if (DBF.status === 'reconnect' && DBF.handle) n.push('database file');
+  if (typeof VR !== 'undefined') { if (VR.out && VR.outStatus === 'reconnect') n.push('camera data'); if (VR.foot && VR.footStatus === 'reconnect') n.push('footage'); }
+  return n;
+}
+function reconnectAllHtml(){
+  const n = needReconnect(); if (n.length < 2) return '';
+  return `<div class="dbfile none"><span class="dot warn"></span><b>New visit:</b> <span class="note">Edge wants to confirm the ${n.join(', ')} again.</span> <button class="btn" type="button" data-reconnect-all="1">Reconnect everything</button></div>`;
+}
+async function reconnectAll(){
+  const items = [];
+  if (DBF.status === 'reconnect' && DBF.handle) items.push(['db', DBF.handle, 'readwrite']);
+  if (VR.out && VR.outStatus === 'reconnect') items.push(['out', VR.out, 'read']);
+  if (VR.foot && VR.footStatus === 'reconnect') items.push(['foot', VR.foot, 'read']);
+  for (const [k, h, mode] of items) {
+    let st = 'prompt';
+    try { st = await h.queryPermission({ mode }); } catch (e) {}
+    if (st !== 'granted') { try { st = await h.requestPermission({ mode }); } catch (e) { st = 'prompt'; } }
+    if (st !== 'granted') continue;
+    if (k === 'db') { try { const d = await readDbFile(h); await useDbHandle(h, d || emptyDb()); } catch (e) { toast("Couldn't reopen the database file: " + e.message); } }
+    else VR[k + 'Status'] = 'on';
+  }
+  if (VR.outStatus === 'on') await vrLoadSessions(); else { await vrScanFootage(); vrRender(); }
+  renderDbFile();
+  const left = needReconnect();
+  toast(left.length ? 'Still waiting on: ' + left.join(', ') + '. Press its Reconnect button.' : 'Everything is connected.');
+}
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-reconnect-all]'); if (b) reconnectAll(); });
+
 /* ---------- Drag and drop: the database file, the answers file, the camera folder and the footage folder ----------
    Easier than the pickers: drag any of them from File Explorer onto the app and it knows what it is. */
 (function(){
@@ -1455,6 +1487,12 @@ function vrFootageHtml(){
   async function useDropped(h){
     if (h.kind === 'directory') {
       let isCam = false; try { await h.getFileHandle('sessions_manifest.json'); isCam = true; } catch (e) {}
+      if (!isCam) { try { const o = await h.getDirectoryHandle('output'); await o.getFileHandle('sessions_manifest.json'); h = o; isCam = true; } catch (e) {} }   // C:\TimeStudy dropped: use its output folder
+      if (!isCam) {   // footage = date folders (2026-11-24 ...) or video clips; anything else is the wrong folder
+        let looks = false;
+        try { for await (const x of h.values()) { if ((x.kind === 'directory' && /^\d{4}-\d\d-\d\d/.test(x.name)) || (x.kind === 'file' && (/\.(mp4|mov|m4v)$/i.test(x.name) || x.name === '_drive.json'))) { looks = true; break; } } } catch (e) {}
+        if (!looks) { toast(`"${h.name}" isn't the camera data (C:\\TimeStudy\\output) or the footage folder (E:\\TAG Time Study Footage).`); return; }
+      }
       if (isCam) { VR.out = h; VR.outStatus = 'on'; await idbSet('cam_out', h); show('vr'); await vrLoadSessions(); toast('Camera data connected: ' + h.name); }
       else { VR.foot = h; VR.footStatus = 'on'; await idbSet('cam_foot', h); show('vr'); await vrScanFootage(); vrRender(); toast('Footage folder connected: ' + h.name); }
       return;
