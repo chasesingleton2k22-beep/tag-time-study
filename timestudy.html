@@ -3186,14 +3186,14 @@ function elementsForStream() {
     els.splice(firstAmber, 0, ...CUSTOM_FAB_EXTRA_ELEMENTS);
     return els;
   }
-  // Large Bucket: tooth welding is done inside Weld (Plant 1 has no Teeth Weld process), so each bead on a
-  // tooth is tapped on its own -- Filler Bead (the first bead at a spot) and Bead (each pass stacked on it).
-  // Everything else stays on Weld, so tooth time splits out of the bucket weld by element.
+  // Large Bucket: welding is done in one Weld cycle, so the weld is timed by component (Chase 12/7): tap Teeth Weld,
+  // Bushing Weld or Ear Weld as the welder moves from one to the other; everything else stays on Weld.
+  // With the tooth details (# of teeth, tooth type) on the cycle, Teeth Weld time / # of teeth = time per tooth.
   if (state.stream === 'Large Bucket') return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS, ...TOOTH_BEAD_ELEMENTS];
   return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS];
 }
-const TOOTH_BEAD_ELEMENTS = [{ name: 'Filler Bead', tier: 'green' }, { name: 'Bead', tier: 'green' }];
-const REPEAT_TAP_ELEMENTS = new Set(TOOTH_BEAD_ELEMENTS.map(e => e.name));
+const TOOTH_BEAD_ELEMENTS = [{ name: 'Teeth Weld', tier: 'green' }, { name: 'Bushing Weld', tier: 'green' }, { name: 'Ear Weld', tier: 'green' }];
+const REPEAT_TAP_ELEMENTS = new Set();   // no element restarts on a re-tap now (the old Bead / Filler Bead buttons did)
 function isToothWeld(stream, process) { return stream === 'Large Bucket' && process === 'Weld'; }
 // "Bead #3": which bead this is in the current cycle, so the timer can watch the show build up.
 function repeatTapLabel(active) {
@@ -3222,6 +3222,13 @@ function migrateElementNames(st) {
 let state = loadState();
 function loadState() {
   let raw = window.__tsStore.load(STORAGE_KEY);
+  if (raw) {
+    // The v118 safety copy is a second full copy of every cycle. Once the new data holds at least as many cycles, delete it to free tablet storage.
+    try {
+      const old = safeStore.getItem(LEGACY_STORAGE_KEY);
+      if (old) { const L = JSON.parse(old), V = JSON.parse(raw); if (L && Array.isArray(L.buckets) && V && Array.isArray(V.buckets) && V.buckets.length >= L.buckets.length) safeStore.removeItem(LEGACY_STORAGE_KEY); }
+    } catch (e) { /* leave it alone if anything looks off */ }
+  }
   if (!raw) raw = window.__tsStore.load(LEGACY_STORAGE_KEY);   // first run: bring the old app's cycles over (written to the new key on the first save)
   if (!raw) return defaultState();
   try {
@@ -5943,7 +5950,7 @@ if (BREAK_TIER) EDIT_TIERS.push('break');
 const TIER_LABELS = { green: 'Value Added', amber: 'Necessary', red: 'Non-Value Added', break: 'Scheduled Break (not in cycle time)' };
 const TIER_SHORT  = { green: 'VA', amber: 'Nec', red: 'NVA', break: 'Break' };
 // Elements the Excel export looks for by name (Preheat column, Positioning count, Tooth beads).
-const EXPORT_LINKED_ELEMENTS = new Set(['Preheat Time', 'Bead', 'Filler Bead', ...POSITIONING_ELEMENT_NAMES]);
+const EXPORT_LINKED_ELEMENTS = new Set(['Preheat Time', 'Teeth Weld', 'Bushing Weld', 'Ear Weld', ...POSITIONING_ELEMENT_NAMES]);
 const BAD_SHEET_CHARS = /[\\\/\?\*\[\]:]/;
 
 function defaultSettings() {
@@ -8744,14 +8751,19 @@ const askDelete = (function () {
    Each exported cycle remembers what it looked like when it was exported. If it's changed afterwards (a time fixed, a
    split, an element deleted, the details or a note edited), it goes back to Active so the next export carries the fix. */
 (function () {
-  const sigOf = b => JSON.stringify([b.header || {}, b.observerName || '', (b.elements || []).map(e => [e.name, e.tier, e.durationSec, e.note || ''])]);
+  const fullOf = b => JSON.stringify([b.header || {}, b.observerName || '', (b.elements || []).map(e => [e.name, e.tier, e.durationSec, e.note || ''])]);
+  // A short fingerprint (about 18 characters) instead of a whole second copy of the cycle: tablet storage is only ~5 MB.
+  const hashOf = s => { let h1 = 0x811c9dc5, h2 = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 33) + c) | 0; } return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + '.' + s.length; };
   function markEditedAfterExport() {
     let changed = 0;
     state.buckets.forEach(b => {
       if (!b.exportedAt) { if (b.exportedSig) { delete b.exportedSig; delete b.exportedSigAt; } return; }
-      const sig = sigOf(b);
+      const full = fullOf(b), sig = hashOf(full);
       if (b.exportedSigAt !== b.exportedAt) { b.exportedSig = sig; b.exportedSigAt = b.exportedAt; return; }   // just exported: remember it
-      if (sig !== b.exportedSig) { b.exportedAt = null; delete b.exportedSig; delete b.exportedSigAt; changed++; }
+      const old = b.exportedSig, oldFormat = !!old && old.length > 40;   // v123-v125 stored the whole cycle here: compare, then shrink it
+      const same = old === sig || (oldFormat && old === full);
+      if (same) { if (oldFormat) b.exportedSig = sig; return; }
+      b.exportedAt = null; delete b.exportedSig; delete b.exportedSigAt; changed++;
     });
     return changed;
   }
@@ -8873,12 +8885,18 @@ window.ensureCycleId = ensureCycleId;
     if (list.map(ensureCycleId).some(Boolean)) saveState();   // new IDs are saved before they go in the file
     const cyc = list.map((b, i) => Object.assign({ no: i + 1, b, h: b.header || {}, row: buildExportRow(b) }, cycleNumbers(b)));
     const anyPaused = cyc.some(c => c.paused > 0);
+    const elMin = (c, name) => { const s = (c.b.elements || []).filter(e => e.name === name).reduce((t, e) => t + e.durationSec, 0); return s > 0 ? Math.round(s / 60 * 100) / 100 : null; };
     const extras = [
       { h: 'Qty', w: 7, num: true, get: c => c.row.quantity },
       { h: 'Min / Part', w: 10, num: true, fmt: '0.00', get: c => c.row.timePerPart },
       { h: 'Tooth Type', w: 12, get: c => c.row.toothType },
       { h: '# Teeth', w: 8, num: true, get: c => c.row.numTeeth },
       { h: 'Ear Type', w: 12, get: c => c.row.earType },
+      // Large Bucket Weld timed by component: minutes on each, and minutes per tooth (needs # of teeth on the cycle)
+      { h: 'Teeth Weld (min)', w: 12, num: true, fmt: '0.00', get: c => elMin(c, 'Teeth Weld') },
+      { h: 'Min / Tooth', w: 10, num: true, fmt: '0.00', get: c => { const m = elMin(c, 'Teeth Weld'), n = Number(c.h.numTeeth); return m != null && n > 0 ? Math.round(m / n * 100) / 100 : null; } },
+      { h: 'Bushing Weld (min)', w: 13, num: true, fmt: '0.00', get: c => elMin(c, 'Bushing Weld') },
+      { h: 'Ear Weld (min)', w: 11, num: true, fmt: '0.00', get: c => elMin(c, 'Ear Weld') },
     ].filter(x => cyc.some(c => x.get(c) !== '' && x.get(c) != null));
     const totals = cyc.reduce((t, c) => ({ va: t.va + c.va, nva: t.nva + c.nva, cycle: t.cycle + c.cycle }), { va: 0, nva: 0, cycle: 0 });
     const streams = [...new Set(list.map(b => `${b.plant} — ${streamOf(b)}`))];
