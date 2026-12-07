@@ -1138,6 +1138,7 @@ function hitHtml(recs, a){
 function renderDbAll(){
   const a = app();
   if (!a || !a.state) { $('dbmain').innerHTML = '<div class="card"><p>The Time Study tab is still loading. Open it once, then come back.</p></div>'; return; }
+  try { if (a.w.renderHome) a.w.renderHome(); } catch (e) {}   // the Time Study home's Hit List tile counts what the database holds
   const recs = records();
   const ids = new Set(recs.map(r => r.id));
   const fresh = lastIds.size ? [...ids].filter(i => !lastIds.has(i)) : [];

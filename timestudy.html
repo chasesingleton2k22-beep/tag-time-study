@@ -7929,7 +7929,8 @@ const askDelete = (function () {
     const grid = $('hm-streams');
     const tiles = [];
     {  // always shown, so the first priority item can be added
-      const n = done.filter(b => b.hitList).length;
+      // same count as the hit list cards: every cycle of each priority part (plus the database on the computer)
+      const n = window.hitItemCount ? hitListFor(homePlant).reduce((s, it) => s + window.hitItemCount(homePlant, it), 0) : done.filter(b => b.hitList).length;
       tiles.push(`<button type="button" class="hm-tile hit" data-hit="1"><b>★ Hit List</b><small>${hitListFor(homePlant).length ? `${hitListFor(homePlant).length} priority item${hitListFor(homePlant).length !== 1 ? 's' : ''} · ${n} cycle${n !== 1 ? 's' : ''}` : 'add priority items'}</small></button>`);
     }
     (STREAMS_BY_PLANT[homePlant] || []).forEach(s => {
@@ -8233,6 +8234,7 @@ const askDelete = (function () {
     try { const d = window.parent !== window && window.parent.__hitDbCount ? window.parent.__hitDbCount(plant, item) : null; if (d != null) return Math.max(local, d); } catch (e) {}
     return local;
   };
+  window.hitItemCount = timedFor;
 
   let editMode = false;
   const cont = $('hitlist-btn-container');
