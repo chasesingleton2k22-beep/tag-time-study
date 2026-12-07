@@ -6018,18 +6018,85 @@ function defaultElementsFor(plant, stream) {
     return _defaultElementsForPlant().map(e => ({ name: e.name, tier: e.tier }));
   } finally { state.plant = keep.plant; state.stream = keep.stream; }
 }
-function effectiveElements(plant, stream) {
-  const ov = (SETTINGS.elements || {})[elementKey(plant, stream)];
-  const list = (ov && ov.length) ? ov.map(e => ({ name: e.name, tier: e.tier, note: !!e.note })) : defaultElementsFor(plant, stream);
-  if (TWO_TIER) list.forEach(e => { if (e.tier === 'amber') e.tier = 'red'; });
+/* Element lists = the MASTER list (built into the app, changed by app updates) + this tablet's own CHANGES
+   (Chase 12/7). The tablet saves only what it changed: elements it added, master elements it removed, and
+   master elements whose category / note switch it changed (SETTINGS.elementChanges[plant||stream]).
+   So app updates that add or remove master elements reach every tablet, and the tablet's own changes stay.
+   - An element the master also has wins over a tablet-added one with the same name (no duplicates).
+   - Master removes an element -> it goes, even if the tablet had changed it.
+   - LOCKED elements (they feed a database / export column, or the cycle-time math) can't be renamed,
+     removed, recategorized or added by a tablet; only the master list places them.
+   - MASTER_ELEMENT_UPDATES: when an update targets an element by name, every tablet's own changes to that
+     name are dropped once, so the master version shows exactly. Add a new rev here when you target names. */
+const LOCKED_ELEMENTS = new Set([...EXPORT_LINKED_ELEMENTS, BREAK_ELEMENT_NAME]);
+function isLockedElement(name) { return LOCKED_ELEMENTS.has(ELEMENT_MERGES[name] || name); }
+const MASTER_ELEMENT_UPDATES = [
+  { rev: 1, date: '2026-12-07', names: ['Teeth Weld', 'Bushing Weld', 'Ear Weld'] },
+];
+function normalizeElements(list) {
   const seen = new Set(), merged = [];
   list.forEach(e => {
+    let tier = e.tier;
+    if (TWO_TIER && tier === 'amber') tier = 'red';
     const name = ELEMENT_MERGES[e.name] || e.name, k = name.toLowerCase();
     if (seen.has(k)) return;
     seen.add(k);
-    merged.push({ name, tier: (BREAK_TIER && name === BREAK_ELEMENT_NAME && e.tier !== 'green') ? 'break' : e.tier, note: !!e.note });
+    merged.push({ name, tier: (BREAK_TIER && name === BREAK_ELEMENT_NAME && tier !== 'green') ? 'break' : tier, note: !!e.note });
   });
-  return sortElements(merged);
+  return merged;
+}
+function masterElements(plant, stream) { return normalizeElements(defaultElementsFor(plant, stream)); }
+// Master list + one tablet's changes.
+function applyElementChanges(base, ch) {
+  if (!ch) return base.map(e => ({ ...e }));
+  const lc = s => String(s).toLowerCase();
+  const removed = new Set((ch.remove || []).map(lc)), change = ch.change || {};
+  const out = base.filter(e => isLockedElement(e.name) || !removed.has(lc(e.name))).map(e => {
+    const c = change[lc(e.name)];
+    return (c && !isLockedElement(e.name)) ? { name: c.name || e.name, tier: c.tier || e.tier, note: c.note != null ? !!c.note : e.note } : { ...e };
+  });
+  const have = new Set(base.map(e => lc(e.name)));
+  (ch.add || []).forEach(a => {
+    if (!a || !a.name || isLockedElement(a.name) || have.has(lc(a.name))) return;   // master wins / locked
+    have.add(lc(a.name)); out.push({ name: a.name, tier: a.tier, note: !!a.note });
+  });
+  return out;
+}
+// What a full list changes compared with the master list (null = nothing, i.e. the master list as-is).
+function diffElements(base, list) {
+  const lc = s => String(s).toLowerCase();
+  const bm = new Map(base.map(e => [lc(e.name), e])), lm = new Map(list.map(e => [lc(e.name), e]));
+  const ch = { add: [], remove: [], change: {} };
+  base.forEach(e => { if (!lm.has(lc(e.name)) && !isLockedElement(e.name)) ch.remove.push(e.name); });
+  list.forEach(e => {
+    const b = bm.get(lc(e.name));
+    if (!b) { if (!isLockedElement(e.name)) ch.add.push(e.note ? { name: e.name, tier: e.tier, note: true } : { name: e.name, tier: e.tier }); return; }
+    if (isLockedElement(b.name)) return;
+    const c = {};
+    if (e.tier !== b.tier) c.tier = e.tier;
+    if (!!e.note !== !!b.note) c.note = !!e.note;
+    if (e.name !== b.name) c.name = e.name;                                         // capital letters only
+    if (Object.keys(c).length) ch.change[lc(b.name)] = c;
+  });
+  if (!ch.add.length) delete ch.add;
+  if (!ch.remove.length) delete ch.remove;
+  if (!Object.keys(ch.change).length) delete ch.change;
+  return Object.keys(ch).length ? ch : null;
+}
+// Every place that edits a list hands the full list it wants here; only the changes are saved.
+function setStreamElements(plant, stream, list) {
+  if (!SETTINGS.elementChanges) SETTINGS.elementChanges = {};
+  const key = elementKey(plant, stream);
+  const ch = diffElements(masterElements(plant, stream), normalizeElements(list));
+  if (ch) SETTINGS.elementChanges[key] = ch; else delete SETTINGS.elementChanges[key];
+}
+function streamIsCustomized(plant, stream) { return !!(SETTINGS.elementChanges || {})[elementKey(plant, stream)]; }
+function effectiveElements(plant, stream) {
+  const key = elementKey(plant, stream);
+  const legacy = (SETTINGS.elements || {})[key];
+  // A full saved list from before v128 that hasn't been converted yet (only possible during start-up).
+  if (legacy && legacy.length) return sortElements(normalizeElements(legacy));
+  return sortElements(normalizeElements(applyElementChanges(masterElements(plant, stream), (SETTINGS.elementChanges || {})[key])));
 }
 getElementsForPlant = function () { return effectiveElements(state.plant, state.stream); };
 
@@ -6322,7 +6389,7 @@ function loadElEdit() {
 function renderElementsTab(body) {
   if (!elEdit.list) loadElEdit();
   const key = elementKey(elEdit.plant, elEdit.stream);
-  const customized = !!(SETTINGS.elements[key] && SETTINGS.elements[key].length);
+  const customized = streamIsCustomized(elEdit.plant, elEdit.stream);
   const guardSwitch = () => !elEdit.dirty || confirm('Discard unsaved changes to this list?');
 
   const plantSel = h('select', { class: 'set-input', onchange: e => {
@@ -6339,8 +6406,8 @@ function renderElementsTab(body) {
       h('label', { class: 'set-field' }, h('span', {}, 'Plant'), plantSel),
       h('label', { class: 'set-field' }, h('span', {}, 'Value stream'), streamSel)),
     h('div', { class: 'set-note' },
-      h('span', { class: 'pill ' + (customized ? 'gold' : '') }, customized ? 'Customized list' : 'Default list'),
-      ' Changes apply to new timing only — cycles already logged keep their names and categories.')));
+      h('span', { class: 'pill ' + (customized ? 'gold' : '') }, customized ? 'Master list + this tablet\'s changes' : 'Master list'),
+      ' Changes apply to new timing only — cycles already logged keep their names and categories. App updates still add and remove master elements; this tablet\'s own changes stay.')));
 
   EDIT_TIERS.forEach(tier => {
     const items = elEdit.list.filter(e => e.tier === tier)
@@ -6349,19 +6416,20 @@ function renderElementsTab(body) {
       h('div', { class: 'set-sec-head' }, h('span', { class: 'dot', style: `background:${TIER_COLORS[tier]}` }), TIER_LABELS[tier], h('span', { class: 'count' }, String(items.length))));
     if (!items.length) sec.append(h('div', { class: 'set-empty' }, 'No elements in this category.'));
     items.forEach(item => {
-      const linked = EXPORT_LINKED_ELEMENTS.has(item.orig);
-      const nameIn = h('input', { class: 'set-input', value: item.name, oninput: e => { item.name = e.target.value; elEdit.dirty = true; syncElSaveBar(); } });
+      // Locked elements feed a database / export column (or the cycle-time math): read-only here.
+      const locked = isLockedElement(item.orig);
+      const nameIn = h('input', { class: 'set-input', value: item.name, disabled: locked, oninput: e => { item.name = e.target.value; elEdit.dirty = true; syncElSaveBar(); } });
       const seg = h('div', { class: 'seg' }, ...EDIT_TIERS.map(t => h('button', {
-        type: 'button', class: `seg-btn t-${t}` + (item.tier === t ? ' on' : ''),
+        type: 'button', class: `seg-btn t-${t}` + (item.tier === t ? ' on' : ''), disabled: locked,
         onclick: () => { item.tier = t; elEdit.dirty = true; renderSettings(); } }, TIER_SHORT[t])));
-      const del = h('button', { type: 'button', class: 'icon-btn danger', title: 'Remove element', onclick: () => {
-        if (linked && !confirm(`"${item.orig}" feeds a column in the Excel export. Remove it anyway?`)) return;
+      const del = locked ? h('span', { class: 'icon-btn', title: 'Locked element', style: 'cursor:default;opacity:.7' }, '🔒') : h('button', { type: 'button', class: 'icon-btn danger', title: 'Remove element', onclick: () => {
         elEdit.list.splice(elEdit.list.indexOf(item), 1); elEdit.dirty = true; renderSettings();
       } }, '✕');
-      const noteBtn = NOTE_TOGGLES ? h('button', { type: 'button', class: 'note-tgl' + (item.note ? ' on' : ''), title: 'Require a note when this element is timed',
+      const noteBtn = NOTE_TOGGLES ? h('button', { type: 'button', class: 'note-tgl' + (item.note ? ' on' : ''), disabled: locked, title: 'Require a note when this element is timed',
         onclick: () => { item.note = !item.note; elEdit.dirty = true; renderSettings(); } }, item.note ? '📝 Note ON' : '📝 Note off') : null;
+      if (locked) [nameIn, seg, noteBtn].forEach(x => { if (x) x.style.opacity = '.6'; });
       sec.append(h('div', { class: 'set-el-row' + (NOTE_TOGGLES ? ' with-note' : '') }, nameIn, seg, noteBtn, del,
-        linked ? h('div', { class: 'set-el-tag' }, 'Used by an Excel export column — renaming it will empty that column.') : null));
+        locked ? h('div', { class: 'set-el-tag' }, '🔒 Locked: it feeds a database column, so only the master list can change it.') : null));
     });
     body.append(sec);
   });
@@ -6375,6 +6443,7 @@ function renderElementsTab(body) {
     const name = addName.value.trim(); addErr.textContent = '';
     if (!name) { addErr.textContent = 'Type a name first.'; return; }
     if (name === PAUSE_ELEMENT_NAME) { addErr.textContent = 'That name is reserved.'; return; }
+    if (isLockedElement(name)) { addErr.textContent = `"${name}" is a locked element (it feeds a database column). Only the master list can put it on a value stream.`; return; }
     if (addAll.checked) {
       if (elEdit.dirty && !confirm('Your other unsaved edits to this list will be saved too. Continue?')) return;
       if (!elEdit.list.some(e => e.name.toLowerCase() === name.toLowerCase())) elEdit.list.push({ name, tier: addTier.value, orig: name });
@@ -6384,7 +6453,7 @@ function renderElementsTab(body) {
         const list = effectiveElements(plant, s.value);
         if (list.some(e => e.name.toLowerCase() === name.toLowerCase())) return;
         list.push({ name, tier: addTier.value });
-        SETTINGS.elements[elementKey(plant, s.value)] = list; n++;
+        setStreamElements(plant, s.value, list); n++;
       }));
       saveSettings(); loadElEdit(); renderSettings();
       showHint(`Added "${name}" to ${n + 1} value stream lists`);
@@ -6402,9 +6471,10 @@ function renderElementsTab(body) {
   // Save bar
   body.append(h('div', { class: 'set-savebar', id: 'el-savebar' },
     h('button', { type: 'button', class: 'set-btn', onclick: () => {
-      if (!confirm(`Reset ${elEdit.stream} (${elEdit.plant}) to the original element list?`)) return;
-      delete SETTINGS.elements[key]; saveSettings(); loadElEdit(); renderSettings(); refreshAfterSettings(); showHint('Reset to the default list');
-    }, disabled: !customized }, 'Reset to default'),
+      if (!confirm(`Reset ${elEdit.stream} (${elEdit.plant}) to the master element list? This tablet's own changes to it are removed.`)) return;
+      delete SETTINGS.elements[key]; if (SETTINGS.elementChanges) delete SETTINGS.elementChanges[key];
+      saveSettings(); loadElEdit(); renderSettings(); refreshAfterSettings(); showHint('Reset to the master list');
+    }, disabled: !customized }, 'Reset to master list'),
     h('button', { type: 'button', class: 'set-btn', onclick: () => { loadElEdit(); renderSettings(); } }, 'Discard changes'),
     h('button', { type: 'button', class: 'set-btn primary', onclick: () => { if (commitElEdit()) { renderSettings(); showHint('Element list saved'); } } }, 'Save changes')));
   syncElSaveBar();
@@ -6424,7 +6494,10 @@ function commitElEdit() {
     seen.add(k);
   }
   if (!elEdit.list.length) { alert('Keep at least one element on the list.'); return false; }
-  SETTINGS.elements[elementKey(elEdit.plant, elEdit.stream)] = elEdit.list.map(e => e.note ? { name: e.name, tier: e.tier, note: true } : { name: e.name, tier: e.tier });
+  for (const e of elEdit.list) {
+    if (e.orig !== e.name && isLockedElement(e.name)) { alert(`"${e.name}" is a locked element name. Pick another name.`); return false; }
+  }
+  setStreamElements(elEdit.plant, elEdit.stream, elEdit.list);
   saveSettings();
   elEdit.list.forEach(e => { e.orig = e.name; });
   elEdit.dirty = false;
@@ -6578,6 +6651,7 @@ function renderBackupTab(body) {
         if (!data || typeof data !== 'object' || !Array.isArray(data.timers) || !Array.isArray(data.customStreams)) throw new Error('bad');
         if (!confirm('Replace this tablet\'s settings with the ones in this file?')) return;
         SETTINGS = Object.assign(defaultSettings(), data);
+        syncElementSettings();   // an older settings file has full lists: turn them into changes
         saveSettings(); applyStreamSettings(); elEdit = null; elEdit = { plant: state.plant || 'Plant 1', stream: null, list: null, dirty: false };
         refreshAfterSettings(); renderSettings(); showHint('Settings imported');
       } catch (e) { alert('That file isn\'t a TAG Time Study settings file.'); }
@@ -6600,7 +6674,7 @@ function renderBackupTab(body) {
       h('div', { class: 'set-note' }, 'Puts elements, value streams and timers back to the original app. Logged cycles are not touched.'),
       h('div', { class: 'set-row' }, h('button', { type: 'button', class: 'set-btn danger', onclick: () => {
         if (!confirm('Reset ALL settings on this tablet to the originals?')) return;
-        SETTINGS = defaultSettings(); saveSettings(); applyStreamSettings();
+        SETTINGS = defaultSettings(); syncElementSettings(); saveSettings(); applyStreamSettings();
         elEdit = { plant: state.plant || 'Plant 1', stream: null, list: null, dirty: false };
         refreshAfterSettings(); renderSettings(); showHint('Settings reset');
       } }, 'Reset all settings'))));
@@ -7157,6 +7231,7 @@ function allVaNames() {
   return [...names].sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 }
 function setVaAssigned(plant, stream, name, on) {
+  if (isLockedElement(name)) { alert(`"${name}" is a locked element (it feeds a database column). Only the master list can change where it shows.`); return; }
   const list = effectiveElements(plant, stream);
   const has = list.some(e => e.name === name && e.tier === 'green');
   if (on === has) return;
@@ -7169,7 +7244,7 @@ function setVaAssigned(plant, stream, name, on) {
         !confirm(`${name} is the only Value Added element on ${stream}. Remove it anyway?`)) return;
     list.splice(list.findIndex(e => e.name === name && e.tier === 'green'), 1);
   }
-  SETTINGS.elements[elementKey(plant, stream)] = list.map(e => e.note ? { name: e.name, tier: e.tier, note: true } : { name: e.name, tier: e.tier });
+  setStreamElements(plant, stream, list);
   saveSettings();
   if (elEdit && elEdit.plant === plant && elEdit.stream === stream) elEdit.list = null; // reload Elements tab
 }
@@ -7253,6 +7328,68 @@ renderSettings = function () {
   };
 })();
 
+/* ═══════ Element settings: convert + keep in step with the master list (v128) ═══════
+   Runs here, after every master-list rule above is in place. Before v128 a tablet saved a FULL copy of
+   any list it changed (SETTINGS.elements), which froze that list. Each copy is turned into just its changes
+   against the master list, once (the full copies are kept aside in tagTimeStudy_settings_fullLists_before_v128).
+   Then: master updates that target element names drop the tablet's changes to those names (once per rev),
+   and a tablet-added element the master now has too is folded into the master one. */
+function syncElementSettings() {
+  let changed = false;
+  if (!SETTINGS.elementChanges || typeof SETTINGS.elementChanges !== 'object') { SETTINGS.elementChanges = {}; changed = true; }
+  const all = SETTINGS.elementChanges, lc = s => String(s).toLowerCase();
+  const legacy = SETTINGS.elements || {};
+  const legacyKeys = Object.keys(legacy);
+  if (legacyKeys.length) {
+    try { if (!safeStore.getItem('tagTimeStudy_settings_fullLists_before_v128')) safeStore.setItem('tagTimeStudy_settings_fullLists_before_v128', JSON.stringify(legacy)); } catch (e) {}
+    legacyKeys.forEach(k => {
+      const list = legacy[k];
+      if (!Array.isArray(list) || !list.length) return;
+      const i = k.indexOf('||'); if (i < 0) return;
+      const ch = diffElements(masterElements(k.slice(0, i), k.slice(i + 2)), normalizeElements(list));
+      if (ch) all[k] = ch; else delete all[k];
+    });
+    SETTINGS.elements = {}; changed = true;
+  }
+  const tidy = k => {
+    const ch = all[k]; if (!ch) return;
+    if (ch.add && !ch.add.length) delete ch.add;
+    if (ch.remove && !ch.remove.length) delete ch.remove;
+    if (ch.change && !Object.keys(ch.change).length) delete ch.change;
+    if (!Object.keys(ch).length) delete all[k];
+  };
+  const latest = Math.max(0, ...MASTER_ELEMENT_UPDATES.map(u => u.rev));
+  const todo = MASTER_ELEMENT_UPDATES.filter(u => u.rev > (SETTINGS.elementsRev || 0));
+  if (todo.length) {
+    const names = new Set(todo.flatMap(u => u.names).map(lc));
+    Object.keys(all).forEach(k => {
+      const ch = all[k];
+      if (ch.add) ch.add = ch.add.filter(a => !names.has(lc(a.name)));
+      if (ch.remove) ch.remove = ch.remove.filter(n => !names.has(lc(n)));
+      if (ch.change) Object.keys(ch.change).forEach(n => { if (names.has(n) || names.has(lc(ch.change[n].name || ''))) delete ch.change[n]; });
+      tidy(k);
+    });
+  }
+  if ((SETTINGS.elementsRev || 0) !== latest) { SETTINGS.elementsRev = latest; changed = true; }
+  // Keep each tablet's changes pointed at the current master list: an added name the master now has is folded
+  // into the master one; removals / changes of elements the master dropped are cleared (the master removal won,
+  // so if the master ever brings that element back, it comes back as the master has it).
+  Object.keys(all).forEach(k => {
+    const ch = all[k];
+    const i = k.indexOf('||'); if (i < 0) return;
+    const have = new Set(masterElements(k.slice(0, i), k.slice(i + 2)).map(e => lc(e.name)));
+    const before = JSON.stringify(ch);
+    if (ch.add) ch.add = ch.add.filter(a => a && a.name && !have.has(lc(a.name)) && !isLockedElement(a.name));
+    if (ch.remove) ch.remove = ch.remove.filter(n => have.has(lc(n)));
+    if (ch.change) Object.keys(ch.change).forEach(n => { if (!have.has(n)) delete ch.change[n]; });
+    if (JSON.stringify(ch) !== before) changed = true;
+    tidy(k);
+  });
+  return changed;
+}
+try { if (syncElementSettings()) saveSettings(); }
+catch (e) { console.error('Element settings sync failed', e); }
+
 /* ═══════ Quick "＋ Element" from the timing screen ═══════ */
 (function () {
   const topRight = document.querySelector('#screen-session .topbar-right');
@@ -7313,6 +7450,7 @@ renderSettings = function () {
     const err = $('qa-err');
     if (!name) { err.textContent = 'Type a name for the element.'; $('qa-name').focus(); return; }
     if (name === PAUSE_ELEMENT_NAME) { err.textContent = 'That name is reserved.'; return; }
+    if (isLockedElement(name)) { err.textContent = `"${name}" is a locked element (it feeds a database column). Only the master list can add it.`; return; }
     const cur = effectiveElements(state.plant, state.stream);
     const clash = cur.find(e => e.name.toLowerCase() === name.toLowerCase());
     if (clash) { err.textContent = `"${clash.name}" is already on this value stream (${TIER_LABELS[clash.tier]}).`; return; }
@@ -7322,7 +7460,7 @@ renderSettings = function () {
       const list = effectiveElements(plant, stream);
       if (list.some(e => e.name.toLowerCase() === name.toLowerCase())) return false;
       list.push({ ...el });
-      SETTINGS.elements[elementKey(plant, stream)] = list.map(e => e.note ? { name: e.name, tier: e.tier, note: true } : { name: e.name, tier: e.tier });
+      setStreamElements(plant, stream, list);
       return true;
     };
     let n = 0;

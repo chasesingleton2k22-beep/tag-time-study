@@ -1711,6 +1711,11 @@ HOWTO.ts.topics = [
   ['Add a new element while timing', `<ul><li>Tap <b>＋ Element</b> at the top, type the name, pick <b>Value Added</b>, <b>Non-Value Added</b> or <b>Scheduled Break</b>.</li>
     <li>Optional: require a note, or add it to every value stream on both plants.</li>
     <li><b>Start timing it now</b> is ticked, so <b>＋ Add Element</b> starts it right away.</li></ul>`],
+  ['Change a value stream\'s element list (and what app updates do)', `<ul><li><b>⚙ Settings → ELEMENTS</b>, pick the plant and value stream. Rename, recategorize, remove or add elements, then <b>Save changes</b>.</li>
+    <li>Every list starts from the <b>master list</b> built into the app. This tablet saves only <b>its own changes</b> to it.</li>
+    <li>App updates still add and remove master elements on every tablet. Your own changes stay, unless the update changes that exact element; then the update wins.</li>
+    <li>🔒 <b>Locked</b> elements (Teeth Weld, Bushing Weld, Ear Weld, Preheat Time, Positioning, Scheduled Break) feed database columns, so they can't be renamed, recategorized, removed or added here.</li>
+    <li><b>Reset to master list</b> throws away this tablet's changes to that one value stream.</li></ul>`],
   ['Pause, breaks and resume', `<ul><li><b>⏸ Pause</b> asks why: <b>☕ Scheduled Break</b>, <b>✋ Interrupted</b>, or <b>✎ Other reason…</b>. Paused time is kept but not counted in cycle time.</li>
     <li><b>▶ Resume</b> to come back. Then <b>tap the next element</b>: nothing is timing until you do.</li></ul>`],
   ['Restart a cycle', `<ul><li><b>↺ Restart Cycle</b>, then <b>↺ Restart cycle</b> to confirm.</li>
