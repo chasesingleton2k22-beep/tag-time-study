@@ -8294,14 +8294,19 @@ const askDelete = (function () {
     return out;
   };
   // The item's usual route (its home stream's processes, in order) with a count on each step, then any other process timed
-  const routeHtml = (plant, item) => {
+  // A part is done (green) when every process on its route has at least 1 cycle. Panel steps are optional (Chase, 12/7/26).
+  const HL_OPTIONAL = /^(manual panel build|abb sides|cobot panel weld|side build)$/i;
+  const HL_STEP = p => /^roll bucket (large|small)$/i.test(p) ? 'roll bucket' : String(p).toLowerCase();   // a bucket is rolled on one roll OR the other
+  const routeInfo = (plant, item) => {
     const by = timedByProcess(plant, item), lc = s => String(s).toLowerCase();
     const route = (PROCESSES_BY_STREAM[item.home] || []).slice();
-    const used = new Set();
+    const used = new Set(), steps = {};
     const chips = route.map(p => { const k = Object.keys(by).find(x => lc(x) === lc(p)); if (k) used.add(k); const c = k ? by[k] : 0;
+      if (!HL_OPTIONAL.test(p)) steps[HL_STEP(p)] = steps[HL_STEP(p)] || !!c;
       return `<span class="hl-step${c ? ' has' : ''}">${esc(p)} <b>${c}</b></span>`; });
     Object.keys(by).filter(k => !used.has(k)).sort().forEach(k => chips.push(`<span class="hl-step has other">${esc(k)} <b>${by[k]}</b></span>`));
-    return chips.length ? `<span class="hl-route">${chips.join('')}</span>` : '';
+    const need = Object.keys(steps).length, have = Object.values(steps).filter(Boolean).length;
+    return { html: chips.length ? `<span class="hl-route">${chips.join('')}</span>` : '', need, have };
   };
 
   let editMode = false;
@@ -8325,7 +8330,10 @@ const askDelete = (function () {
       : 'No priority items yet. Tap “＋ Add priority item” to start the list.';
     cont.innerHTML = '';
     list.forEach((item, i) => {
-      const n = timedFor(plant, item), target = item.target || DEFAULT_TARGET, done = n >= target;
+      const n = timedFor(plant, item), target = item.target || DEFAULT_TARGET, ri = routeInfo(plant, item);
+      const done = ri.need ? ri.have >= ri.need : n >= target;   // no route known: fall back to the cycle target
+      const pct = ri.need ? ri.have / ri.need * 100 : Math.min(100, n / target * 100);
+      const progTxt = ri.need ? `${ri.have} / ${ri.need} processes timed \u00b7 ${n} cycle${n !== 1 ? 's' : ''}` : `${n} / ${target} cycles timed`;
       const card = document.createElement('div');
       card.className = 'hl-card' + (done ? ' done' : '') + (editMode ? ' editing' : '');
       card.innerHTML = `
@@ -8333,9 +8341,9 @@ const askDelete = (function () {
           <span class="hl-rank">${i + 1}</span>
           <span class="hl-pn">${esc(item.pn)}</span>
           <span class="hl-sub">${esc(hitListItemSub(item))}${item.home ? ` · usual: ${esc(item.home)}` : ''}</span>
-          <span class="hl-prog"><span class="hl-bar"><i style="width:${Math.min(100, n / target * 100)}%"></i></span>
-            <b>${done ? '✓ ' : ''}${n} / ${target} cycles timed</b></span>
-          ${routeHtml(plant, item)}
+          <span class="hl-prog"><span class="hl-bar"><i style="width:${pct}%"></i></span>
+            <b>${done ? '✓ ' : ''}${progTxt}</b></span>
+          ${ri.html}
         </button>
         ${editMode ? `<div class="hl-edit-btns">
           <button type="button" class="hl-up" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
@@ -8367,7 +8375,7 @@ const askDelete = (function () {
         <label class="hl-f"><span>Frame #</span><input id="hl-frame" type="text" autocomplete="off" autocapitalize="characters" placeholder="e.g. 330X2"></label>
         <label class="hl-f"><span>Frame width</span><input id="hl-width" type="text" inputmode="numeric" autocomplete="off" placeholder="e.g. 48"></label>
       </div>
-      <label class="hl-f"><span>Cycles needed</span><input id="hl-target" type="number" inputmode="numeric" min="1" value="${DEFAULT_TARGET}"></label>
+      <label class="hl-f" style="display:none"><span>Cycles needed</span><input id="hl-target" type="number" inputmode="numeric" min="1" value="${DEFAULT_TARGET}"></label>
       <div id="hl-err"></div>
       <button type="button" id="hl-save">＋ Add to Hit List</button>
       <button type="button" id="hl-cancel">Cancel</button>
