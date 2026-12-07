@@ -5250,6 +5250,10 @@ function buildExportRow(bucket) {
   const posBucketEls  = els.filter(e=>e.name==='Positioning Bucket');
   const posBucketSec  = posBucketEls.reduce((s,e)=>s+e.durationSec,0);
   const numTeeth = h.numTeeth ? Number(h.numTeeth) : 0;
+  // Large Bucket Weld timed by component (Teeth Weld / Bushing Weld / Ear Weld buttons): minutes on each,
+  // and Min per Tooth = Teeth Weld minutes / # of teeth.
+  const compMin = name => { const s = els.filter(e=>e.name===name).reduce((t,e)=>t+e.durationSec,0); return s > 0 ? +(s/60).toFixed(4) : null; };
+  const teethWeldMin = compMin('Teeth Weld');
   // Frame width: strip any stray "in" and emit as a real number so it matches the
   // (now numeric) workbook cells cleanly on paste; keep as text only if non-numeric.
   const fwStripped = stripInSuffix(h.frameWidth);
@@ -5287,6 +5291,10 @@ function buildExportRow(bucket) {
     posBucketMin:posBucketSec > 0 ? +(posBucketSec/60).toFixed(4) : null,
     posCount:    posBucketEls.length || null,
     timePTooth:  (numTeeth > 0 && cycleMin > 0) ? +(cycleMin/numTeeth).toFixed(4) : null,
+    teethWeldMin,
+    bushingWeldMin: compMin('Bushing Weld'),
+    earWeldMin:  compMin('Ear Weld'),
+    minPerTooth: (numTeeth > 0 && teethWeldMin > 0) ? +(teethWeldMin/numTeeth).toFixed(4) : null,
   };
 }
 
@@ -5328,6 +5336,9 @@ function getColumnsForProcess(processName, plant, stream) {
       return [...base,c('Tooth Type',TT),c('# of Teeth',NT),...pp,c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
     if (processName === 'Ears')
       return [...base,c('Ear Type',ET),...pp,...tail];
+    // Large Bucket Weld is timed by component: Teeth / Bushing / Ear Weld minutes, and minutes per tooth.
+    if (stream === 'Large Bucket' && processName === 'Weld')
+      return [...base,c('Tooth Type',TT),c('# of Teeth',NT),...pp,c('Teeth Weld (min)',r=>r.teethWeldMin),c('Min per Tooth',r=>r.minPerTooth),c('Bushing Weld (min)',r=>r.bushingWeldMin),c('Ear Weld (min)',r=>r.earWeldMin),...tail];
     // Roll Bucket Large and Roll Bucket Small are separate processes here but share the
     // workbook's one "Bucket Roll" sheet, so carry the Bucket Size column that sheet has
     // (last, after Notes) to keep the two tellable apart once they're pasted together.

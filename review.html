@@ -961,7 +961,7 @@ function baseName(n){
 }
 // Tooth beads (Filler Bead / Bead) are tablet taps on live welding; a gap is never
 // welding, so they're not offered as gap answers (Chase 2026-11-25).
-const CAMERA_HIDDEN = new Set(['Filler Bead', 'Bead']);
+const CAMERA_HIDDEN = new Set(['Filler Bead', 'Bead', 'Teeth Weld', 'Bushing Weld', 'Ear Weld']);
 const ELEMENTS = TS ? [
   ...TS.getElementsForPlant().filter(e=>!CAMERA_HIDDEN.has(e.name)).map(e=>({k: keyOfName(baseName(e.name)), name: e.name,
       label: e.name === 'Weld' ? 'Weld (camera missed it)' : e.name, tier: e.tier, color: TIER_COLOR[e.tier]})),
