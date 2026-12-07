@@ -1919,7 +1919,7 @@ window.__hitDbCount = (plant, item, by) => {
   let n = 0;
   const tally = p => { n++; if (by) { p = p || '(no process)'; by[p] = (by[p] || 0) + 1; } };
   (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row, c.header && c.header.process)) tally(c.header && c.header.process); });
-  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row, h.process)) tally(h.process); });
+  historyRecords(a).forEach(h => { if (h.method !== 'old' && h.plant === plant && h.ts >= cut && hit(h.row, h.process)) tally(h.process); });   // new method only (Chase 12/7): old Excel rows never counted waste
   return n;
 };
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };
