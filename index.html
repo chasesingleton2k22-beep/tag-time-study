@@ -149,6 +149,11 @@ table.db tr.new td{animation:flash 2.4s ease}
 .dbwrap{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
 .src{font-size:.7rem;font-weight:800;padding:2px 7px;border-radius:6px}
 .src.ts{background:rgba(30,136,229,.25);color:var(--info)}.src.xl{background:rgba(255,179,0,.22);color:var(--gold2)}.src.cam{background:rgba(67,160,71,.25);color:var(--good)}
+.methbar{margin:0 0 12px;padding:9px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--panel);font-size:.9rem;line-height:1.45}
+.methbar.warn{border-color:var(--gold2)}
+.methbar .btn{margin-left:6px;padding:3px 10px;font-size:.82rem}
+.nvasplit{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center;margin:2px 4px 6px;font-size:.92rem}
+.nvasplit i{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 2px;vertical-align:baseline}
 .bars .b{display:grid;grid-template-columns:minmax(150px,240px) 1fr 64px;gap:10px;align-items:center;margin:6px 0;font-size:.92rem}
 .bars .track{background:var(--track);border-radius:6px;height:18px;overflow:hidden}
 .bars .fill{height:100%;background:var(--blue);border-radius:6px}.bars .fill.bn{background:var(--red)}
@@ -466,7 +471,8 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
 
   <details class="gsec"><summary>Good to know</summary><div class="gbody"><div class="card"><ul>
     <li><b>Cycle time = VA + NVA.</b> Scheduled breaks and pauses are kept but not counted.</li>
-    <li><b>Old Excel rows</b> are in the database too, tagged <b>EXCEL</b>. They were figured the old way (VA + Necessary), so compare them with care.</li>
+    <li><b>Old Excel rows</b> are in the database too. Where the original export was found, the row was rebuilt with waste counted, tagged <b>EXCEL · REBUILT</b>, and its elements show when you click it. The rest are tagged <b>EXCEL · OLD</b>: figured the old way (VA + Necessary, no waste), so they are left out of averages unless you include them.</li>
+    <li><b>Cycle time = VA + NVA.</b> Necessary time counts as NVA. Click any row for the deeper look: how its NVA splits into <b>Necessary</b> and <b>Waste</b> (worked out from each element's name in the master element list).</li>
     <li>Every cycle gets a permanent <b>Cycle ID</b> (TS-&hellip; from a tablet, CAM-&hellip; from the camera). That's how nothing gets counted twice.</li>
     <li>Filler Bead and Bead are timed as <b>Weld</b>.</li>
     <li>Tablets work without a connection. Cycles stay on the tablet until they're exported.</li>
@@ -503,6 +509,7 @@ header,.page,.dbtop,.dbmain,.mock-banner{padding-left:max(16px,env(safe-area-ins
     <div class="dbtop-r">
       <label class="mini">When<select id="g-date"><option value="">Any time</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="aug1">Since 8/1 (hit list rule)</option></select></label>
       <label class="mini">From<select id="g-src"><option value="">Everything</option><option value="ts">Time Study only</option><option value="cam">Camera only</option><option value="xl">Excel history only</option></select></label>
+      <label class="mini" title="Old Excel rows were figured without waste (cycle = VA + Necessary). Left out of averages by default so they can't make times look shorter.">Old Excel rows in averages<select id="g-old"><option value="">Left out (recommended)</option><option value="1">Included</option></select></label>
       <button class="btn" id="db-import">&#8681; Import export files</button><input type="file" id="db-import-file" accept=".xlsx" multiple hidden>
       <button class="btn ghost" id="db-excel" title="Saves the open database as an Excel file, laid out like the old workbooks, to send to someone">Download a copy</button>
     </div>
@@ -601,18 +608,27 @@ function keyFrom(stream, part, frame, width, a){
 function keyOf(b, a){ const h = b.header || {}, st = a.bucketStream(b) || b.stream; return keyFrom(st, h.partNumber, h.frameNumber, h.frameWidth, a); }
 function cycleId(b){ if (b._id) return b._id; const d = new Date(b.startTs);
   return `TS-${d.getFullYear()}${p2(d.getMonth()+1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}-${b.id}`; }
-// Excel history (history.js): every study row from the official workbooks, loaded once. Totals only, old method.
+// Excel history (history.js): every study row from the official workbooks, loaded once.
+// Two kinds: OLD METHOD (totals only, cycle = VA + Necessary, waste never counted) and REBUILT (the raw export for that study
+// was found, so cycle time is figured the new way: VA + all Non-Value Added, breaks and pauses left out; `h.rebuilt` keeps the
+// old totals and the element list).
 let histCache = null;
 function histSource(){ return (DBF.data && DBF.data.excelHistory) || (window.EXCEL_HISTORY && window.EXCEL_HISTORY.rows) || []; }
 function historyRecords(a){
   if (histCache) return histCache;
   const H = histSource();
-  histCache = H.map(h => { const [y, m, d] = h.iso.split('-').map(Number);
-    return { b: { elements: [], header: { operator: h.row.operator }, observerName: '' }, row: h.row, id: h.id, src: 'xl', ts: new Date(y, m - 1, d, 12).getTime(),
+  histCache = H.map(h => { const [y, m, d] = h.iso.split('-').map(Number), rb = h.rebuilt || null, t0 = new Date(y, m - 1, d, 12).getTime();
+    const elements = rb ? (rb.els || []).map(e => ({ name: e[0], tier: e[1], durationSec: e[2], startTs: t0, endTs: t0 + e[2] * 1000, note: e[3] || '' })) : [];
+    return { b: { elements, header: { operator: h.row.operator }, observerName: rb ? (rb.timedBy || '') : '' }, row: h.row, id: h.id, src: 'xl', ts: t0,
+      method: rb ? 'new' : 'old',
       plant: h.plant, stream: h.stream, process: h.process, tab: h.tab, key: keyFrom(h.stream, h.row.partNum, h.row.frameNum, h.row.fwRaw, a),
       cycle: Number(h.row.cycleMin), operator: h.row.operator || '', xl: h }; });
   return histCache;
 }
+// Old-method Excel rows measured a different thing (waste left out), so they stay OUT of averages unless the switch says include.
+let incOld = false;   // set from Settings in sxApply, and by the "Old Excel rows" switch on the Database tab
+const forAvg = recs => incOld ? recs : recs.filter(r => r.method !== 'old');
+const oldCount = recs => recs.filter(r => r.method === 'old').length;
 function records(){
   const a = app(); if (!a || !a.state) return [];
   const dt = $('g-date').value, src = $('g-src').value;
@@ -623,7 +639,7 @@ function records(){
   const live = a.state.buckets.filter(b => b.sealed && !b.isDraft && notSaved(b)).concat(extraBuckets, saved.map(c => Object.assign({ _id: c.id, _src: c.src }, c))).map(b => {
     let row = null; try { row = a.buildExportRow(b); } catch (e) {}
     const process = (b.header && b.header.process) || '', stream = a.bucketStream(b) || b.stream || '';
-    return { b, row, id: cycleId(b), src: b._src || 'ts', ts: b.startTs, plant: b.plant || '', stream,
+    return { b, row, id: cycleId(b), src: b._src || 'ts', method: 'new', ts: b.startTs, plant: b.plant || '', stream,
       process, tab: process ? tabOf(process, stream, a) : '', key: keyOf(b, a), cycle: row ? row.cycleMin : null, operator: (b.header && b.header.operator) || '' };
   });
   return live.concat(historyRecords(a)).filter(r => r.process && r.cycle != null && (!src || r.src === src) && (!cut || r.ts >= cut));
@@ -649,10 +665,14 @@ async function readDbFile(h){
   d.cycles = d.cycles || []; d.excelHistory = d.excelHistory || [];
   return d;
 }
+const HIST_KEYS = ['excelHistory', 'excelHistoryRemoved', 'leftOut', 'importGuard', 'historyRev'];
 // Save: first fold in anything another laptop saved since we read the file (nothing is ever dropped), then write it all.
 async function writeDbFile(){
   if (!DBF.handle || !DBF.data) return false;
-  try { const disk = await readDbFile(DBF.handle); if (disk) { const have = new Set(DBF.data.cycles.map(c => c.id)); disk.cycles.forEach(c => { if (!have.has(c.id)) DBF.data.cycles.push(c); }); } } catch (e) {}
+  try { const disk = await readDbFile(DBF.handle); if (disk) { const have = new Set(DBF.data.cycles.map(c => c.id)); disk.cycles.forEach(c => { if (!have.has(c.id)) DBF.data.cycles.push(c); });
+      // The Excel history (rebuilt rows, removed duplicates, what was left out on purpose, the import guard) is only ever changed
+      // outside the app, so the newer copy on disk always wins over the one held in memory.
+      if ((disk.historyRev || 0) >= (DBF.data.historyRev || 0)) HIST_KEYS.forEach(k => { if (disk[k] !== undefined) DBF.data[k] = disk[k]; }); } } catch (e) {}
   DBF.data.updated = new Date().toISOString();
   const w = await DBF.handle.createWritable(); await w.write(JSON.stringify(DBF.data)); await w.close();
   DBF.savedAt = Date.now(); histCache = null;
@@ -835,7 +855,7 @@ async function importFiles(files){
   const a = app(); if (!a || !a.w || !a.w.ExcelJS) return toast('Open the Time Study tab once first (Import uses its Excel reader).');
   if (!DBF.data) return toast('Connect the database file first (Open database file), then Import.');
   const ids = new Set(DBF.data.cycles.map(c => c.id)), fps = new Set(DBF.data.cycles.map(fpOf));
-  const res = { added: 0, updated: 0, ts: 0, cam: 0, have: 0, excel: 0, noStream: 0, problems: [] };
+  const res = { added: 0, updated: 0, ts: 0, cam: 0, have: 0, excel: 0, leftOut: 0, noStream: 0, problems: [] };
   for (const f of files) {
     try {
       // The Excel reader lives in the Time Study frame, which only accepts its own kind of byte buffer: copy the bytes over.
@@ -853,6 +873,8 @@ async function importFiles(files){
           if (contentOf(DBF.data.cycles[k]) === contentOf(b)) { res.have++; return; }
           const keepId = DBF.data.cycles[k].id; DBF.data.cycles[k] = Object.assign(storeCycle(b, b.src, f.name), { id: keepId, updatedAt: new Date().toISOString() }); res.updated++; return;
         }
+        const gd = (DBF.data.importGuard || {})[fpOf(b)];   // already in as a rebuilt Excel row, or left out on purpose (test, piece, timed twice)
+        if (gd) { if (/^left out/.test(gd)) res.leftOut++; else res.excel++; return; }
         if (inExcelHistory(b, a)) { res.excel++; return; }
         DBF.data.cycles.push(storeCycle(b, b.src, f.name)); ids.add(b.cycleId); fps.add(fpOf(b)); res.added++; res[b.src]++;
       });
@@ -862,7 +884,7 @@ async function importFiles(files){
   renderDbFile(); renderDbAll();
   const msg = [`${res.added} new cycle${res.added !== 1 ? 's' : ''} added${res.added ? ` (${res.ts} Time Study, ${res.cam} camera)` : ''}.`,
     res.updated ? `${res.updated} already there were updated with the newer copy.` : '',
-    res.have ? `${res.have} were already in the database, unchanged.` : '', res.excel ? `${res.excel} were already in the Excel history.` : ''].filter(Boolean).join(' ');
+    res.have ? `${res.have} were already in the database, unchanged.` : '', res.excel ? `${res.excel} were already in the Excel history.` : '', res.leftOut ? `${res.leftOut} were left out of the database on purpose (tests, pieces of a cycle, or the same work timed twice).` : ''].filter(Boolean).join(' ');
   showImportResult(msg, res.problems);
 }
 function showImportResult(msg, problems){
@@ -940,7 +962,7 @@ function renderDbView(recs, a){
   if (tabSel === 'dash') body = renderDash(mine, steps, stream, a, keyLabel);
   else body = renderSheet(mine.filter(r => r.tab === tabSel), tabSel, plant, stream, a);
   $('dbmain').innerHTML = `<div class="wbtitle"><div class="note">${esc(plant)} · ${esc(path)}</div><h2 style="margin:2px 0 0">${esc(deptPath(stream, a).slice(-1)[0].toUpperCase())} CYCLE TIME DATABASE</h2>
-    <div class="note">${mine.length} cycles · ${steps.length} process tabs · keyed by ${keyLabel}${mine.filter(r => r.src === 'xl').length ? ` · ${mine.filter(r => r.src === 'xl').length} from the Excel workbook (old method)` : ''}</div></div>` + tabs + `<div class="sheetbody">${body}</div>`;
+    <div class="note">${mine.length} cycles · ${steps.length} process tabs · keyed by ${keyLabel}${mine.filter(r => r.src === 'xl').length ? ` · ${mine.filter(r => r.src === 'xl' && r.method === 'old').length} old-method Excel rows (waste not counted)${mine.some(r => r.src === 'xl' && r.method !== 'old') ? ` · ${mine.filter(r => r.src === 'xl' && r.method !== 'old').length} Excel rows rebuilt with waste` : ''}` : ''}</div></div>` + tabs + `<div class="sheetbody">${body}</div>`;
   $('dbmain').querySelectorAll('.sheet').forEach(t => t.onclick = () => { tabSel = t.dataset.tab; renderDbView(records(), app()); });
   wireDash(mine, steps, stream, a); wireSheet();
 }
@@ -951,18 +973,48 @@ function renderSheet(rows, proc, plant, stream, a){
   const q = pendingSearch; pendingSearch = '';
   return `<div class="toolbar" style="margin:10px 0"><input id="sh-q" class="search" type="search" placeholder="Search this tab: part #, frame, operator, notes…" value="${esc(q)}"><span class="note" id="sh-n"></span></div>
     <div class="dbwrap tall"><table class="db" id="sh-table"><thead><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}<th>Cycle ID</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="cyc" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}">${cols.map(c => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? 'EXCEL' : 'TS'}</span> ${esc(r.id)} <span class="more">▸ ${r.src === 'xl' ? 'source' : 'elements'}</span></td></tr>` +
+    rows.map(r => `<tr class="cyc" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}">${cols.map(c => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? (r.method === 'old' ? 'EXCEL · OLD' : 'EXCEL · REBUILT') : 'TS'}</span> ${esc(r.id)} <span class="more">▸ ${r.src === 'xl' && r.method === 'old' ? 'source' : 'elements'}</span></td></tr>` +
       `<tr class="detail" data-for="${esc(r.id)}" style="display:none"><td colspan="${cols.length + 1}">${cycleDetail(r)}</td></tr>`).join('') +
     `</tbody></table></div>` + (rows.length ? '' : `<p class="note">No cycles on this tab yet. Time ${esc(proc)} on the Time Study tab and it lands here.</p>`);
 }
 // From the app's Log: the element-by-element breakdown of one cycle (what the Excel row can't show).
-const TIERS = { green: ['Value Added', 'var(--green)'], amber: ['Necessary', 'var(--blue)'], red: ['Non-Value Added', 'var(--red)'], break: ['Scheduled Break', '#7e57c2'] };
+const TIERS = { green: ['Value Added', 'var(--green)'], amber: ['Necessary (NVA)', 'var(--blue)'], red: ['Waste (NVA)', 'var(--red)'], break: ['Scheduled Break', '#7e57c2'] };
+// Cycle time = VA + NVA. NVA = Necessary + Waste. The tablets time two colors (VA / NVA), so which NVA was Necessary comes from
+// each element's name in the master element list (Necessary there = amber). Older cycles that were timed amber keep it.
+const necCache = new Map();
+function necNames(plant, stream){
+  const k = plant + '|' + stream; if (necCache.has(k)) return necCache.get(k);
+  const a = app(), out = { here: new Map(), any: new Set() };
+  try {
+    const merge = n => (a.ELEMENT_MERGES && a.ELEMENT_MERGES[n]) || n;
+    (a.w.defaultElementsFor(plant, stream) || []).forEach(e => out.here.set(merge(e.name), e.tier));
+    if (!necCache.has('*')) { const all = new Set(); Object.entries(a.STREAMS_BY_PLANT || {}).forEach(([pl, ss]) => ss.concat(Object.keys(a.CUSTOM_FAB_PRODUCTS || {})).forEach(s => { try { (a.w.defaultElementsFor(pl, s) || []).forEach(e => { if (e.tier === 'amber') all.add(merge(e.name)); }); } catch (e) {} })); necCache.set('*', all); }
+    out.any = necCache.get('*');
+  } catch (e) {}
+  necCache.set(k, out); return out;
+}
+function isNecessary(e, plant, stream){
+  if (e.tier === 'amber') return true;
+  if (e.tier !== 'red') return false;
+  const n = necNames(plant, stream);
+  return n.here.has(e.name) ? n.here.get(e.name) === 'amber' : n.any.has(e.name);
+}
+function vaNvaSplit(r){   // seconds: { va, nec, waste } (scheduled breaks and study pauses left out, same as cycle time)
+  const s = { va: 0, nec: 0, waste: 0 };
+  (r.b.elements || []).forEach(e => { if (e.tier === 'break' || e.name === 'Study Pause') return;
+    if (e.tier === 'green') s.va += e.durationSec; else if (isNecessary(e, r.plant, r.stream)) s.nec += e.durationSec; else s.waste += e.durationSec; });
+  return s;
+}
 function cycleDetail(r){
-  if (r.src === 'xl') return `<div class="note">From the Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}. Totals only: the workbook didn't keep the element breakdown. Old method: cycle time = VA + Necessary.${r.xl.dateEst ? ' The date was blank in the workbook and is estimated from the studies next to it.' : ''}</div>`;
+  if (r.src === 'xl' && r.method === 'old') return `<div class="note">From the Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}. Totals only: the workbook didn't keep the element breakdown. <b>Old method: cycle time = VA + Necessary, waste never counted</b>, so it reads shorter than a new-method cycle.${r.xl.dateEst ? ' The date was blank in the workbook and is estimated from the studies next to it.' : ''}</div>`;
+  const rb = r.src === 'xl' ? r.xl.rebuilt : null;
+  const rbNote = rb ? `<div class="note" style="margin-bottom:6px"><b>Rebuilt with waste.</b> Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}. The workbook showed <b>${rb.oldCycleMin == null ? '—' : (+rb.oldCycleMin).toFixed(2)} min</b> (waste left out). The original export for this study was found, so cycle time is now VA + NVA (Necessary + Waste): <b>${(+r.row.cycleMin).toFixed(2)} min</b> (+${(+rb.wasteMin).toFixed(2)} min of waste). Source: ${esc(rb.from)}.</div>` : '';
   const els = (r.b.elements || []); if (!els.length) return '<span class="note">No element detail.</span>';
   const tot = els.reduce((s, e) => s + e.durationSec, 0) || 1;
   const t = s => `${Math.floor(s / 60)}:${p2(s % 60)}`;
-  return `<div class="ladder">${els.map(e => { const tr = TIERS[e.tier] || [e.tier, 'var(--gray)'];
+  const sp = vaNvaSplit(r), m = s => (s / 60).toFixed(2), nva = sp.nec + sp.waste;
+  const split = `<div class="nvasplit"><span><i style="background:var(--green)"></i>VA <b>${m(sp.va)}</b></span><span>+ NVA <b>${m(nva)}</b> min</span><span class="note">= <i style="background:var(--blue)"></i>Necessary ${m(sp.nec)} + <i style="background:var(--red)"></i>Waste ${m(sp.waste)}</span></div>`;
+  return rbNote + split + `<div class="ladder">${els.map(e => { const tr = e.tier === 'red' && isNecessary(e, r.plant, r.stream) ? TIERS.amber : (TIERS[e.tier] || [e.tier, 'var(--gray)']);
     return `<div class="lrow"><span class="dot" style="background:${tr[1]}"></span><span class="lname">${esc(e.name)}</span><span class="lbar"><i style="width:${Math.max(1, e.durationSec / tot * 100)}%;background:${tr[1]}"></i></span><span class="ltime">${t(e.durationSec)}</span>${e.note ? `<span class="lnote">${esc(e.note)}</span>` : ''}</div>`; }).join('')}
     <div class="note" style="margin-top:4px">Timed by ${esc(r.b.observerName || '—')}${r.operator ? ' · operator ' + esc(r.operator) : ''}. Scheduled breaks are shown but not counted in cycle time.</div></div>`;
 }
@@ -996,6 +1048,7 @@ function totalAndBn(avgs, steps, stream){
   return { total: have.reduce((s, x) => s + x[0], 0), bn: shortStep(steps[mx[1]], stream), bnT: mx[0] };
 }
 function renderDash(rows, steps, stream, a, keyLabel){
+  const skipped = incOld ? 0 : oldCount(rows); rows = forAvg(rows);   // old-method Excel rows stay out of every average here unless included
   const keys = [...new Set(rows.map(r => r.key).filter(Boolean))].sort();
   if (lookKey && !keys.includes(lookKey)) lookKey = '';
   const head = `<tr><th>${keyLabel}</th>${steps.map(p => `<th>${esc(shortStep(p, stream))} (min)</th>`).join('')}<th>Total Lead Time (min)</th><th>Bottleneck Operation</th><th>Bottleneck Time (min)</th></tr>`;
@@ -1023,9 +1076,13 @@ function renderDash(rows, steps, stream, a, keyLabel){
     <tr class="totrow"><td colspan="4">TOTAL LEAD TIME PER UNIT (min)</td><td>${tot ? tot.toFixed(2) : ''}</td></tr></tbody></table>
     <div class="note" style="margin-top:6px;color:${missing ? 'var(--bad)' : 'var(--good)'}">${missing ? `${missing} of ${steps.length} steps have no times yet, so the total isn't complete.` : 'All steps have times.'}</div></div>`;
   const pareto = `<div class="dashblock"><div class="dashtitle">WHERE THE NON-VALUE-ADDED TIME GOES</div><div class="note" style="margin:4px 0 8px">Every tab in this database, largest first. The improvement targets.</div><div class="bars">${paretoHtml(rows, a)}</div></div>`;
-  return `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
+  const meth = `<div class="methbar ${skipped ? 'warn' : ''}"><b>Averages on this page count new-method cycles only</b> (value added + all non-value added, waste included).` +
+    (skipped ? ` <b>${skipped}</b> old-method Excel row${skipped === 1 ? ' is' : 's are'} left out, because they never counted waste. <button class="btn ghost" type="button" id="meth-inc">Include them</button>`
+             : (incOld ? ' <b>Old-method Excel rows are included</b>, so these averages mix two ways of measuring. <button class="btn ghost" type="button" id="meth-inc">Leave them out</button>' : '')) + `</div>`;
+  return meth + `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
 }
 function wireDash(rows, steps, stream, a){
+  const mi = $('meth-inc'); if (mi) mi.onclick = () => { $('g-old').value = incOld ? '' : '1'; $('g-old').dispatchEvent(new Event('change')); };
   const l = $('look'); if (l) l.onchange = () => { lookKey = l.value; renderDbView(records(), app()); };
   document.querySelectorAll('#dbmain .qty').forEach(i => i.onchange = () => { qtyByDb[dbSel.plant + '|' + stream][i.dataset.p] = Math.max(0, Number(i.value) || 0); renderDbView(records(), app()); });
 }
@@ -1038,23 +1095,23 @@ function renderLanding(recs, a){
   if (q) {
     const m = new Map();
     recs.filter(r => [r.key, r.operator, r.id].some(v => String(v || '').toLowerCase().includes(q))).forEach(r => {
-      const k = `${r.plant}|${r.stream}|${r.tab}`; const e = m.get(k) || { r, n: 0, sum: 0, keys: new Set() }; e.n++; e.sum += r.cycle; e.keys.add(r.key); m.set(k, e); });
+      const k = `${r.plant}|${r.stream}|${r.tab}`; const e = m.get(k) || { r, n: 0, an: 0, sum: 0, keys: new Set() }; e.n++; if (incOld || r.method !== 'old') { e.an++; e.sum += r.cycle; } e.keys.add(r.key); m.set(k, e); });
     results = `<div class="dbwrap" style="max-height:320px;margin-top:10px"><table class="db click"><thead><tr><th>Database</th><th>Tab (process)</th><th>Matching</th><th style="text-align:right">Cycles</th><th style="text-align:right">Avg (min)</th></tr></thead><tbody>` +
-      ([...m.values()].sort((x, y) => y.n - x.n).map(e => `<tr data-plant="${esc(e.r.plant)}" data-stream="${esc(e.r.stream)}" data-proc="${esc(e.r.tab)}"><td><b>${esc(e.r.plant.replace('Plant ', 'P'))} · ${esc(deptPath(e.r.stream, a).join(' › '))}</b></td><td>${esc(e.r.tab)}</td><td>${esc([...e.keys].slice(0, 3).join(', '))}${e.keys.size > 3 ? '…' : ''}</td><td style="text-align:right">${e.n}</td><td style="text-align:right">${(e.sum / e.n).toFixed(2)}</td></tr>`).join('')
+      ([...m.values()].sort((x, y) => y.n - x.n).map(e => `<tr data-plant="${esc(e.r.plant)}" data-stream="${esc(e.r.stream)}" data-proc="${esc(e.r.tab)}"><td><b>${esc(e.r.plant.replace('Plant ', 'P'))} · ${esc(deptPath(e.r.stream, a).join(' › '))}</b></td><td>${esc(e.r.tab)}</td><td>${esc([...e.keys].slice(0, 3).join(', '))}${e.keys.size > 3 ? '…' : ''}</td><td style="text-align:right">${e.n}</td><td style="text-align:right">${e.an ? (e.sum / e.an).toFixed(2) : '<span class="note">old only</span>'}</td></tr>`).join('')
         || `<tr><td colspan="5" class="note">Nothing matches "${esc(landingQ)}".</td></tr>`) + `</tbody></table></div>`;
   }
   // department summary
   const dm = new Map();
-  recs.forEach(r => { const k = r.plant + '|' + r.stream; const e = dm.get(k) || { plant: r.plant, stream: r.stream, n: 0, sum: 0, procs: new Set(), keys: new Set(), last: 0 };
-    e.n++; e.sum += r.cycle; e.procs.add(r.tab); e.keys.add(r.key); e.last = Math.max(e.last, r.ts); dm.set(k, e); });
+  recs.forEach(r => { const k = r.plant + '|' + r.stream; const e = dm.get(k) || { plant: r.plant, stream: r.stream, n: 0, an: 0, sum: 0, procs: new Set(), keys: new Set(), last: 0 };
+    e.n++; if (incOld || r.method !== 'old') { e.an++; e.sum += r.cycle; } e.procs.add(r.tab); e.keys.add(r.key); e.last = Math.max(e.last, r.ts); dm.set(k, e); });
   const dept = [...dm.values()].sort((x, y) => x.plant.localeCompare(y.plant) || y.n - x.n).map(e => { const total = tabsFor(e.stream, a).length; const d = new Date(e.last);
-    return `<tr data-plant="${esc(e.plant)}" data-stream="${esc(e.stream)}"><td>${esc(e.plant.replace('Plant ', 'P'))}</td><td><b>${esc(deptPath(e.stream, a).join(' › '))}</b></td><td style="text-align:right">${e.n}</td><td style="text-align:right">${e.procs.size}${total ? ' of ' + total : ''}</td><td style="text-align:right">${e.keys.size}</td><td style="text-align:right">${(e.sum / e.n).toFixed(1)}</td><td>${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()}</td></tr>`; }).join('');
+    return `<tr data-plant="${esc(e.plant)}" data-stream="${esc(e.stream)}"><td>${esc(e.plant.replace('Plant ', 'P'))}</td><td><b>${esc(deptPath(e.stream, a).join(' › '))}</b></td><td style="text-align:right">${e.n}</td><td style="text-align:right">${e.procs.size}${total ? ' of ' + total : ''}</td><td style="text-align:right">${e.keys.size}</td><td style="text-align:right">${e.an ? (e.sum / e.an).toFixed(1) : '<span class="note">old only</span>'}</td><td>${p2(d.getMonth()+1)}/${p2(d.getDate())}/${d.getFullYear()}</td></tr>`; }).join('');
   $('dbmain').innerHTML = `
     <div class="card gold"><h2>Find a part # or frame in every database</h2>
       <input id="land-q" class="search big" type="search" placeholder="e.g. 102-0806Q, 330X2, 30Q2…" value="${esc(landingQ)}">
       <div class="note" style="margin-top:6px">Searches every department and every tab. Click a result to open that database on that tab.</div>${results}</div>
     <div class="card" style="margin-top:14px"><h2>All departments</h2><div class="note" style="margin:-4px 0 10px">Click one to open its database, or use the tree on the left, which matches the app's menus.</div>
-      <div class="dbwrap" style="max-height:340px"><table class="db click"><thead><tr><th>Plant</th><th>Department</th><th style="text-align:right">Cycles</th><th style="text-align:right">Processes timed</th><th style="text-align:right">Products</th><th style="text-align:right">Avg cycle (min)</th><th>Last study</th></tr></thead><tbody>${dept}</tbody></table></div></div>
+      <div class="dbwrap" style="max-height:340px"><table class="db click"><thead><tr><th>Plant</th><th>Department</th><th style="text-align:right">Cycles</th><th style="text-align:right">Processes timed</th><th style="text-align:right">Products</th><th style="text-align:right" title="New-method cycles only, unless old Excel rows are included">Avg cycle (min)</th><th>Last study</th></tr></thead><tbody>${dept}</tbody></table></div></div>
     <div class="card gold" style="margin-top:14px"><h2>Hit list progress, by process</h2>
       <div class="toolbar"><select id="hit-plant"><option ${hitPlant === 'Plant 1' ? 'selected' : ''}>Plant 1</option><option ${hitPlant === 'Plant 2' ? 'selected' : ''}>Plant 2</option></select><span class="note">Studies per process (green = 2 or more). It reads the hit list from the Time Study tab's Settings.</span></div>
       <div style="overflow:auto"><table class="db hit" id="hit">${hitHtml(recs, a)}</table></div></div>`;
@@ -1091,6 +1148,11 @@ function renderDbAll(){
 }
 function refreshDb(){ const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && $('v-db').contains(ae)) return; renderDbAll(); }
 ['g-date', 'g-src'].forEach(id => $(id).addEventListener('change', renderDbAll));
+$('g-old').addEventListener('change', () => {   // remembered, but without sxApply (it would reset the other filters)
+  incOld = $('g-old').value === '1'; SETS.db.incOld = incOld;
+  try { localStorage.setItem(SET_KEY, JSON.stringify(SETS)); } catch (e) {}
+  renderDbAll();
+});
 
 /* ---- Import / Download (demo) ---- */
 function fakeBucket(id, src, plant, stream, process, key, mins, op, els){
@@ -1133,17 +1195,19 @@ async function downloadCopy(){
   D.mergeCells(2, 1, 2, lastCol); const n2 = D.getCell(2, 1);
   n2.value = `${plant} · copy made ${new Date().toLocaleString()} from TAG Time Study (${filt}). A snapshot to send: the app is the official database.`; n2.font = { italic: true, color: { argb: MUTED } };
   head(D, 4, [keyLabel, ...steps.map(s => s + ' (min)'), 'Total Lead Time (min)', 'Bottleneck Operation', 'Bottleneck Time (min)']);
-  const keys = [...new Set(recs.map(r => r.key).filter(Boolean))].sort();
+  const allRecs = recs, drecs = forAvg(recs), nSkip = incOld ? 0 : oldCount(allRecs);   // the dashboard averages follow the same rule as the screen
+  const keys = [...new Set(drecs.map(r => r.key).filter(Boolean))].sort();
+  if (nSkip) n2.value += ` Averages count new-method cycles only; ${nSkip} old-method Excel rows (waste not counted) are left out of the averages but listed on their process tabs.`;
   let r = 5;
-  keys.forEach((k, i) => { const avgs = stepAverages(recs.filter(x => x.key === k), steps), tb = totalAndBn(avgs, steps, stream), bg = i % 2 ? BAND : null;
+  keys.forEach((k, i) => { const avgs = stepAverages(drecs.filter(x => x.key === k), steps), tb = totalAndBn(avgs, steps, stream), bg = i % 2 ? BAND : null;
     cell(D, r, 1, k, null, true, bg); avgs.forEach((v, j) => cell(D, r, j + 2, v == null ? null : +v.toFixed(2), '0.00', false, bg));
     cell(D, r, steps.length + 2, tb.total == null ? null : +tb.total.toFixed(2), '0.00', true, bg); cell(D, r, steps.length + 3, tb.bn, null, false, bg); cell(D, r, steps.length + 4, tb.bnT == null ? null : +tb.bnT.toFixed(2), '0.00', false, bg); r++; });
   r += 2;
   D.mergeCells(r, 1, r, 5); const lt = D.getCell(r, 1); lt.value = 'LEAD TIME FROM ALL TIMES (NO PART # NEEDED)'; lt.font = { bold: true, color: { argb: WHITE } }; lt.fill = fill(NAVY); r++;
   head(D, r, ['Step', 'Avg per Piece (min)', 'Qty per Unit', 'Times Timed', 'Step Total (min)']); r++;
-  const allAvg = stepAverages(recs, steps), qty = qtyByDb[plant + '|' + stream] || {}; let tot = 0;
+  const allAvg = stepAverages(drecs, steps), qty = qtyByDb[plant + '|' + stream] || {}; let tot = 0;
   steps.forEach((s, i) => { const q = qty[s] ?? 1, v = allAvg[i]; if (v != null) tot += v * q;
-    cell(D, r, 1, s); cell(D, r, 2, v == null ? null : +v.toFixed(2), '0.00'); cell(D, r, 3, q, '0', false, YEL); cell(D, r, 4, recs.filter(x => x.tab === s).length, '0'); cell(D, r, 5, v == null ? null : +(v * q).toFixed(2), '0.00'); r++; });
+    cell(D, r, 1, s); cell(D, r, 2, v == null ? null : +v.toFixed(2), '0.00'); cell(D, r, 3, q, '0', false, YEL); cell(D, r, 4, drecs.filter(x => x.tab === s).length, '0'); cell(D, r, 5, v == null ? null : +(v * q).toFixed(2), '0.00'); r++; });
   cell(D, r, 1, 'TOTAL LEAD TIME PER UNIT (min)', null, true); D.mergeCells(r, 1, r, 4); cell(D, r, 5, +tot.toFixed(2), '0.00', true);
   D.getColumn(1).width = 26; for (let c = 2; c <= lastCol; c++) D.getColumn(c).width = 14; D.getColumn(steps.length + 3).width = 24;
 
@@ -1156,7 +1220,7 @@ async function downloadCopy(){
       cols.forEach((c, j) => { let v = ''; try { v = c[1](x.row); } catch (e) {}
         const h = c[0]; const isPct = /%$/.test(h);
         cell(ws, rr, j + 1, h === 'Date' ? xlDate(v) : (typeof v === 'number' ? +v.toFixed(isPct ? 4 : 2) : v), h === 'Date' ? 'mm/dd/yyyy' : isPct ? '0.0%' : (typeof v === 'number' ? '0.00' : null), false, bg); });
-      cell(ws, rr, cols.length + 1, x.id, null, false, bg); cell(ws, rr, cols.length + 2, x.src === 'xl' ? 'Excel (old method)' : x.src === 'cam' ? 'Camera' : 'Time Study', null, false, bg); });
+      cell(ws, rr, cols.length + 1, x.id, null, false, bg); cell(ws, rr, cols.length + 2, x.src === 'xl' ? (x.method === 'old' ? 'Excel (old method, no waste)' : 'Excel (rebuilt with waste)') : x.src === 'cam' ? 'Camera' : 'Time Study', null, false, bg); });
     cols.forEach((c, j) => ws.getColumn(j + 1).width = /notes/i.test(c[0]) ? 40 : Math.max(11, Math.min(22, c[0].length + 2)));
     ws.getColumn(cols.length + 1).width = 30; ws.getColumn(cols.length + 2).width = 18;
   });
@@ -1673,7 +1737,7 @@ const HOWTO = {
     ['Send the numbers to someone', `<ul><li>Open a database, then <b>Download a copy</b>. It saves an Excel file laid out like the old workbooks (Master Dashboard plus a tab per process).</li>
       <li>It's a snapshot. The app stays the official database.</li></ul>`],
     ['What the tags mean', `<ul><li><b>TS</b> = timed on a tablet, <b>CAM</b> = from Video Review, <b>EXCEL</b> = an old workbook row.</li>
-      <li>Old Excel rows were figured the old way (cycle = VA + Necessary). New cycles are VA + NVA, so compare with care.</li>
+      <li>Excel rows tagged OLD were figured the old way (cycle = VA + Necessary, no waste) and are left out of averages by default. Rows tagged REBUILT were refigured from their original export with waste counted, the same as new cycles.</li>
       <li>Rows marked "Date estimated" had no date in the workbook.</li></ul>`],
   ] },
   app: [
@@ -1837,7 +1901,7 @@ const SET_DEF = {
   pin: '',
   vr: { quick: QUICK.slice(), reviewer: 'Chase', operator: '', vstart: '06:56:00', preTagMin: 3, breakPretag: true, shortSec: 30,
         breaks: '9:00-9:15, 12:00-12:30, 2:30-2:45 PM' },
-  db: { when: '', src: '', hitRule: '2026-08-01', methodStart: '', retireDate: '', refresh: true }
+  db: { when: '', src: '', hitRule: '2026-08-01', methodStart: '2026-12-02', retireDate: '', refresh: true, incOld: false }
 };
 const SETS = (function () {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (e) {}
@@ -1846,6 +1910,19 @@ const SETS = (function () {
 })();
 function sxSave(msg){ try { localStorage.setItem(SET_KEY, JSON.stringify(SETS)); } catch (e) {} sxApply(); if (msg !== false) toast(msg || 'Saved'); }
 const sxMD = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ''; };
+// Hit list cards on the Time Study tab: how many cycles of this part the DATABASE holds since the hit list rule date
+// (Excel history rows, rebuilt or old, plus every saved cycle). null when no database file is open.
+window.__hitDbCount = (plant, item) => {
+  const a = app(); if (!a || !DBF.data) return null;
+  const cut = window.__hitRuleTs ? window.__hitRuleTs() : 0;
+  const N = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const W = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
+  const hit = row => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width));
+  let n = 0;
+  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row)) n++; });
+  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row)) n++; });
+  return n;
+};
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };
 function sxApply(){
   // Video Review
@@ -1855,10 +1932,11 @@ function sxApply(){
   try { renderAnswers(); renderVr(); } catch (e) {}
   // Database
   $('g-date').value = SETS.db.when || ''; $('g-src').value = SETS.db.src || '';
+  incOld = !!SETS.db.incOld; $('g-old').value = incOld ? '1' : '';
   const o = $('g-date').querySelector('option[value="aug1"]'); if (o) o.textContent = `Since ${sxMD(SETS.db.hitRule) || '8/1'} (hit list rule)`;
   window.__dbRefresh = SETS.db.refresh !== false;
   let dn = $('db-dates'); if (!dn) { dn = document.createElement('div'); dn.id = 'db-dates'; dn.className = 'note'; $('v-db').querySelector('.dbtop > div').appendChild(dn); }
-  const bits = [SETS.db.methodStart && `VA / NVA (two-category) numbers start ${sxMD(SETS.db.methodStart)}`, SETS.db.retireDate && `Excel workbooks retired ${sxMD(SETS.db.retireDate)}`].filter(Boolean);
+  const bits = ['Cycle time = VA + NVA (Necessary is counted inside NVA)', SETS.db.methodStart && `tablets time VA / NVA since ${sxMD(SETS.db.methodStart)}`, SETS.db.retireDate && `Excel workbooks retired ${sxMD(SETS.db.retireDate)}`].filter(Boolean);
   dn.textContent = bits.join(' · ');
 }
 

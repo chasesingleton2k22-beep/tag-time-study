@@ -3020,7 +3020,7 @@ const CUSTOM_FAB_MENU = {
     '4-in-1 Bucket':     ['Body Fab', 'Weld', 'Ear Install', 'Ear Weld'],
     // Grapple has a second set of ears (pivot ears), then the pivot arm goes on with bushings. After Bushing Weld it
     // comes back to Custom Fab once more for pin knockout (process map only, not timed here).
-    'Grapple Bucket':    ['Body Fab', 'Body Weld', 'Arm Fab', 'Arm Weld', 'Ear Install', 'Ear Weld',
+    'Grapple Bucket':    ['Roll', 'Body Weld', 'Arm Fab', 'Arm Weld', 'Ear Install', 'Ear Weld',
                           'Pivot Ear Install', 'Pivot Ear Weld', 'Pivot Arm and Bushing Install', 'Bushing Weld'],
     // Everything on a rollout starts at Manual Panel Build.
     'Rollout Bucket':    ['Manual Panel Build', 'Body Fab', 'Body Weld', 'Box and Bushing Install', 'Bushing Weld'],
@@ -5312,28 +5312,28 @@ function getColumnsForProcess(processName, plant, stream) {
   // Machine Shop (both plants, one workbook): Part Number + batch Quantity, and Time per Part.
   // Column order must match the MACHINE SHOP workbook's Machine Part tab exactly.
   if (isQuantityStream(stream)) {
-    return [c('Date',D),c('Part Number',PN),c('Quantity',QT),c('Operator',OP),c('Cycle Time (min)',CY),c('Time per Part (min)',TPP),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+    return [c('Date',D),c('Part Number',PN),c('Quantity',QT),c('Operator',OP),c('Cycle Time (min)',CY),c('Time per Part (min)',TPP),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
   }
 
   // Either-key streams (Blast and Paint, Custom Fab, Custom Process): Part Number for parts, Frame #/Width
   // for buckets (one is left blank). Column order must match those workbooks' process tabs exactly.
   if (isDualKeyStream(stream)) {
-    return [c('Date',D),c('Part Number',PN),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+    return [c('Date',D),c('Part Number',PN),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
   }
 
   // Part-number streams (Couplers, Thumbs) — no frame/width/# of Obs; keyed on Part Number.
   // Column order must match the Thumbs/Couplers workbooks exactly (Date..NNVA %, Notes).
   if (isPartNumberStream(stream)) {
-    return [c('Date',D),c('Part Number',PN),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+    return [c('Date',D),c('Part Number',PN),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
   }
 
   if (isP1) {
     // Plant 1 (Large Bucket) — Frame Width stored as plain number in workbook; strip any "in" suffix
     const base = [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP)];
     const pp   = [c('Preheat Time (min)',PH),c('Positioning Bucket (min)',PB),c('# Times Positioned',PC)];
-    const tail = [c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+    const tail = [c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     if (processName === 'Teeth and Logo')
-      return [...base,c('Tooth Type',TT),c('# of Teeth',NT),...pp,c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [...base,c('Tooth Type',TT),c('# of Teeth',NT),...pp,c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     if (processName === 'Ears')
       return [...base,c('Ear Type',ET),...pp,...tail];
     // Large Bucket Weld is timed by component: Teeth / Bushing / Ear Weld minutes, and minutes per tooth.
@@ -5351,34 +5351,34 @@ function getColumnsForProcess(processName, plant, stream) {
     // Quick Hitch — all sheets: plain-number Frame Width + a # of Observations column
     switch (processName) {
       case 'Bucket Roll':
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
       case 'Manual Shell Weld':
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
       case 'Teeth And Logo':
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Tooth Type',TT),c('Operator',OP),c('# of Teeth',NT),c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Tooth Type',TT),c('Operator',OP),c('# of Teeth',NT),c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
       case 'Teeth Weld':
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
       case 'Ear & Bushing Install':
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Ear Type',ET),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Ear Type',ET),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
       default:
-        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+        return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
     }
   }
 
   // Pin On — plain-number Frame Width throughout
   switch (processName) {
     case 'Bucket Roll':
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('# of Observations',OB),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('# of Observations',OB),c('Notes',NO)];
     case 'Manual Shell Weld':
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     case 'Teeth Install':
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Tooth Type',TT),c('Operator',OP),c('Number of Teeth',NT),c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Tooth Type',TT),c('Operator',OP),c('Number of Teeth',NT),c('Cycle Time (min)',CY),c('Time per Tooth (min)',TPT),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     case 'Ear and Bushing Install':
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Ear Type',ET),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Ear Type',ET),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     case 'Final Weld':
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
     default:
-      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NNVA Time (min)',NV),c('VA %',VP),c('NNVA %',NP),c('Notes',NO)];
+      return [c('Date',D),c('Frame #',FN),c('Frame Width',FWR),c('Operator',OP),c('Cycle Time (min)',CY),c('VA Time (min)',VA),c('NVA Time (min)',NV),c('VA %',VP),c('NVA %',NP),c('Notes',NO)];
   }
 }
 
@@ -5457,7 +5457,7 @@ function styleProcessSheet(ws, cols, numDataRows, plant, stream) {
   // pasting into the workbook carries the correct format (not raw decimals).
   const _headers = cols.map(c => c[0]);
   const _vpIdx   = _headers.indexOf('VA %');
-  const _nvpIdx  = _headers.indexOf('NNVA %');
+  const _nvpIdx  = _headers.indexOf('NVA %');
   if (_vpIdx >= 0 && _nvpIdx >= 0) {
     for (let i = 0; i < numDataRows; i++) {
       [_vpIdx, _nvpIdx].forEach(ci => {
@@ -5475,9 +5475,9 @@ function styleProcessSheet(ws, cols, numDataRows, plant, stream) {
   const headers  = cols.map(c => c[0]);
   const cycleIdx = headers.indexOf('Cycle Time (min)');
   const vaIdx    = headers.indexOf('VA Time (min)');
-  const nnvaIdx  = headers.indexOf('NNVA Time (min)');
+  const nnvaIdx  = headers.indexOf('NVA Time (min)');
   const vpIdx    = headers.indexOf('VA %');
-  const nvpIdx   = headers.indexOf('NNVA %');
+  const nvpIdx   = headers.indexOf('NVA %');
   if (cycleIdx < 0 || vaIdx < 0 || nnvaIdx < 0 || vpIdx < 0 || nvpIdx < 0) return;
   for (let i = 0; i < numDataRows; i++) {
     const er      = i + 2; // Excel row (1-indexed; row 1 = header)
@@ -8220,7 +8220,19 @@ const askDelete = (function () {
   hitListFor = plant => listFor(plant);
   const _gtsh = goToSessionHome;
   goToSessionHome = function () { _gtsh(); document.getElementById('home-hit-list').style.display = ''; };
-  const timedFor = (plant, pn) => state.buckets.filter(b => b.plant === plant && b.hitList === pn && b.sealed && !b.isDraft && (b.elements || []).length).length;
+  // A cycle counts toward a hit list item when it was started from the item (★) OR it is the same part: same part #, or same
+  // frame + width. On the computer, the Database tab also reports what the database already holds since the hit list rule date.
+  const hlN = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const hlW = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
+  const isItem = (b, item) => { const h = b.header || {};
+    if (b.hitList === item.pn) return true;
+    if (item.partNumber) return hlN(h.partNumber) === hlN(item.partNumber);
+    return !!item.frame && hlN(h.frameNumber) === hlN(item.frame) && hlW(h.frameWidth) === hlW(item.width); };
+  const timedFor = (plant, item) => {
+    const local = state.buckets.filter(b => b.plant === plant && b.sealed && !b.isDraft && (b.elements || []).length && isItem(b, item)).length;
+    try { const d = window.parent !== window && window.parent.__hitDbCount ? window.parent.__hitDbCount(plant, item) : null; if (d != null) return Math.max(local, d); } catch (e) {}
+    return local;
+  };
 
   let editMode = false;
   const cont = $('hitlist-btn-container');
@@ -8243,7 +8255,7 @@ const askDelete = (function () {
       : 'No priority items yet. Tap “＋ Add priority item” to start the list.';
     cont.innerHTML = '';
     list.forEach((item, i) => {
-      const n = timedFor(plant, item.pn), target = item.target || DEFAULT_TARGET, done = n >= target;
+      const n = timedFor(plant, item), target = item.target || DEFAULT_TARGET, done = n >= target;
       const card = document.createElement('div');
       card.className = 'hl-card' + (done ? ' done' : '') + (editMode ? ' editing' : '');
       card.innerHTML = `
