@@ -1913,15 +1913,17 @@ function sxSave(msg){ try { localStorage.setItem(SET_KEY, JSON.stringify(SETS));
 const sxMD = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ''; };
 // Hit list cards on the Time Study tab: how many cycles of this part the DATABASE holds since the hit list rule date
 // (Excel history rows, rebuilt or old, plus every saved cycle). null when no database file is open.
-window.__hitDbCount = (plant, item) => {
+// by (optional object) is filled with the count per process: { 'Weld': 3, 'Bushing Install': 1 }
+window.__hitDbCount = (plant, item, by) => {
   const a = app(); if (!a || !DBF.data) return null;
   const cut = window.__hitRuleTs ? window.__hitRuleTs() : 0;
   const N = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const W = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
   const hit = row => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width));
   let n = 0;
-  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row)) n++; });
-  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row)) n++; });
+  const tally = p => { n++; if (by) { p = p || '(no process)'; by[p] = (by[p] || 0) + 1; } };
+  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row)) tally(c.header && c.header.process); });
+  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row)) tally(h.process); });
   return n;
 };
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };

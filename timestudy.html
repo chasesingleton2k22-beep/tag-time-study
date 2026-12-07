@@ -1085,6 +1085,13 @@ tr.va-none td.va-stream { color: #ffcc80; }
 .hl-rank { position: absolute; left: 14px; top: 14px; width: 26px; height: 26px; border-radius: 50%; background: var(--gold); color: var(--navy); font-weight: 900; font-size: 0.9rem; display: flex; align-items: center; justify-content: center; }
 .hl-card .hl-sub { color: #c3cde0; font-size: 0.9rem; }
 .hl-prog { display: flex; align-items: center; gap: 10px; width: 100%; margin-top: 4px; }
+.hl-route { display: flex; flex-wrap: wrap; gap: 5px; width: 100%; margin-top: 6px; }
+.hl-step { font-size: 0.78rem; font-weight: 600; padding: 2px 7px; border-radius: 10px; border: 1px solid rgba(195,205,224,0.35); color: #8d99b3; }
+.hl-step b { color: inherit; }
+.hl-step.has { color: #fff; border-color: #2e9e5b; background: rgba(46,158,91,0.25); }
+.hl-step.other { border-style: dashed; }
+html.theme-light .hl-step { color: #6b7790; border-color: #c9d1e0; }
+html.theme-light .hl-step.has { color: #14532d; border-color: #2e9e5b; background: #e3f4ea; }
 .hl-bar { flex: 1; height: 8px; border-radius: 4px; background: rgba(255,255,255,0.1); overflow: hidden; }
 .hl-bar i { display: block; height: 100%; background: linear-gradient(90deg, #ffb74d, var(--gold-light)); border-radius: 4px; }
 .hl-prog b { font-size: 0.85rem; color: #ffe0b2; white-space: nowrap; }
@@ -2967,7 +2974,7 @@ const HIT_LIST = {
 // Database counts per hit list item, baked into the app at every push so tablets (which never open the database file)
 // still see what is already done. 'at' = when it was baked; cycles a tablet times after that are added on top.
 // BEGIN HIT_BAKED
-const HIT_BAKED = {"at":1796659500745,"counts":{"Plant 1":{"102-0806Q":10,"48200X2-1210-NY06B3S1E0P1N":1,"60330X2-0330-NY06AAS2E0P1N":2,"36120X2-4130-NY05B8S1E0P1N":3,"214-0215A":2},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":43,"3630Q2-0000-NN06A1S0E0P2N":5,"2427Q2S-0000-NN04A7S6E0P2N":0,"1827Q2-0000-NN04A7S6E0P2N":22,"213-0461A":22}}};
+const HIT_BAKED = {"at":1796659941498,"counts":{"Plant 1":{"102-0806Q":10,"48200X2-1210-NY06B3S1E0P1N":1,"60330X2-0330-NY06AAS2E0P1N":2,"36120X2-4130-NY05B8S1E0P1N":3,"214-0215A":2},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":43,"3630Q2-0000-NN06A1S0E0P2N":5,"2427Q2S-0000-NN04A7S6E0P2N":0,"1827Q2-0000-NN04A7S6E0P2N":22,"213-0461A":22}},"by":{"Plant 1":{"102-0806Q":{"Top Box Assembly":2,"Bucket Roll":2,"Ear Install":3,"Weld":1,"Repair and Back Plate Install":2},"48200X2-1210-NY06B3S1E0P1N":{"Bushing Install":1},"60330X2-0330-NY06AAS2E0P1N":{"Roll Bucket Large":1,"Weld":1},"36120X2-4130-NY05B8S1E0P1N":{"Bushing Weld":1,"Bushing Install":2},"214-0215A":{"Bushing Weld":2}},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":{"Teeth And Logo":13,"Manual Shell Weld":4,"Final Weld":2,"Bucket Roll":11,"Teeth Weld":13},"3630Q2-0000-NN06A1S0E0P2N":{"Bucket Roll":1,"Manual Shell Weld":1,"Teeth And Logo":2,"Teeth Weld":1},"2427Q2S-0000-NN04A7S6E0P2N":{},"1827Q2-0000-NN04A7S6E0P2N":{"Teeth Install":1,"Bucket Roll":3,"Manual Shell Weld":6,"Teeth And Logo":8,"Teeth Weld":4},"213-0461A":{"Body Fab":7,"Body Weld":4,"Bushing Install":7,"Bushing Weld":4}}}};
 // END HIT_BAKED
 const HIT_LIST_SCOPE = '★HL'; // log scope prefix: "★HL||Plant 2" and "★HL||Plant 2||Quick Hitch"
 function hitListFor(plant) { return HIT_LIST[plant] || []; }
@@ -3778,6 +3785,24 @@ function elementSizeClass(label) {
   return 'el-sm';                                    // Looking for Supervisor, Positioning Operator
 }
 
+// VA buttons that only belong to some processes (Chase 12/7: a Large Bucket welder never has Roll Bucket or Form Part).
+// Based on what timers actually tapped in every study so far: Fabrication and Weld are used in almost every step
+// (fit-up, tack welds), so they always show. Roll Bucket only in a roll process; Form Part not in weld or install
+// steps; the Large Bucket weld-by-component buttons only where that weld happens. No process yet, Custom Process,
+// or the element being timed right now = never hidden.
+function vaHiddenFor(stream, process) {
+  const hide = new Set(), p = String(process || '').trim().toLowerCase();
+  if (!p || isCustomProcessStream(stream)) return hide;
+  const roll = /\broll\b/.test(p), weld = /weld/.test(p), install = /install/.test(p);
+  if (!roll) hide.add('Roll Bucket');
+  if (!roll && (weld || install)) hide.add('Form Part');
+  if (stream === 'Large Bucket') {
+    if (p !== 'weld' && p !== 'teeth and logo') hide.add('Teeth Weld');
+    if (p !== 'weld' && p !== 'bushing weld') hide.add('Bushing Weld');
+    if (p !== 'weld' && p !== 'ears') hide.add('Ear Weld');
+  }
+  return hide;
+}
 function renderGrid() {
   updateSessionBucketLabel();
   const container = document.getElementById('grid-container');
@@ -6181,7 +6206,8 @@ renderGrid = function () {
     banner.classList.add('visible');
   } else { banner.textContent = ''; banner.classList.remove('visible'); }
 
-  const els = getElementsForPlant();
+  const hideVA = vaHiddenFor(state.stream, last && last.header && last.header.process);   // VA buttons per process
+  const els = getElementsForPlant().filter(e => !(e.tier === 'green' && hideVA.has(e.name) && !(state.activeElement && state.activeElement.name === e.name)));
   const activeName = state.activeElement && !isStudyPaused() ? state.activeElement.name : null;
   container.classList.toggle('has-active', !!activeName);
   ALL_TIERS.forEach(tier => {
@@ -8244,6 +8270,32 @@ const askDelete = (function () {
     return local;
   };
   window.hitItemCount = timedFor;
+  // Count per process for one item: { 'Weld': 3, ... } — same sources as timedFor (database on the computer,
+  // baked database count + newer cycles on a tablet, never less than what this device holds itself).
+  const timedByProcess = (plant, item) => {
+    const mine = state.buckets.filter(b => b.plant === plant && b.sealed && !b.isDraft && (b.elements || []).length && isItem(b, item));
+    const P = b => (b.header && b.header.process) || '(no process)';
+    const local = {}, fresh = {};
+    mine.forEach(b => { local[P(b)] = (local[P(b)] || 0) + 1; if ((b.startTs || 0) > HIT_BAKED.at) fresh[P(b)] = (fresh[P(b)] || 0) + 1; });
+    let base = null;
+    try { if (window.parent !== window && window.parent.__hitDbCount) { const by = {}; if (window.parent.__hitDbCount(plant, item, by) != null) base = by; } } catch (e) {}
+    let add = {};
+    if (!base) { base = (HIT_BAKED.by && HIT_BAKED.by[plant] && HIT_BAKED.by[plant][item.pn]) || {}; add = fresh; }
+    const out = {};
+    new Set([...Object.keys(base), ...Object.keys(add), ...Object.keys(local)]).forEach(p => {
+      out[p] = Math.max(local[p] || 0, (base[p] || 0) + (add[p] || 0)); });
+    return out;
+  };
+  // The item's usual route (its home stream's processes, in order) with a count on each step, then any other process timed
+  const routeHtml = (plant, item) => {
+    const by = timedByProcess(plant, item), lc = s => String(s).toLowerCase();
+    const route = (PROCESSES_BY_STREAM[item.home] || []).slice();
+    const used = new Set();
+    const chips = route.map(p => { const k = Object.keys(by).find(x => lc(x) === lc(p)); if (k) used.add(k); const c = k ? by[k] : 0;
+      return `<span class="hl-step${c ? ' has' : ''}">${esc(p)} <b>${c}</b></span>`; });
+    Object.keys(by).filter(k => !used.has(k)).sort().forEach(k => chips.push(`<span class="hl-step has other">${esc(k)} <b>${by[k]}</b></span>`));
+    return chips.length ? `<span class="hl-route">${chips.join('')}</span>` : '';
+  };
 
   let editMode = false;
   const cont = $('hitlist-btn-container');
@@ -8276,6 +8328,7 @@ const askDelete = (function () {
           <span class="hl-sub">${esc(hitListItemSub(item))}${item.home ? ` · usual: ${esc(item.home)}` : ''}</span>
           <span class="hl-prog"><span class="hl-bar"><i style="width:${Math.min(100, n / target * 100)}%"></i></span>
             <b>${done ? '✓ ' : ''}${n} / ${target} cycles timed</b></span>
+          ${routeHtml(plant, item)}
         </button>
         ${editMode ? `<div class="hl-edit-btns">
           <button type="button" class="hl-up" ${i === 0 ? 'disabled' : ''} title="Move up">↑</button>
