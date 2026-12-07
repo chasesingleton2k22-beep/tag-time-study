@@ -962,7 +962,7 @@ function renderDbView(recs, a){
   if (tabSel === 'dash') body = renderDash(mine, steps, stream, a, keyLabel);
   else body = renderSheet(mine.filter(r => r.tab === tabSel), tabSel, plant, stream, a);
   $('dbmain').innerHTML = `<div class="wbtitle"><div class="note">${esc(plant)} · ${esc(path)}</div><h2 style="margin:2px 0 0">${esc(deptPath(stream, a).slice(-1)[0].toUpperCase())} CYCLE TIME DATABASE</h2>
-    <div class="note">${mine.length} cycles · ${steps.length} process tabs · keyed by ${keyLabel}${mine.filter(r => r.src === 'xl').length ? ` · ${mine.filter(r => r.src === 'xl' && r.method === 'old').length} old-method Excel rows (waste not counted)${mine.some(r => r.src === 'xl' && r.method !== 'old') ? ` · ${mine.filter(r => r.src === 'xl' && r.method !== 'old').length} Excel rows rebuilt with waste` : ''}` : ''}</div></div>` + tabs + `<div class="sheetbody">${body}</div>`;
+    <div class="note">${mine.length} cycles · ${steps.length} process tabs · keyed by ${keyLabel}</div></div>` + tabs + `<div class="sheetbody">${body}</div>`;
   $('dbmain').querySelectorAll('.sheet').forEach(t => t.onclick = () => { tabSel = t.dataset.tab; renderDbView(records(), app()); });
   wireDash(mine, steps, stream, a); wireSheet();
 }
@@ -1076,13 +1076,9 @@ function renderDash(rows, steps, stream, a, keyLabel){
     <tr class="totrow"><td colspan="4">TOTAL LEAD TIME PER UNIT (min)</td><td>${tot ? tot.toFixed(2) : ''}</td></tr></tbody></table>
     <div class="note" style="margin-top:6px;color:${missing ? 'var(--bad)' : 'var(--good)'}">${missing ? `${missing} of ${steps.length} steps have no times yet, so the total isn't complete.` : 'All steps have times.'}</div></div>`;
   const pareto = `<div class="dashblock"><div class="dashtitle">WHERE THE NON-VALUE-ADDED TIME GOES</div><div class="note" style="margin:4px 0 8px">Every tab in this database, largest first. The improvement targets.</div><div class="bars">${paretoHtml(rows, a)}</div></div>`;
-  const meth = `<div class="methbar ${skipped ? 'warn' : ''}"><b>Averages on this page count new-method cycles only</b> (value added + all non-value added, waste included).` +
-    (skipped ? ` <b>${skipped}</b> old-method Excel row${skipped === 1 ? ' is' : 's are'} left out, because they never counted waste. <button class="btn ghost" type="button" id="meth-inc">Include them</button>`
-             : (incOld ? ' <b>Old-method Excel rows are included</b>, so these averages mix two ways of measuring. <button class="btn ghost" type="button" id="meth-inc">Leave them out</button>' : '')) + `</div>`;
-  return meth + `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
+  return `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
 }
 function wireDash(rows, steps, stream, a){
-  const mi = $('meth-inc'); if (mi) mi.onclick = () => { $('g-old').value = incOld ? '' : '1'; $('g-old').dispatchEvent(new Event('change')); };
   const l = $('look'); if (l) l.onchange = () => { lookKey = l.value; renderDbView(records(), app()); };
   document.querySelectorAll('#dbmain .qty').forEach(i => i.onchange = () => { qtyByDb[dbSel.plant + '|' + stream][i.dataset.p] = Math.max(0, Number(i.value) || 0); renderDbView(records(), app()); });
 }
@@ -1147,7 +1143,7 @@ function renderDbAll(){
   if (dbSel) renderDbView(recs, a); else renderLanding(recs, a);
   if (fresh.length && fresh.length < 20) toast(`${fresh.length} new cycle${fresh.length > 1 ? 's' : ''} from the Time Study tab, now in the database.`);
 }
-function refreshDb(){ const ae = document.activeElement; if (ae && ae.tagName === 'INPUT' && $('v-db').contains(ae)) return; renderDbAll(); }
+function refreshDb(){ const ae = document.activeElement; if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && $('v-db').contains(ae)) return; renderDbAll(); }   // never redraw under an open LOOK UP list or a box being typed in
 ['g-date', 'g-src'].forEach(id => $(id).addEventListener('change', renderDbAll));
 $('g-old').addEventListener('change', () => {   // remembered, but without sxApply (it would reset the other filters)
   incOld = $('g-old').value === '1'; SETS.db.incOld = incOld;
@@ -1198,7 +1194,6 @@ async function downloadCopy(){
   head(D, 4, [keyLabel, ...steps.map(s => s + ' (min)'), 'Total Lead Time (min)', 'Bottleneck Operation', 'Bottleneck Time (min)']);
   const allRecs = recs, drecs = forAvg(recs), nSkip = incOld ? 0 : oldCount(allRecs);   // the dashboard averages follow the same rule as the screen
   const keys = [...new Set(drecs.map(r => r.key).filter(Boolean))].sort();
-  if (nSkip) n2.value += ` Averages count new-method cycles only; ${nSkip} old-method Excel rows (waste not counted) are left out of the averages but listed on their process tabs.`;
   let r = 5;
   keys.forEach((k, i) => { const avgs = stepAverages(drecs.filter(x => x.key === k), steps), tb = totalAndBn(avgs, steps, stream), bg = i % 2 ? BAND : null;
     cell(D, r, 1, k, null, true, bg); avgs.forEach((v, j) => cell(D, r, j + 2, v == null ? null : +v.toFixed(2), '0.00', false, bg));
