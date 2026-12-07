@@ -1919,11 +1919,12 @@ window.__hitDbCount = (plant, item, by) => {
   const cut = window.__hitRuleTs ? window.__hitRuleTs() : 0;
   const N = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const W = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
-  const hit = row => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width));
+  const ear = a.w && a.w.hitSharedEar;   // ear install: any width but 12", 27Q2 = 27Q2S
+  const hit = (row, p) => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && ((N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width)) || !!(ear && ear(item, p, row.frameNum, row.fwRaw))));
   let n = 0;
   const tally = p => { n++; if (by) { p = p || '(no process)'; by[p] = (by[p] || 0) + 1; } };
-  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row)) tally(c.header && c.header.process); });
-  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row)) tally(h.process); });
+  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row, c.header && c.header.process)) tally(c.header && c.header.process); });
+  historyRecords(a).forEach(h => { if (h.plant === plant && h.ts >= cut && hit(h.row, h.process)) tally(h.process); });
   return n;
 };
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };

@@ -2974,8 +2974,15 @@ const HIT_LIST = {
 // Database counts per hit list item, baked into the app at every push so tablets (which never open the database file)
 // still see what is already done. 'at' = when it was baked; cycles a tablet times after that are added on top.
 // BEGIN HIT_BAKED
-const HIT_BAKED = {"at":1796659941498,"counts":{"Plant 1":{"102-0806Q":10,"48200X2-1210-NY06B3S1E0P1N":1,"60330X2-0330-NY06AAS2E0P1N":2,"36120X2-4130-NY05B8S1E0P1N":3,"214-0215A":2},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":43,"3630Q2-0000-NN06A1S0E0P2N":5,"2427Q2S-0000-NN04A7S6E0P2N":0,"1827Q2-0000-NN04A7S6E0P2N":22,"213-0461A":22}},"by":{"Plant 1":{"102-0806Q":{"Top Box Assembly":2,"Bucket Roll":2,"Ear Install":3,"Weld":1,"Repair and Back Plate Install":2},"48200X2-1210-NY06B3S1E0P1N":{"Bushing Install":1},"60330X2-0330-NY06AAS2E0P1N":{"Roll Bucket Large":1,"Weld":1},"36120X2-4130-NY05B8S1E0P1N":{"Bushing Weld":1,"Bushing Install":2},"214-0215A":{"Bushing Weld":2}},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":{"Teeth And Logo":13,"Manual Shell Weld":4,"Final Weld":2,"Bucket Roll":11,"Teeth Weld":13},"3630Q2-0000-NN06A1S0E0P2N":{"Bucket Roll":1,"Manual Shell Weld":1,"Teeth And Logo":2,"Teeth Weld":1},"2427Q2S-0000-NN04A7S6E0P2N":{},"1827Q2-0000-NN04A7S6E0P2N":{"Teeth Install":1,"Bucket Roll":3,"Manual Shell Weld":6,"Teeth And Logo":8,"Teeth Weld":4},"213-0461A":{"Body Fab":7,"Body Weld":4,"Bushing Install":7,"Bushing Weld":4}}}};
+const HIT_BAKED = {"at":1796674013941,"counts":{"Plant 1":{"102-0806Q":10,"48200X2-1210-NY06B3S1E0P1N":1,"60330X2-0330-NY06AAS2E0P1N":2,"36120X2-4130-NY05B8S1E0P1N":3,"214-0215A":2},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":49,"3630Q2-0000-NN06A1S0E0P2N":11,"2427Q2S-0000-NN04A7S6E0P2N":5,"1827Q2-0000-NN04A7S6E0P2N":27,"213-0461A":22}},"by":{"Plant 1":{"102-0806Q":{"Top Box Assembly":2,"Bucket Roll":2,"Ear Install":3,"Weld":1,"Repair and Back Plate Install":2},"48200X2-1210-NY06B3S1E0P1N":{"Bushing Install":1},"60330X2-0330-NY06AAS2E0P1N":{"Roll Bucket Large":1,"Weld":1},"36120X2-4130-NY05B8S1E0P1N":{"Bushing Weld":1,"Bushing Install":2},"214-0215A":{"Bushing Weld":2}},"Plant 2":{"2430Q2-0000-NN05A1S0E0P2N":{"Teeth And Logo":13,"Manual Shell Weld":4,"Ear & Bushing Install":6,"Final Weld":2,"Bucket Roll":11,"Teeth Weld":13},"3630Q2-0000-NN06A1S0E0P2N":{"Ear & Bushing Install":6,"Bucket Roll":1,"Manual Shell Weld":1,"Teeth And Logo":2,"Teeth Weld":1},"2427Q2S-0000-NN04A7S6E0P2N":{"Ear & Bushing Install":5},"1827Q2-0000-NN04A7S6E0P2N":{"Teeth Install":1,"Ear & Bushing Install":5,"Bucket Roll":3,"Manual Shell Weld":6,"Teeth And Logo":8,"Teeth Weld":4},"213-0461A":{"Body Fab":7,"Body Weld":4,"Bushing Install":7,"Bushing Weld":4}}}};
 // END HIT_BAKED
+// Ear & Bushing Install on Quick Hitch takes the same time at every width except 12" (extra steps there), and 27Q2 = 27Q2S,
+// so one ear cycle counts for every hit list item of that frame family (Chase, 12/7/26). Also used by the Database tab's count.
+function hitSharedEar(item, process, frame, width) {
+  if (!item || !item.frame || item.home !== 'Quick Hitch' || !/\bear\b/i.test(String(process || ''))) return false;
+  const fam = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/S$/, '');
+  return fam(frame) === fam(item.frame) && parseFloat(String(width == null ? '' : width).replace(/[^0-9.]/g, '')) !== 12;
+}
 const HIT_LIST_SCOPE = '★HL'; // log scope prefix: "★HL||Plant 2" and "★HL||Plant 2||Quick Hitch"
 function hitListFor(plant) { return HIT_LIST[plant] || []; }
 function isCustomProcessStream(s) { return s === 'Custom Process'; }
@@ -8259,7 +8266,7 @@ const askDelete = (function () {
   const isItem = (b, item) => { const h = b.header || {};
     if (b.hitList === item.pn) return true;
     if (item.partNumber) return hlN(h.partNumber) === hlN(item.partNumber);
-    return !!item.frame && hlN(h.frameNumber) === hlN(item.frame) && hlW(h.frameWidth) === hlW(item.width); };
+    return !!item.frame && ((hlN(h.frameNumber) === hlN(item.frame) && hlW(h.frameWidth) === hlW(item.width)) || hitSharedEar(item, h.process, h.frameNumber, h.frameWidth)); };
   const timedFor = (plant, item) => {
     const mine = state.buckets.filter(b => b.plant === plant && b.sealed && !b.isDraft && (b.elements || []).length && isItem(b, item));
     const local = mine.length;
