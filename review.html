@@ -289,6 +289,34 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .tgfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .tgfoot button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
 .tgsaved{color:#7ee2a8;font-weight:700;font-size:13px}
+.tgbtns button.tgstart{background:#fff;color:#091d44;border-color:#091d44}
+.tgobs{margin-top:0}
+.tgbtns button.tgendh{background:#e6b020;border-color:#e6b020;color:#091d44}
+.tgbtns button.tgendh.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
+.tgbtns button.tgout{background:transparent;border-color:#c62828;color:#ff8a80}
+html[data-theme="light"] .tgbtns button.tgout{color:#c62828}
+.tgmsg{margin:4px 0 8px;padding:8px 12px;border-radius:8px;background:rgba(242,183,5,.18);border:1px solid rgba(242,183,5,.55);color:#f6d36b;font-weight:700;font-size:14px}
+html[data-theme="light"] .tgmsg{color:#6b4e00}
+html[data-theme="light"] .tgfoot button:not(.tgend){background:#ffffff;border-color:#0c2c92;color:#0c2c92;font-weight:700}
+html[data-theme="light"] .tgrow a{color:#0c2c92}
+html[data-theme="light"] .tgrow .x{color:#c62828;opacity:.85}
+html[data-theme="light"] .tgbar{background:#e4e6ea}
+html[data-theme="light"] .tgnow b{color:#b07d00}
+html[data-theme="light"] .tgsaved{color:#1f7a4d}
+html[data-theme="light"] #tagBox{border-top-color:#c8ccd4}
+html[data-theme="light"] .vbar button{background:#ffffff;border-color:#0c2c92;color:#0c2c92;font-weight:700}
+html[data-theme="light"] .vbar button:hover{background:#eef1f8}
+html[data-theme="light"] .vbar button.on{background:#ffd54f;color:#091d44;border-color:#e6b020}
+html[data-theme="light"] #vSpeed{color:#242424}
+.gright{display:flex;align-items:flex-start;gap:10px}
+.gx{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;width:30px;height:30px;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.gx:hover{background:#c62828;border-color:#c62828;color:#fff}
+.gout{display:none;font-weight:700;color:var(--muted)}
+.gout a{color:var(--accent);cursor:pointer;text-decoration:underline;margin-left:6px}
+.gap.out{opacity:.7;padding-bottom:12px}
+.gap.out>*:not(.ghead):not(.gout){display:none}
+.gap.out .gout{display:block}
+.gap.out .gx{display:none}
 .tgfoot .tgend{background:#e6b020;border-color:#e6b020;color:#091d44;font-weight:800}
 .tgfoot .tgend.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .tgcyc{color:#ffd54f;font-weight:700;font-size:13px}
@@ -650,7 +678,8 @@ function normalizeAnswers(st){
   Object.keys(st).forEach(i => { if (i.startsWith('_')) return; const a = st[i]; if (!a || typeof a !== 'object') return;
     if (a.verdict) a.verdict = fix(a.verdict);
     (a.parts || []).forEach(p => { if (p && p.k) p.k = fix(p.k); });
-    (a.tagDraft || []).forEach(p => { if (p && p.k) p.k = fix(p.k); }); });
+    (a.tagDraft || []).forEach(p => { if (p && p.k) p.k = fix(p.k); });
+    (a.tagStarts || []).forEach(p => { if (p && p.k) p.k = fix(p.k); }); });
   return st;
 }
 
@@ -722,8 +751,9 @@ function gapCard(g){
      data-scheduledbreak="${h(brk || '')}" data-autotag="${h(auto)}">
   <div class="ghead">
     <div><span class="gnum">Gap ${i}</span><span class="gclock">${h(clock)}</span> <span class="nb-tag">&#9632; Cycle ends here &mdash; next cycle starts with this gap</span></div>
-    <div class="gdur"><span class="gdlab">gap time</span>${fmtHms(g.duration)}</div>
+    <div class="gright"><div class="gdur"><span class="gdlab">gap time</span>${fmtHms(g.duration)}</div><button class="gx" title="Nobody on it — take it out (not timed)" onclick="takeOut('${i}')">&times;</button></div>
   </div>
+  <div class="gout">Taken out — nobody on it, not timed. <a onclick="takeOut('${i}', true)">Put it back</a></div>
   <div class="gpills">${pills}${watchBtn}</div>
   ${gnote}
   ${frames}
@@ -1057,13 +1087,23 @@ function setVerdict(i, v, force){
   i = String(i);
   state[i] = state[i] || {};
   state[i].verdict = (!force && state[i].verdict === v) ? null : v;
-  delete state[i].parts;
+  delete state[i].parts; delete state[i].tagDraft; delete state[i].tagStarts; delete state[i].out;
   // A pre-labeled break that Chase re-tags is his call now, not the pipeline's.
   delete state[i].auto;
   if (state[i].verdict && EL[state[i].verdict]){
     lastAnswer = state[i].verdict;
     try { localStorage.setItem('tag_gap_last_' + SESSION_ID, lastAnswer); } catch(e) {}
   }
+  save();
+}
+// The x on a gap card (Chase 12/8): nobody on the part the whole gap -> Study Pause
+// (not timed) and the card folds to one line. "Put it back" undoes it.
+function takeOut(i, undo){
+  i = String(i);
+  const st = state[i] = state[i] || {};
+  if (undo){ delete st.out; if (st.verdict === 'study_pause') st.verdict = null; save(); return; }
+  delete st.parts; delete st.tagDraft; delete st.tagStarts; delete st.auto;
+  st.verdict = 'study_pause'; st.out = true;
   save();
 }
 function setNote(i, t){
@@ -1250,6 +1290,7 @@ function refresh(){
       } else ps.classList.remove('on');
     }
     el.classList.toggle('done', !!v);
+    el.classList.toggle('out', !!st.out && v === 'study_pause');
     el.classList.toggle('auto', !!st.auto && !!v && v === el.dataset.autotag);
     if (v) reviewed++;
     const ta = el.querySelector('.note');
@@ -1363,7 +1404,7 @@ function saveSplit(){
   const st = state[splitFor] = state[splitFor] || {};
   st.verdict = isCam(el) ? 'cam_filled' : 'split';
   st.parts = parts;
-  delete st.auto;
+  delete st.auto; delete st.tagDraft; delete st.tagStarts; delete st.out;
   document.getElementById('splitDlg').close();
   save();
 }
@@ -1621,92 +1662,139 @@ function vStatus(){
   tagTick();
 }
 
-// ---- Split while you watch (Chase, 2026-12-01) ----
-// Under the video / photos: when he FINISHES something, press what it was.
-// That labels the time since the last press (or the gap start) - the time
-// comes from the video or photo itself, nothing typed or guessed. Time after
-// the last press stays "not labeled yet" until the next press; the gap's
-// answer is saved once the whole gap is labeled (presses before that are kept
-// as a draft on the gap, so closing and coming back loses nothing).
-let tagGap = null, tagMarks = [], tagOrder = [];
+// ---- Split while you watch (Chase, 2026-12-01; changed 2026-12-08) ----
+// Under the video / photos: press what he's DOING NOW. A press starts that
+// element at that spot in the video or photo and it runs until the next press
+// (or the gap end) - the time comes from the video or photo itself, nothing
+// typed or guessed. The first press in a gap starts at the gap start.
+// "He starts here" makes everything before that spot Study Pause (nobody on
+// the part, not timed). No pop-ups: messages show in the box under the buttons.
+// tagMarks = [{t, k}]: from t (seconds into the gap) on, he's doing k
+// (k null = not labeled yet). Saved on the gap as st.tagStarts until the whole
+// gap is labeled; st.tagDraft keeps the end-based draft the export reads.
+let tagGap = null, tagMarks = [], tagHist = [];
 const tagDur = () => Math.max(1, vTo - vFrom);
 const tagNow = () => Math.min(tagDur(), Math.max(0, nowGlobal() - vFrom));
 function tagLoad(i){
-  tagGap = i; tagMarks = []; tagOrder = [];
+  tagGap = i; tagMarks = []; tagHist = [];
   const dlg = document.getElementById('vidDlg'), box = document.getElementById('tagBox');
   dlg.classList.toggle('tagging', !!i);
   if (!i){ box.innerHTML = ''; return; }
   const st = state[i] || {}, d = Math.round(tagDur());
-  if (st.tagDraft && st.tagDraft.length) tagMarks = st.tagDraft.map(m=>({t: m.t, k: m.k}));
-  else if (st.parts && st.parts.length && st.verdict === 'split'){ let t = 0; st.parts.forEach(p=>{ t += p.sec; tagMarks.push({t: Math.min(t, d), k: p.k}); }); }
-  else if (st.verdict && (EL[st.verdict] || st.verdict === 'study_pause')) tagMarks.push({t: d, k: st.verdict});
+  if (!st.verdict && st.tagStarts && st.tagStarts.length) tagMarks = st.tagStarts.map(m=>({t: m.t, k: m.k || null}));
+  else if (!st.verdict && st.tagDraft && st.tagDraft.length){
+    // Drafts saved before 12/8 (a press ENDED a stretch then).
+    let a = 0;
+    st.tagDraft.slice().sort((x, y)=>x.t - y.t).forEach(m=>{ if (m.t - a >= 0.5){ tagMarks.push({t: a, k: m.k}); a = m.t; } });
+    if (a < d - 0.5) tagMarks.push({t: a, k: null});
+  }
+  else if (st.parts && st.parts.length && st.verdict === 'split'){ let t = 0; st.parts.forEach(p=>{ tagMarks.push({t: Math.min(t, d), k: p.k}); t += p.sec; }); }
+  else if (st.verdict && (EL[st.verdict] || st.verdict === 'study_pause')) tagMarks.push({t: 0, k: st.verdict});
   tagDraw();
 }
-// Each mark ENDS a stretch: (previous mark, this mark] is mark.k.
-function tagSegs(){
-  const m = tagMarks.slice().sort((a, b)=>a.t - b.t), out = [];
-  let a = 0;
-  m.forEach(x=>{
-    if (x.t - a >= 0.5){
-      if (out.length && out[out.length - 1].k === x.k){ out[out.length - 1].b = x.t; out[out.length - 1].t = x.t; }
-      else out.push({k: x.k, a, b: x.t, t: x.t});
-    }
-    a = Math.max(a, x.t);
-  });
+// Every stretch of the gap, labeled (k) or not yet (k null). The same element back to back is one stretch.
+function tagAll(){
+  const d = Math.round(tagDur()), m = tagMarks.slice().sort((a, b)=>a.t - b.t), out = [];
+  const add = (k, a, b)=>{
+    if (b - a < 0.5) return;
+    const last = out[out.length - 1];
+    if (last && last.k === k){ last.b = b; return; }
+    out.push({k, a, b, t: a});
+  };
+  if (!m.length) return [{k: null, a: 0, b: d, t: 0}];
+  if (m[0].t > 0.5) add(null, 0, m[0].t);
+  m.forEach((x, j)=>add(x.k || null, x.t, j + 1 < m.length ? m[j + 1].t : d));
   return out;
 }
-const tagCovered = segs => segs.length > 0 && segs[segs.length - 1].b >= Math.round(tagDur()) - 0.5;
+function tagSegs(){ return tagAll().filter(s=>s.k); }
+const tagCovered = () => tagMarks.length > 0 && tagAll().every(s=>s.k);
+function tagMsg(t){
+  const m = document.getElementById('tgMsg'); if (!m) return;
+  m.textContent = t || ''; m.style.display = t ? '' : 'none';
+  clearTimeout(tagMsg.h); if (t) tagMsg.h = setTimeout(()=>{ m.style.display = 'none'; }, 6000);
+}
+const tagSnap = () => { tagHist.push(JSON.stringify(tagMarks)); if (tagHist.length > 300) tagHist.shift(); };
 function tagHere(k){
   if (!tagGap || !k) return;
-  const d = Math.round(tagDur());
-  let t = Math.round(tagNow());
-  // At (or right by) the end of the gap - or on the last photo - it labels to the end.
-  // (Gap end parks the video 5 s before the end so you see the weld restart.)
-  if (t >= d - 6 || (vMode === 'frames' && fIdx === fList.length - 1)) t = d;
-  if (t < 1){ alert('Move ahead to where he finishes it, then press what it was \u2014 it labels the time up to that point.'); return; }
-  if (t <= tagLock() + 0.5){ tagLockedMsg(); return; }
-  const same = tagMarks.find(x=>Math.abs(x.t - t) < 1);
-  if (same) same.k = k; else { const x = {t, k}; tagMarks.push(x); tagOrder.push(x); }
+  const d = Math.round(tagDur()), lock = tagLock(), t = Math.round(tagNow());
+  if (lock && t < lock + 0.5){ tagLockedMsg(); return; }
+  tagSnap();
+  const base = lock || 0, m = tagMarks.slice().sort((a, b)=>a.t - b.t);
+  const pend = m.filter(x=>!x.k && x.t <= t + 0.5).pop() || m.find(x=>!x.k && x.t >= base - 0.5);
+  const first = m.find(x=>x.t >= base - 0.5);
+  if (pend) pend.k = k;                                                          // the stretch waiting for a label
+  else if (!first || (first.t > base + 0.5 && t < first.t)) tagMarks.push({t: base, k});   // first press: from the gap start
+  else if (t >= d - 1) m[m.length - 1].k = k;                                    // at the very end: re-labels the last stretch
+  else { const same = tagMarks.find(x=>Math.abs(x.t - t) < 1); if (same) same.k = k; else tagMarks.push({t, k}); }
   tagCommit();
+}
+// "Start observation here": nobody on the part before this spot (Study Pause, not timed),
+// back to the gap start - or to where the last observation ended in this gap.
+function tagStartHere(){
+  if (!tagGap) return;
+  const st = state[tagGap] || {}, lock = tagLock(), t = Math.round(tagNow());
+  const ce = endsCycle(st) && Number(st.cycleEnd) > 0 && Number(st.cycleEnd) < t ? Number(st.cycleEnd) : 0;
+  const base = Math.max(lock || 0, ce);
+  if (t <= base + 0.5){ tagMsg('Go to the spot where he starts, then press ▶ Start observation here.'); return; }
+  tagSnap();
+  tagMarks = tagMarks.filter(x=>x.t < base - 0.5 || x.t >= t + 0.5);
+  tagMarks.push({t: base, k: 'study_pause'}, {t, k: null});
+  tagCommit();
+  tagMsg('Observation starts at ' + fmtDur(t) + '. Before that is Study Pause (not timed). Now press what he’s doing.');
+}
+// "End observation here": the bucket is done at this spot; the rest of the gap starts the next one.
+function tagEndHere(andExport){
+  if (!tagGap) return;
+  const t = Math.round(tagNow()), lock = tagLock();
+  if (t <= 0.5){ tagMsg('Go to the spot where the bucket is finished, then press ■ End observation here.'); return; }
+  if (lock){ tagMsg('This gap already has an observation ending in it (exported). Undo that first.'); return; }
+  tagEndAt(t, !!andExport);
+  if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. What comes after starts the next one.');
+}
+// "Take out this whole gap": nobody on the part the whole time - same as the x on the gap card.
+function tagTakeOut(){
+  if (!tagGap || !document.getElementById('vidDlg').open) return;
+  const g = tagGap;
+  document.getElementById('vidDlg').close();
+  takeOut(g);
 }
 function tagUndo(){
-  const x = tagOrder[tagOrder.length - 1];
-  if (!x) return;
-  if (x.t <= tagLock() + 0.5){ tagLockedMsg(); return; }
-  tagOrder.pop();
-  tagMarks = tagMarks.filter(m=>m !== x);
-  tagCommit();
+  if (!tagHist.length){ tagMsg('Nothing to undo.'); return; }
+  tagMarks = JSON.parse(tagHist.pop()); tagCommit();
 }
 function tagRemove(t){
-  if (t <= tagLock() + 0.5){ tagLockedMsg(); return; }
-  tagMarks = tagMarks.filter(m=>m.t !== t); tagCommit();
+  const lock = tagLock();
+  if (lock && t < lock - 0.5){ tagLockedMsg(); return; }
+  tagSnap(); tagMarks = tagMarks.filter(m=>m.t !== t); tagCommit();
 }
 function tagClear(){
   const lock = tagLock();
   if (lock){
     if (!confirm('Clear what you labeled after ' + fmtDur(lock) + '? The part exported with the last bucket stays.')) return;
-    tagMarks = tagMarks.filter(m=>m.t <= lock + 0.5); tagOrder = [];
+    tagSnap(); tagMarks = tagMarks.filter(m=>m.t < lock - 0.5); tagMarks.push({t: lock, k: null});
     tagCommit(); return;
   }
   if (!confirm('Clear the parts for this gap?')) return;
-  tagMarks = []; tagOrder = [];
+  tagSnap(); tagMarks = [];
   const st = state[tagGap] = state[tagGap] || {};
-  delete st.parts; delete st.tagDraft; st.verdict = null; delete st.auto;
+  delete st.parts; delete st.tagDraft; delete st.tagStarts; st.verdict = null; delete st.auto;
   save(); tagDraw();
 }
 function tagCommit(){
-  const segs = tagSegs(), st = state[tagGap] = state[tagGap] || {}, d = Math.round(tagDur());
-  delete st.auto;
-  if (!tagCovered(segs)){
+  const st = state[tagGap] = state[tagGap] || {}, d = Math.round(tagDur()), all = tagAll();
+  delete st.auto; delete st.out;
+  if (!tagCovered()){
     // Not the whole gap yet: keep the presses as a draft, don't answer the gap.
-    st.tagDraft = tagMarks.map(m=>({t: m.t, k: m.k}));
+    st.tagStarts = tagMarks.map(m=>({t: m.t, k: m.k || null}));
+    const pre = []; for (const s of all){ if (!s.k) break; pre.push({t: s.b, k: s.k}); }   // labeled from the gap start (End & export reads it)
+    if (pre.length) st.tagDraft = pre; else delete st.tagDraft;
     delete st.parts; st.verdict = null;
     save(); tagDraw(false); return;
   }
-  delete st.tagDraft;
-  if (segs.length === 1){ delete st.parts; st.verdict = segs[0].k; }
+  delete st.tagDraft; delete st.tagStarts;
+  if (all.length === 1){ delete st.parts; st.verdict = all[0].k; }
   else {
-    const parts = segs.map(s=>({k: s.k, sec: Math.round(s.b) - Math.round(s.a)}));
+    const parts = all.map(s=>({k: s.k, sec: Math.round(s.b) - Math.round(s.a)}));
     parts[parts.length - 1].sec = d - parts.slice(0, -1).reduce((x, p)=>x + p.sec, 0);
     st.verdict = 'split'; st.parts = parts.filter(p=>p.sec > 0);
   }
@@ -1715,14 +1803,15 @@ function tagCommit(){
 function tagDraw(saved){
   const box = document.getElementById('tagBox');
   if (!tagGap){ box.innerHTML = ''; return; }
-  const d = tagDur(), segs = tagSegs(), pct = s => (100 * s / d).toFixed(2) + '%';
-  const done = tagCovered(segs), upTo = segs.length ? segs[segs.length - 1].b : 0;
+  const d = tagDur(), all = tagAll(), segs = all.filter(s=>s.k), pct = s => (100 * s / d).toFixed(2) + '%';
+  const done = tagCovered();
   let h = '<div class="tgtop"><span class="tgnow" id="tgNow"></span>' +
-    '<span class="tghint">When he <b>finishes</b> something, press what it was \u2014 it labels the time since your last press (the time comes from the ' +
-    (vMode === 'frames' ? 'photo' : 'video') + ').</span></div>' +
+    '<span class="tghint">Press what he’s <b>doing now</b> — it starts at this spot in the ' + (vMode === 'frames' ? 'photo' : 'video') +
+    ' and runs until your next press (or the gap end). Your first press starts at the gap start.</span></div>' +
     '<div class="tgbar" id="tgBar" onclick="tagSeek(event)">' +
-    segs.map(s=>'<div class="tgseg" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + ';background:' + colorOf(s.k) + '"><span>' + labelOf(s.k) + '</span></div>').join('') +
-    (!done ? '<div class="tgseg tgrest" style="left:' + pct(upTo) + ';width:' + pct(d - upTo) + '"><span>not labeled yet</span></div>' : '') +
+    all.map(s=>s.k
+      ? '<div class="tgseg" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + ';background:' + colorOf(s.k) + '"><span>' + labelOf(s.k) + '</span></div>'
+      : '<div class="tgseg tgrest" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + '"><span>not labeled yet</span></div>').join('') +
     (endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? '<div class="tgcycmark" style="left:' + pct(Math.min(d, state[tagGap].cycleEnd)) + '" title="Cycle ends here"></div>' : '') +
     (tagLock() ? '<div class="tglock" style="left:0;width:' + pct(tagLock()) + '"><span>✓ Exported with the last bucket</span></div>' : '') +
     '<div class="tghead" id="tgHead"></div></div>' +
@@ -1730,32 +1819,38 @@ function tagDraw(saved){
     '<div class="tgbtns">';
   QUICK_KEYS.forEach((k, n)=>{ h += '<button style="background:' + EL[k].color + '" onclick="tagHere(\'' + k + '\')">' + (ICON[k] || '') + ' ' + EL[k].label + '<kbd>' + (n + 1) + '</kbd></button>'; });
   h += '<button style="background:' + PAUSE.color + ';color:#fff" onclick="tagHere(\'study_pause\')">\u{1FA91} Nobody on the part<kbd>P</kbd></button>' +
-    '<select onchange="tagHere(this.value);this.value=\'\'"><option value="">Something else\u2026</option>' + optionsHtml(false, '') + '</select></div>';
-  // End the observation right on the line where the bucket finishes. Works
-  // whether the rest of the gap is labeled yet or not.
+    '<select onchange="tagHere(this.value);this.value=\'\'"><option value="">Something else…</option>' + optionsHtml(false, '') + '</select></div>' +
+    '<div class="tgbtns tgobs">' +
+    '<button class="tgstart" onclick="tagStartHere()" title="Nobody on the part before this spot — that time is Study Pause, not timed">▶ Start observation here<kbd>S</kbd></button>' +
+    '<button class="tgendh" onclick="tagEndHere(false)" title="The bucket is done at this spot — what comes after starts the next observation">■ End observation here<kbd>E</kbd></button>' +
+    '<button class="tgendh ex" onclick="tagEndHere(true)" title="End it here and save that bucket to the Database now">■⬇ End &amp; export here</button>' +
+    '<button class="tgout" onclick="tagTakeOut()" title="Nobody on the part this whole gap — take it out (not timed)">× Take out this whole gap</button></div>' +
+    '<div class="tgmsg" id="tgMsg" style="display:none"></div>';
+  // End the observation right on the line where the bucket finishes.
   const ce = endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? Number(state[tagGap].cycleEnd) : null;
   const lock = tagLock();
   const rowEnd = s => {
-    if (lock && s.b <= lock + 0.5) return '<span class="tgok">\u2713 exported with the last bucket</span>';
+    if (lock && s.b <= lock + 0.5) return '<span class="tgok">✓ exported with the last bucket</span>';
     if (ce != null && Math.abs(ce - s.b) <= 0.5)
-      return '<span class="tgcyc">\u25A0 cycle ends here</span>' +
-        (lock ? '' : '<button class="tgend ex" onclick="endAndExport(tagGap,' + s.b + ')">\u25A0\u2B07 Export that bucket</button>' +
+      return '<span class="tgcyc">■ cycle ends here</span>' +
+        (lock ? '' : '<button class="tgend ex" onclick="endAndExport(tagGap,' + s.b + ')">■⬇ Export that bucket</button>' +
                      '<a class="tgun" onclick="tagUnEndCycle()">undo end</a>');
     if (lock) return '';   // one bucket change per gap once it's exported
-    return '<button class="tgend" onclick="tagEndAt(' + s.b + ',false)">\u25A0 End cycle here</button>' +
-           '<button class="tgend ex" onclick="tagEndAt(' + s.b + ',true)">\u25A0\u2B07 End &amp; export here</button>';
+    return '<button class="tgend" onclick="tagEndAt(' + s.b + ',false)">■ End cycle here</button>' +
+           '<button class="tgend ex" onclick="tagEndAt(' + s.b + ',true)">■⬇ End &amp; export here</button>';
   };
-  h += '<div class="tglist">' + segs.map(s=>'<div class="tgrow"><i style="background:' + colorOf(s.k) + '"></i>' +
-      '<a onclick="tagJump(' + s.a + ')" title="Go there">' + fmtDur(s.a) + ' \u2192 ' + fmtDur(s.b) + '</a><span><b>' + labelOf(s.k) + '</b> \u00b7 ' + fmtDur(s.b - s.a) + '</span>' +
-      rowEnd(s) +
-      (lock && s.b <= lock + 0.5 ? '' : '<button class="x" title="Take this one out" onclick="tagRemove(' + s.t + ')">&times;</button>') + '</div>').join('') +
-    (!done ? '<div class="tgrow"><i style="background:#3a4660"></i><a onclick="tagJump(' + upTo + ')" title="Go there">' + fmtDur(upTo) + ' \u2192 ' + fmtDur(d) + '</a>' +
-      '<span class="tghint">not labeled yet \u2014 ' + (segs.length ? 'when the next thing ends, press it (use <b>Gap end</b> for the last one)' : 'play / step ahead and press what he was doing when it ends') + '</span></div>' : '') +
+  h += '<div class="tglist">' + all.map(s=>s.k
+      ? '<div class="tgrow"><i style="background:' + colorOf(s.k) + '"></i>' +
+        '<a onclick="tagJump(' + s.a + ')" title="Go there">' + fmtDur(s.a) + ' → ' + fmtDur(s.b) + '</a><span><b>' + labelOf(s.k) + '</b> · ' + fmtDur(s.b - s.a) + '</span>' +
+        rowEnd(s) +
+        (lock && s.b <= lock + 0.5 ? '' : '<button class="x" title="Take this one out (the stretch before it runs on)" onclick="tagRemove(' + s.t + ')">&times;</button>') + '</div>'
+      : '<div class="tgrow"><i style="background:#3a4660"></i><a onclick="tagJump(' + s.a + ')" title="Go there">' + fmtDur(s.a) + ' → ' + fmtDur(s.b) + '</a>' +
+        '<span class="tghint">not labeled yet — go there and press what he’s doing</span></div>').join('') +
     '</div>' +
-    '<div class="tgfoot"><button onclick="tagUndo()">\u21b6 Undo last</button><button onclick="tagClear()">Clear</button>' +
+    '<div class="tgfoot"><button onclick="tagUndo()">↶ Undo last</button><button onclick="tagClear()">Clear</button>' +
     '<button onclick="var g=tagGap;document.getElementById(\'vidDlg\').close();openSplit(g)">Type minutes instead</button>' +
-    (saved ? '<span class="tgsaved">\u2713 Whole gap labeled \u2014 saved to Gap ' + tagGap + '</span>'
-           : segs.length ? '<span class="tghint">Kept as a draft \u2014 the gap is answered once it\u2019s all labeled</span>' : '') + '</div>';
+    (done ? '<span class="tgsaved">✓ Whole gap labeled — saved to Gap ' + tagGap + '</span>'
+          : segs.length ? '<span class="tghint">Kept as a draft — the gap is answered once it’s all labeled</span>' : '') + '</div>';
   box.innerHTML = h;
   tagTick();
 }
@@ -1769,7 +1864,7 @@ function tagLock(){
   const seg = cycleSegments().find(s=>Math.abs(s.to - endAt) < 0.01);
   return seg && isDone(seg) ? Number(st.cycleEnd) : 0;
 }
-function tagLockedMsg(){ alert('That part was already exported with the last bucket. The new observation starts at ' + fmtDur(tagLock()) + ' — label from there on.'); }
+function tagLockedMsg(){ tagMsg('That part was already exported with the last bucket. The new observation starts at ' + fmtDur(tagLock()) + ' \u2014 label from there on.'); }
 // The bucket changed partway through this gap: the cycle ends where the
 // labeling has got to (e.g. right after Unloading Parts), the rest of the gap
 // starts the next cycle.
@@ -1827,6 +1922,8 @@ document.addEventListener('keydown', e=>{
   const n = Number(e.key);
   if (n >= 1 && n <= QUICK_KEYS.length){ tagHere(QUICK_KEYS[n - 1]); e.preventDefault(); }
   else if (e.key === 'p' || e.key === 'P'){ tagHere('study_pause'); e.preventDefault(); }
+  else if (e.key === 's' || e.key === 'S'){ tagStartHere(); e.preventDefault(); }
+  else if (e.key === 'e' || e.key === 'E'){ tagEndHere(false); e.preventDefault(); }
   else if (e.key === 'z' || e.key === 'Z'){ tagUndo(); e.preventDefault(); }
 });
 // "Split into parts" opens the video with these buttons when the footage can play.
