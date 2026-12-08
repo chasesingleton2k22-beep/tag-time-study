@@ -3192,9 +3192,9 @@ function elementsForStream() {
   }
   // Weld and Fabrication both show on every process, regardless of process name.
   if (state.stream === 'Thumbs') {
-    return COMMON_ELEMENTS.map(el =>
+    return [...COMMON_ELEMENTS.map(el =>
       THUMBS_ELEMENT_RENAMES[el.name] ? { ...el, name: THUMBS_ELEMENT_RENAMES[el.name] } : el
-    );
+    ), ...TOOTH_BEAD_ELEMENTS];
   }
   // Assembly (both plants) uses the Custom Fab element set: "...Part" names, Verify Parts, no Roll Bucket.
   if (isCustomFabProduct(state.stream) || state.stream === 'Assembly') {
@@ -3203,17 +3203,21 @@ function elementsForStream() {
     );
     const firstAmber = els.findIndex(el => el.tier === 'amber');
     els.splice(firstAmber, 0, ...CUSTOM_FAB_EXTRA_ELEMENTS);
-    return els;
+    return [...els, ...TOOTH_BEAD_ELEMENTS];
   }
   // Large Bucket: welding is done in one Weld cycle, so the weld is timed by component (Chase 12/7): tap Teeth Weld,
   // Bushing Weld or Ear Weld as the welder moves from one to the other; everything else stays on Weld.
   // With the tooth details (# of teeth, tooth type) on the cycle, Teeth Weld time / # of teeth = time per tooth.
-  if (state.stream === 'Large Bucket') return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS, ...TOOTH_BEAD_ELEMENTS];
-  return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS];
+  // Every other weld step (both plants, Chase 12/8) gets the same buttons; vaHiddenFor shows them only on weld steps.
+  return [...ROLL_ELEMENTS, ...COMMON_ELEMENTS, ...TOOTH_BEAD_ELEMENTS];
 }
-const TOOTH_BEAD_ELEMENTS = [{ name: 'Teeth Weld', tier: 'green' }, { name: 'Bushing Weld', tier: 'green' }, { name: 'Ear Weld', tier: 'green' }];
+const TOOTH_BEAD_ELEMENTS = [{ name: 'Teeth Weld', tier: 'green' }, { name: 'Bushing Install', tier: 'green' }, { name: 'Bushing Weld', tier: 'green' }, { name: 'Ear Weld', tier: 'green' }];
 const REPEAT_TAP_ELEMENTS = new Set();   // no element restarts on a re-tap now (the old Bead / Filler Bead buttons did)
-function isToothWeld(stream, process) { return stream === 'Large Bucket' && process === 'Weld'; }
+function isToothWeld(stream, process) {
+  if (stream === 'Large Bucket') return process === 'Weld';
+  // Plant 2 bucket weld steps (Manual Shell Weld, Final Weld): ask Tooth Type / # of Teeth too, for minutes per tooth.
+  return (stream === 'Quick Hitch' || stream === 'Pin On') && /weld/i.test(String(process || '')) && !isTeethProcess(process);
+}
 // "Bead #3": which bead this is in the current cycle, so the timer can watch the show build up.
 function repeatTapLabel(active) {
   if (!active || !REPEAT_TAP_ELEMENTS.has(active.name)) return active ? active.name : '';
@@ -3805,8 +3809,12 @@ function vaHiddenFor(stream, process) {
   if (!roll && (weld || install)) hide.add('Form Part');
   if (stream === 'Large Bucket') {
     if (p !== 'weld' && p !== 'teeth and logo') hide.add('Teeth Weld');
+    if (p !== 'weld') hide.add('Bushing Install');
     if (p !== 'weld' && p !== 'bushing weld') hide.add('Bushing Weld');
     if (p !== 'weld' && p !== 'ears') hide.add('Ear Weld');
+  } else if (!weld) {
+    // Every other stream: the weld-by-component buttons show on any weld step (Chase 12/8).
+    ['Teeth Weld', 'Bushing Install', 'Bushing Weld', 'Ear Weld'].forEach(n => hide.add(n));
   }
   return hide;
 }
@@ -5998,7 +6006,7 @@ if (BREAK_TIER) EDIT_TIERS.push('break');
 const TIER_LABELS = { green: 'Value Added', amber: 'Necessary', red: 'Non-Value Added', break: 'Scheduled Break (not in cycle time)' };
 const TIER_SHORT  = { green: 'VA', amber: 'Nec', red: 'NVA', break: 'Break' };
 // Elements the Excel export looks for by name (Preheat column, Positioning count, Tooth beads).
-const EXPORT_LINKED_ELEMENTS = new Set(['Preheat Time', 'Teeth Weld', 'Bushing Weld', 'Ear Weld', ...POSITIONING_ELEMENT_NAMES]);
+const EXPORT_LINKED_ELEMENTS = new Set(['Preheat Time', 'Teeth Weld', 'Bushing Install', 'Bushing Weld', 'Ear Weld', ...POSITIONING_ELEMENT_NAMES]);
 const BAD_SHEET_CHARS = /[\\\/\?\*\[\]:]/;
 
 function defaultSettings() {
@@ -6080,6 +6088,7 @@ const LOCKED_ELEMENTS = new Set([...EXPORT_LINKED_ELEMENTS, BREAK_ELEMENT_NAME])
 function isLockedElement(name) { return LOCKED_ELEMENTS.has(ELEMENT_MERGES[name] || name); }
 const MASTER_ELEMENT_UPDATES = [
   { rev: 1, date: '2026-12-07', names: ['Teeth Weld', 'Bushing Weld', 'Ear Weld'] },
+  { rev: 2, date: '2026-12-08', names: ['Teeth Weld', 'Bushing Install', 'Bushing Weld', 'Ear Weld'] },
 ];
 function normalizeElements(list) {
   const seen = new Set(), merged = [];
