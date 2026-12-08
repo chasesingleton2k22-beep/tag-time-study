@@ -294,6 +294,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .nb.nbs{background:#2fbf71}
 .tgobs-row .tgcyc{background:#1f7a4d;color:#fff}
 .tgbtns button.tgstart{background:#fff;color:#091d44;border-color:#091d44}
+.tgbtns button.tgstart kbd{background:#e4e8f2;color:#091d44}
 .tgobs{margin-top:0}
 .tgbtns button.tgendh{background:#e6b020;border-color:#e6b020;color:#091d44}
 .tgbtns button.tgendh.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
@@ -312,6 +313,8 @@ html[data-theme="light"] #tagBox{border-top-color:#c8ccd4}
 html[data-theme="light"] .vbar button{background:#ffffff;border-color:#0c2c92;color:#0c2c92;font-weight:700}
 html[data-theme="light"] .vbar button:hover{background:#eef1f8}
 html[data-theme="light"] .vbar button.on{background:#ffd54f;color:#091d44;border-color:#e6b020}
+html[data-theme="light"] #vModes button{background:#ffffff;border-color:#0c2c92;color:#0c2c92;font-weight:700}
+html[data-theme="light"] #vModes button.on{background:#ffd54f;color:#091d44;border-color:#e6b020}
 html[data-theme="light"] #vSpeed{color:#242424}
 .gright{display:flex;align-items:flex-start;gap:10px}
 .gxout{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;width:30px;height:30px;font-size:20px;line-height:1;cursor:pointer;padding:0}
@@ -412,6 +415,7 @@ body:not(.show-gx) .gap.gx{display:none}
 .zbar button{background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.3);color:#fff;
   border-radius:99px;padding:6px 14px;font-size:14px;cursor:pointer}
 .zclose{position:fixed;top:12px;right:14px;z-index:2}
+html.bw #vid,html.bw #fimg,html.bw #zoomImg,html.bw .fframe img,html.bw .frame img{filter:grayscale(1) contrast(1.12)}
 /* ===== Time Study look (colors/shapes read from the tablet app's :root, .topbar, .element-btn, .bucket-row) ===== */
 :root:root:root{
   --bg:#091d44; --panel:#163569; --panel2:#0f2759; --ink:#ffffff; --muted:#b9c4d8;
@@ -626,6 +630,44 @@ html[data-theme="light"] .menu-pop button{color:#242424 !important}
 html[data-theme="light"] textarea.note,html[data-theme="light"] .opbox input,html[data-theme="light"] .xgrid input,html[data-theme="light"] .xgrid select{background:#ffffff !important;color:#242424 !important;border-color:#c8ccd4 !important}
 html[data-theme="light"] .opbox,html[data-theme="light"] .opbox label{color:#242424 !important}
 html[data-theme="light"] .pill{color:#242424 !important}
+html[data-theme="light"] #barStatus{color:#0c2c92}
+html[data-theme="light"] .tlabel{color:#7a5b00}
+html[data-theme="light"] .tbig{color:#0c2c92}
+html[data-theme="light"] code{background:#eef1f8;border-color:#c8ccd4;color:#0c2c92}
+html[data-theme="light"] .fframe .cap,html[data-theme="light"] .frame .cap{color:#e8ecf6 !important}
+html[data-theme="light"] .fmarker{color:#8a94a6}
+html[data-theme="light"] .dlg-x{color:#0c2c92}
+html[data-theme="light"] .help li,html[data-theme="light"] .help p,html[data-theme="light"] .help b{color:#242424}
+/* Log screen, light: white cards on a light grey page, navy text, gold accents */
+html[data-theme="light"] #logDlg .plant-label{color:#0c2c92}
+html[data-theme="light"] #logDlg .topbar-subtitle{color:#5b5b5b}
+html[data-theme="light"] #log-view-tabs{background:#f0f2f6;border-bottom-color:#e6b020}
+html[data-theme="light"] .log-view-tab{color:#5b6472}
+html[data-theme="light"] .log-view-tab.active{color:#0c2c92;border-bottom-color:#e6b020}
+html[data-theme="light"] #log-action-bar{background:#f7f8fb;border-bottom-color:#c8ccd4}
+html[data-theme="light"] #logBody{background:#eef1f6}
+html[data-theme="light"] .empty-log-msg{color:#5b5b5b}
+html[data-theme="light"] .bucket-row{background:#ffffff;color:#242424;box-shadow:0 2px 8px rgba(16,24,40,.1)}
+html[data-theme="light"] .bucket-time-label{color:#0c2c92}
+html[data-theme="light"] .bucket-origin-badge{color:#0c2c92;background:#eef1f8;border-color:#c8ccd4}
+html[data-theme="light"] .bucket-fields,html[data-theme="light"] .bucket-fields .lbl,html[data-theme="light"] .expand-hint{color:#5b5b5b}
+html[data-theme="light"] .bucket-fields b,html[data-theme="light"] .bucket-fields span:not(.lbl),html[data-theme="light"] .tier-chip{color:#242424}
+html[data-theme="light"] .bucket-action-btn.edit{background:#ffffff;color:#0c2c92}
+html[data-theme="light"] .bucket-origin-badge{color:#8a4b00 !important}
+html[data-theme="light"] #logBody .tier-chip,html[data-theme="light"] #logBody [style*="b9c4d8"],html[data-theme="light"] #logBody [style*="8a9ab8"]{color:#5b5b5b !important}
+html[data-theme="light"] .bucket-element-row{background:#f4f6fa;color:#242424}
+html[data-theme="light"] .bucket-element-note{color:#3d4a63}
+html[data-theme="light"] .pareto-head{background:#ffffff;border-color:#e6b020}
+html[data-theme="light"] .pareto-scope,html[data-theme="light"] .pareto-target b,html[data-theme="light"] .pareto-cut span{color:#0c2c92}
+html[data-theme="light"] .pareto-meta,html[data-theme="light"] .pareto-va,html[data-theme="light"] .pareto-cum,html[data-theme="light"] .pareto-cols,
+html[data-theme="light"] .pareto-rank,html[data-theme="light"] .pareto-legend,html[data-theme="light"] .log-deleted-h{color:#5b5b5b}
+html[data-theme="light"] .pareto-thin{color:#a85a00}
+html[data-theme="light"] .pareto-target,html[data-theme="light"] .pareto-name,html[data-theme="light"] .pareto-val,html[data-theme="light"] .log-deleted-row{color:#242424}
+html[data-theme="light"] .pareto-track{background:#e4e6ea}
+html[data-theme="light"] .pareto-notes-hint{color:#1565c0}
+html[data-theme="light"] .pareto-notes{background:#eef4fc;color:#243b5a}
+html[data-theme="light"] .log-undo{color:#0c2c92;background:#fff7dc}
+html[data-theme="light"] .log-undo button,html[data-theme="light"] .log-deleted-row button{background:#ffffff;color:#0c2c92}
 </style></head><body>
 <div id="root"></div>
 <dialog id="logDlg">
@@ -850,6 +892,7 @@ function camCard(k, c){
   <div class="ci"><b>&#128249; Video Review</b><span>Continuous Improvement &middot; TAG Mfg</span></div>
   <div class="tb-sp"></div>
   <button class="tbtn" onclick="window.parent.vrCloseSession()" title="Back to the list of sessions">&larr; <span class="lbl">All sessions</span></button>
+  <button class="tbtn bwbtn" onclick="toggleBW()" title="Show the video and photos in black and white (easier to watch when the camera's color came out red)">&#9680; <span class="lbl">Black &amp; white</span></button>
   <button class="tbtn round" onclick="document.getElementById('helpDlg').showModal()" title="How this works">?</button>
   <details class="menu" id="menu"><summary class="tbtn round" title="More">&#8943;</summary>
     <div class="menu-pop">
@@ -907,13 +950,15 @@ function camCard(k, c){
   <img id="zoomImg" alt="Enlarged photo" onclick="stepZoom(1)">
   <div class="zbar"><button id="zPrev" onclick="stepZoom(-1)">&larr; Prev</button>
     <span id="zoomCap"></span><button id="zNext" onclick="stepZoom(1)">Next &rarr;</button>
-    <button id="zPlay" onclick="playFromZoom()">&#9654; Play from this photo</button></div>
+    <button id="zPlay" onclick="playFromZoom()">&#9654; Play from this photo</button>
+    <button class="bwbtn" onclick="toggleBW()">&#9680; <span class="lbl">Black &amp; white</span></button></div>
   <div class="zans" id="zAns"></div>
 </dialog>
 <dialog id="vidDlg">
   <div class="vhead"><b id="vTitle"></b>
     <span id="vModes"><button data-m="video" onclick="setVMode('video')">&#9654; Video</button><button data-m="frames" onclick="setVMode('frames')">&#128247; Photos</button></span>
     <span class="vstat" id="vStat"></span>
+    <button class="tbtn bwbtn" onclick="toggleBW()" title="Black and white view">&#9680; <span class="lbl">Black &amp; white</span></button>
     <button class="tbtn" onclick="document.getElementById('vidDlg').close()">&times; Close</button></div>
   <video id="vid" controls preload="metadata" ontimeupdate="vStatus()" onended="vEnded()" onerror="vError()"></video>
   <div id="fview"><img id="fimg" alt="Photo from the gap"><div id="fcap"></div></div>
@@ -3084,6 +3129,21 @@ function logDeleted(){
   return buildBuckets().filter(b=>b._deleted).map(b=>({id: String(Math.round(b._from)), label: new Date(b.startTs).toLocaleString([], {month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) + ' \u00b7 ' + fmtDur(b._to - b._from)}));
 }
 function logRestore(id){ setPref(+id, 'deleted', false); }
+// Black & white view: one switch for the video, the photo viewer and the gap-card photos.
+// It only changes how things look; it's remembered on this device.
+const BW_KEY = 'tag_vr_bw';
+function bwOn(){ try { return localStorage.getItem(BW_KEY) === '1'; } catch (e) { return false; } }
+function applyBW(){
+  const on = bwOn();
+  document.documentElement.classList.toggle('bw', on);
+  document.querySelectorAll('.bwbtn').forEach(b=>{
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    const l = b.querySelector('.lbl'); if (l) l.textContent = on ? 'Back to color' : 'Black & white';
+  });
+}
+function toggleBW(){ try { localStorage.setItem(BW_KEY, bwOn() ? '0' : '1'); } catch (e) {} applyBW(); }
+applyBW();
 </script>
 <script>
 // One App: the reviewer's name from Settings > Video Review fills a blank "Timed by".
