@@ -301,6 +301,7 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 html[data-theme="light"] .tgbtns button.tgout{color:#c62828}
 .tgmsg{margin:4px 0 8px;padding:8px 12px;border-radius:8px;background:rgba(242,183,5,.18);border:1px solid rgba(242,183,5,.55);color:#f6d36b;font-weight:700;font-size:14px}
 html[data-theme="light"] .tgmsg{color:#6b4e00}
+html[data-theme="light"] .endhint kbd,html[data-theme="light"] .hint kbd,html[data-theme="light"] .help kbd{background:#f0f2f6;border-color:#c8ccd4;color:#0c2c92}
 html[data-theme="light"] .tgfoot button:not(.tgend){background:#ffffff;border-color:#0c2c92;color:#0c2c92;font-weight:700}
 html[data-theme="light"] .tgrow a{color:#0c2c92}
 html[data-theme="light"] .tgrow .x{color:#c62828;opacity:.85}
@@ -353,7 +354,14 @@ body:not(.show-gx) .gap.gx{display:none}
 .xonly{background:rgba(31,122,77,.14);border:1px solid rgba(31,122,77,.5);border-radius:8px;padding:8px 12px;margin:-4px 0 10px;font-size:14px}
 .xfill{color:#e6b020;font-size:12.5px;font-weight:700;margin-top:4px}
 .nb-tag{display:none;font-size:12px;font-weight:800;color:#091d44;background:#ffd54f;border-radius:99px;padding:3px 11px}
-.gap.nb-start .nb-tag{display:inline-block}
+.gap.nb-start .nb-tag{display:none}
+.obsbands:empty{display:none}
+.obsband{margin:2px 0 8px;padding:8px 12px;border-radius:10px;font-size:14px;line-height:1.35}
+.obsband b{font-weight:900;letter-spacing:.01em;text-transform:uppercase;font-size:13.5px}
+.obsband.start{background:#1f7a4d;color:#fff}
+.obsband.end{background:#ffd54f;color:#091d44}
+.gap.obs-start{border-left:6px solid #1f7a4d}
+.gap.obs-end{border-left:6px solid #e6b020}
 .tl .nb{position:absolute;top:-3px;bottom:-3px;width:3px;background:#e6b020;z-index:3}
 #expDlg .dlg{max-width:760px}
 .linkban{margin-top:12px;padding:10px 14px;border:2px solid #e6b020;border-radius:10px;background:rgba(230,176,32,.12);font-size:14px;line-height:1.6}
@@ -1135,6 +1143,33 @@ function fmtClock(sec){
   return d.toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
 }
 
+// The band on a gap card where an observation starts or ends: the clock time, how far into
+// the gap, and what it means.
+function fmtClockSec(sec){
+  if (!CLOCK_START) return fmtDur(sec);
+  return new Date(new Date(CLOCK_START).getTime() + sec * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
+}
+function obsBands(el, st, segs){
+  let box = el.querySelector('.obsbands');
+  if (!box){ box = document.createElement('div'); box.className = 'obsbands'; el.querySelector('.ghead').after(box); }
+  const s0 = +el.dataset.s, out = [];
+  const into = sec => sec > 0.5 ? ' (' + fmtDur(sec) + ' into the gap)' : ' (right at the start of the gap)';
+  if (endsCycle(st)){
+    const at = cycleEndAt(s0, st), seg = segs.find(x=>Math.abs(x.to - at) < 0.5), done = seg && isDone(seg);
+    const n = seg && !seg.discard ? segs.filter(x=>!x.discard).indexOf(seg) + 1 : 0;
+    out.push('<div class="obsband end"><b>■ Observation ' + (n ? n + ' ' : '') + 'ends in this gap</b> · ' + fmtClockSec(at) + into(Number(st.cycleEnd) || 0) +
+      (done ? ' · ✓ saved to the Database' : '') + '</div>');
+  }
+  if (startsObs(st)){
+    const at = obsStartAt(s0, st), before = segs.find(x=>Math.abs(x.to - at) < 0.5), mine = segs.find(x=>Math.abs(x.from - at) < 0.5);
+    const n = mine ? segs.filter(x=>!x.discard).indexOf(mine) + 1 : 0;
+    out.push('<div class="obsband start"><b>▶ Observation ' + (n ? n + ' ' : '') + 'starts in this gap</b> · ' + fmtClockSec(at) + into(Number(st.obsStart) || 0) +
+      (before && before.discard ? ' · the film before it is left out' : '') + '</div>');
+  }
+  box.innerHTML = out.join('');
+  el.classList.toggle('obs-start', startsObs(st));
+  el.classList.toggle('obs-end', endsCycle(st));
+}
 // What one card adds to the totals: [[key, seconds], ...] or null if unanswered.
 function contributions(el){
   const st = state[el.dataset.i];
@@ -1274,8 +1309,10 @@ function refresh(){
   if (typeof foldExported === 'function') foldExported();
   let reviewed = 0;
   const all = document.querySelectorAll('.gap');
+  const SEGS = cycleSegments();
   all.forEach(el=>{
     const i = el.dataset.i, st = state[i] || {}, v = st.verdict || null;
+    if (!isCam(el)) obsBands(el, st, SEGS);
     el.querySelectorAll('.opt[data-v]').forEach(b=>b.classList.toggle('sel', b.dataset.v === v));
     el.classList.toggle('nb-start', !isCam(el) && (endsCycle(st) || startsObs(st)));
     const nbt = el.querySelector('.nb-tag');
