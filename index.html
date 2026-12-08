@@ -883,7 +883,7 @@ async function importFiles(files){
   renderDbFile(); renderDbAll();
   const msg = [`${res.added} new cycle${res.added !== 1 ? 's' : ''} added${res.added ? ` (${res.ts} Time Study, ${res.cam} camera)` : ''}.`,
     res.updated ? `${res.updated} already there were updated with the newer copy.` : '',
-    res.have ? `${res.have} were already in the database, unchanged.` : '', res.excel ? `${res.excel} were already in the Excel history.` : '', res.leftOut ? `${res.leftOut} were left out of the database on purpose (tests, pieces of a cycle, or the same work timed twice).` : ''].filter(Boolean).join(' ');
+    (res.have + res.excel + res.leftOut) ? `${res.have + res.excel + res.leftOut} were already in the database.` : ''].filter(Boolean).join(' ');
   showImportResult(msg, res.problems);
 }
 function showImportResult(msg, problems){
@@ -1006,7 +1006,7 @@ function vaNvaSplit(r){   // seconds: { va, nec, waste } (scheduled breaks and s
 }
 function cycleDetail(r){
   const rb = r.src === 'xl' ? r.xl.rebuilt : null;
-  const rbNote = rb ? `<div class="note" style="margin-bottom:6px">From the Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}. Source: ${esc(rb.from)}.</div>` : '';
+  const rbNote = rb ? `<div class="note" style="margin-bottom:6px">From the Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}.</div>` : '';
   const els = (r.b.elements || []); if (!els.length) return '<span class="note">No element detail.</span>';
   const tot = els.reduce((s, e) => s + e.durationSec, 0) || 1;
   const t = s => `${Math.floor(s / 60)}:${p2(s % 60)}`;
@@ -1725,8 +1725,7 @@ const HOWTO = {
       <li>Pick the plant in the box above it.</li></ul>`],
     ['Send the numbers to someone', `<ul><li>Open a database, then <b>Download a copy</b>. It saves an Excel file laid out like the old workbooks (Master Dashboard plus a tab per process).</li>
       <li>It's a snapshot. The app stays the official database.</li></ul>`],
-    ['What the tags mean', `<ul><li><b>TS</b> = timed on a tablet, <b>CAM</b> = from Video Review, <b>EXCEL</b> = a row from a cycle time workbook.</li>
-      <li>Rows marked "Date estimated" had no date in the workbook.</li></ul>`],
+    ['What the tags mean', `<ul><li><b>TS</b> = timed on a tablet, <b>CAM</b> = from Video Review, <b>EXCEL</b> = a row from a cycle time workbook.</li></ul>`],
   ] },
   app: [
     ['How the data moves', `<ul><li><b>Tablet</b> times the study, then exports a file.</li><li><b>Computer</b>: Import puts it in the <b>database file</b> on OneDrive.</li>
@@ -1783,7 +1782,7 @@ HOWTO.ts.topics = [
     <li>Tap the nudge buttons: <b>+5m +10m +15m +30m +1h</b>, <b>−5m … −1h</b>, or the small ones <b>−1m −5s +5s +1m</b>.</li>
     <li>Or type the new time: <b>25m</b>, <b>25 min</b>, <b>2:30</b>, or <b>90</b> (seconds). Put <b>+</b> or <b>−</b> in front to add or take away, like <b>+2:00</b> or <b>-2:00</b>.</li>
     <li>Check <b>Was … → now …</b>, then <b>✓ Save Duration</b>.</li></ol>`],
-  ['Add an element you forgot to time', `<ol><li><b>Log</b> → open the cycle → <b>＋ Add Element</b>.</li>
+  ['Add an element to a finished cycle', `<ol><li><b>Log</b> → open the cycle → <b>＋ Add Element</b>.</li>
     <li>Pick the element, type the <b>min</b> and <b>sec</b>, add a note if you want.</li>
     <li><b>✓ Add Element</b>. It shows at the end of the cycle's list.</li></ol>`],
   ['Split one element into two', `<ol><li><b>Log</b> → open the cycle → <b>✎</b> on the element → <b>✂ Split into multiple elements</b>.</li>
