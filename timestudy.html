@@ -151,6 +151,9 @@ html, body { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Arial
 .topbar-right { display: flex; gap: 6px; align-items: center; flex-shrink: 0; }
 .topbar .back-btn { background: none; border: 2px solid var(--gold); color: var(--gold-light); border-radius: 8px; padding: 6px 12px; font-size: 0.95rem; min-height: 42px; flex-shrink: 0; }
 .topbar .back-btn:active { background: var(--gold); color: var(--navy); }
+#session-note-btn.has-note { background: var(--gold); color: var(--navy); }
+#session-note-btn:disabled { opacity: .45; }
+#cn-hint { font-size: .85rem; opacity: .8; margin-top: -4px; }
 #btn-end-bucket { background: var(--red); border: none; color: #fff; border-radius: 8px; padding: 6px 14px; font-size: 0.95rem; font-weight: bold; min-height: 42px; flex-shrink: 0; letter-spacing: 0.02em; }
 #btn-end-bucket:active { filter: brightness(1.3); }
 
@@ -392,16 +395,16 @@ html, body { margin: 0; padding: 0; height: 100%; font-family: 'Segoe UI', Arial
 .empty-log-msg { text-align: center; color: #b9c4d8; padding: 32px 16px; font-size: 1.05rem; }
 
 /* Element Note Modal */
-#element-note-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 600; display: none; align-items: flex-end; justify-content: center; }
-#element-note-overlay.visible { display: flex; }
-#element-note-modal { background: var(--navy-light); border: 3px solid var(--gold); border-radius: 16px 16px 0 0; width: 100%; max-width: 600px; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; }
-#element-note-title { font-size: 0.78rem; font-weight: bold; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
-#element-note-name { color: var(--text-light); text-transform: none; letter-spacing: 0; font-size: 1rem; }
-#element-note-input { width: 100%; min-height: 100px; background: rgba(255,255,255,0.1); border: 2px solid rgba(212,160,23,0.4); border-radius: 10px; color: var(--text-light); padding: 10px 12px; font-size: 1rem; font-family: inherit; resize: vertical; }
-#element-note-input:focus { outline: 2px solid var(--gold); border-color: transparent; }
-#element-note-save { min-height: 52px; background: var(--gold); color: var(--navy); border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
-#element-note-save:active { background: var(--gold-light); }
-#element-note-cancel { min-height: 44px; background: transparent; border: 2px solid #888; color: #ccc; border-radius: 10px; font-size: 0.95rem; cursor: pointer; }
+#element-note-overlay, #cn-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.65); z-index: 600; display: none; align-items: flex-end; justify-content: center; }
+#element-note-overlay.visible, #cn-overlay.visible { display: flex; }
+#element-note-modal, #cn-modal { background: var(--navy-light); border: 3px solid var(--gold); border-radius: 16px 16px 0 0; width: 100%; max-width: 600px; padding: 20px 16px; display: flex; flex-direction: column; gap: 12px; }
+#element-note-title, #cn-title { font-size: 0.78rem; font-weight: bold; color: var(--gold); letter-spacing: 0.08em; text-transform: uppercase; }
+#element-note-name, #cn-name { color: var(--text-light); text-transform: none; letter-spacing: 0; font-size: 1rem; }
+#element-note-input, #cn-input { width: 100%; min-height: 100px; background: rgba(255,255,255,0.1); border: 2px solid rgba(212,160,23,0.4); border-radius: 10px; color: var(--text-light); padding: 10px 12px; font-size: 1rem; font-family: inherit; resize: vertical; }
+#element-note-input:focus, #cn-input:focus { outline: 2px solid var(--gold); border-color: transparent; }
+#element-note-save, #cn-save { min-height: 52px; background: var(--gold); color: var(--navy); border: none; border-radius: 10px; font-size: 1rem; font-weight: bold; cursor: pointer; }
+#element-note-save:active, #cn-save:active { background: var(--gold-light); }
+#element-note-cancel, #cn-cancel { min-height: 44px; background: transparent; border: 2px solid #888; color: #ccc; border-radius: 10px; font-size: 0.95rem; cursor: pointer; }
 .bucket-element-note { font-size: 0.82rem; color: #c9d8f0; font-style: italic; padding: 2px 8px 4px 22px; }
 
 /* Custom Process naming sheet */
@@ -1471,16 +1474,16 @@ html, body { margin:0; padding:0; height:100%; font-family:'Segoe UI', Arial, sa
 .empty-log-msg { text-align:center; color:#5B5B5B; padding:32px 16px; font-size:1.05rem; }
 
 /* Element Note Modal */
-#element-note-overlay { position:fixed; inset:0; background:rgba(12,44,146,0.060); z-index:600; display:none; align-items:flex-end; justify-content:center; }
-#element-note-overlay.visible { display:flex; }
-#element-note-modal { background:var(--navy-light); border:3px solid var(--gold); border-radius:16px 16px 0 0; width:100%; max-width:600px; padding:20px 16px; display:flex; flex-direction:column; gap:12px; }
-#element-note-title { font-size:0.78rem; font-weight:bold; color:var(--gold); letter-spacing:0.08em; text-transform:uppercase; }
-#element-note-name { color:var(--text-light); text-transform:none; letter-spacing:0; font-size:1rem; }
-#element-note-input { width:100%; min-height:100px; background:rgba(12,44,146,0.060); border:2px solid rgba(212,160,23,0.4); border-radius:10px; color:var(--text-light); padding:10px 12px; font-size:1rem; font-family:inherit; resize:vertical; }
-#element-note-input:focus { outline:2px solid var(--gold); border-color:transparent; }
-#element-note-save { min-height:52px; background:var(--gold); color:var(--navy); border:none; border-radius:10px; font-size:1rem; font-weight:bold; cursor:pointer; }
-#element-note-save:active { background:var(--gold-light); }
-#element-note-cancel { min-height:44px; background:transparent; border:2px solid #888; color:#5B5B5B; border-radius:10px; font-size:0.95rem; cursor:pointer; }
+#element-note-overlay, #cn-overlay { position:fixed; inset:0; background:rgba(12,44,146,0.060); z-index:600; display:none; align-items:flex-end; justify-content:center; }
+#element-note-overlay.visible, #cn-overlay.visible { display:flex; }
+#element-note-modal, #cn-modal { background:var(--navy-light); border:3px solid var(--gold); border-radius:16px 16px 0 0; width:100%; max-width:600px; padding:20px 16px; display:flex; flex-direction:column; gap:12px; }
+#element-note-title, #cn-title { font-size:0.78rem; font-weight:bold; color:var(--gold); letter-spacing:0.08em; text-transform:uppercase; }
+#element-note-name, #cn-name { color:var(--text-light); text-transform:none; letter-spacing:0; font-size:1rem; }
+#element-note-input, #cn-input { width:100%; min-height:100px; background:rgba(12,44,146,0.060); border:2px solid rgba(212,160,23,0.4); border-radius:10px; color:var(--text-light); padding:10px 12px; font-size:1rem; font-family:inherit; resize:vertical; }
+#element-note-input:focus, #cn-input:focus { outline:2px solid var(--gold); border-color:transparent; }
+#element-note-save, #cn-save { min-height:52px; background:var(--gold); color:var(--navy); border:none; border-radius:10px; font-size:1rem; font-weight:bold; cursor:pointer; }
+#element-note-save:active, #cn-save:active { background:var(--gold-light); }
+#element-note-cancel, #cn-cancel { min-height:44px; background:transparent; border:2px solid #888; color:#5B5B5B; border-radius:10px; font-size:0.95rem; cursor:pointer; }
 .bucket-element-note { font-size:0.82rem; color:#5B5B5B; font-style:italic; padding:2px 8px 4px 22px; }
 
 /* Custom Process naming sheet */
@@ -2315,7 +2318,7 @@ html, body { background: #F5F6F8; color: #242424; font-family: Verdana, 'Segoe U
 .hl-rank { background: #0C2C92 !important; color: #fff !important; }
 
 /* Primary actions: solid navy */
-#home-new-bucket, #td-save-btn, #element-note-save, #custom-process-save, #edit-duration-save, #add-el-save, .modal-btn.primary,
+#home-new-bucket, #td-save-btn, #element-note-save, #cn-save, #custom-process-save, #edit-duration-save, #add-el-save, .modal-btn.primary,
 .log-action-btn:not(.secondary):not(.selected-export):not(.selected-delete), #qa-save, #hl-save, #split-save, #note-view-save, #swap-save,
 .set-btn.primary, #hm-go, #hl-add, .bucket-action-btn.export:not(.done), #lk-go, .hm-plant.on, .hm-timer-btn.on, .observer-preset-btn.active {
   background: #0C2C92 !important; color: #FFFFFF !important; border-color: #0C2C92 !important; }
@@ -2327,7 +2330,7 @@ html, body { background: #F5F6F8; color: #242424; font-family: Verdana, 'Segoe U
 .log-action-btn.selected-delete { background: #d32f2f !important; color: #fff !important; }
 
 /* Secondary buttons */
-.set-btn, .icon-btn, #hl-edit, #rv-resume, .hm-btn, #del-cancel, #qa-row button, .qa-row button, #edit-duration-cancel, #element-note-cancel,
+.set-btn, .icon-btn, #hl-edit, #rv-resume, .hm-btn, #del-cancel, #qa-row button, .qa-row button, #edit-duration-cancel, #element-note-cancel, #cn-cancel,
 #custom-process-cancel, #add-el-cancel, .modal-btn.cancel, #process-overlay-cancel, #note-view-close, #swap-cancel, #hl-cancel, #lk-clear,
 #hm-sheet-close, #hm-sheet-back, #split-add, #split-toggle.back, #btn-check-update, #open-settings-home, .bucket-action-btn.edit, .log-action-btn.secondary, .hl-edit-btns button {
   background: #FFFFFF !important; border: 1.5px solid #C8CCD4 !important; color: #0C2C92 !important; }
@@ -2347,7 +2350,7 @@ select option, select optgroup { background: #fff !important; color: #242424 !im
 
 /* Labels / headings in navy */
 .td-label-text, .td-field label, #home-observer-label, .set-field > span, .hl-f > span, .qa-label, #log-scope-label, .lk-filter, #hl-title, #qa-title,
-#element-note-title, #edit-duration-title, #add-el-title, #custom-process-title, #swap-title, .ladder-title, .lk-title, #hm-sheet-title, .set-sec-head, .rv-sec, .lk-sec, .hm-h, .hm-timer > span, #process-overlay-title { color: #0C2C92 !important; }
+#element-note-title, #cn-title, #edit-duration-title, #add-el-title, #custom-process-title, #swap-title, .ladder-title, .lk-title, #hm-sheet-title, .set-sec-head, .rv-sec, .lk-sec, .hm-h, .hm-timer > span, #process-overlay-title { color: #0C2C92 !important; }
 #screen-stream-select h1, #screen-hitlist h1, #screen-plant-select h1 { color: #0C2C92 !important; }
 
 /* Timing screen */
@@ -2468,10 +2471,10 @@ select option, select optgroup { background: #fff !important; color: #242424 !im
 .qa-seg.two button.on { background: #0C2C92 !important; color: #fff !important; }
 
 /* Overlays / modals: white sheets with a navy edge */
-#element-note-modal, #custom-process-modal, #edit-duration-modal, #add-el-modal, #bucket-modal, #note-view-modal, #swap-modal,
+#element-note-modal, #cn-modal, #custom-process-modal, #edit-duration-modal, #add-el-modal, #bucket-modal, #note-view-modal, #swap-modal,
 #qa-modal, #hl-modal, #hm-sheet-box, #del-modal { background: #FFFFFF !important; border-color: #0C2C92 !important; color: #242424 !important; }
 #del-modal { border-color: #d32f2f !important; }
-#del-title, #note-view-title, #edit-duration-name, #element-note-name { color: #242424 !important; }
+#del-title, #note-view-title, #edit-duration-name, #element-note-name, #cn-name { color: #242424 !important; }
 #process-overlay { background: #F5F6F8 !important; }
 .nudge-btn { background: #fff !important; }
 .nudge-btn.minus { color: #c62828 !important; border-color: #ef9a9a !important; }
@@ -2652,6 +2655,7 @@ select option, select optgroup { background: #fff !important; color: #242424 !im
       <div class="topbar-subtitle" id="session-bucket-label"></div>
     </div>
     <div class="topbar-right">
+      <button class="back-btn" id="session-note-btn" title="A note for this whole cycle (not tied to an element)">&#128221; <span id="session-note-lbl">Note</span></button>
       <button class="back-btn" id="session-view-log">Log</button>
       <button class="back-btn" id="session-go-home">Home</button>
       <span class="topbar-divider"></span>
@@ -2777,6 +2781,17 @@ select option, select optgroup { background: #fff !important; color: #242424 !im
     <textarea id="element-note-input" placeholder="What happened? What did you observe?…"></textarea>
     <button id="element-note-save">✓ Save Note</button>
     <button id="element-note-cancel">Cancel</button>
+  </div>
+</div>
+
+<!-- Cycle note: one note for the whole cycle, not tied to an element, doesn't touch any time -->
+<div id="cn-overlay">
+  <div id="cn-modal">
+    <div id="cn-title">NOTE FOR THIS WHOLE CYCLE: <span id="cn-name"></span></div>
+    <textarea id="cn-input" placeholder="Anything about this cycle: what you saw, what was different, what to remember&hellip;"></textarea>
+    <div id="cn-hint">Doesn't change any time. Tap outside this box to save and keep timing.</div>
+    <button id="cn-save">&#10003; Save Note</button>
+    <button id="cn-cancel">Cancel (throw away what I just typed)</button>
   </div>
 </div>
 
@@ -3282,7 +3297,7 @@ function cleanupCurrentBucket() {
   const b = getCurrentBucket();
   if (!b || b.sealed) return;
   const h = b.header || {};
-  const hasHeader = !!(h.process || h.frameNumber || h.frameWidth || h.operator);
+  const hasHeader = !!(h.process || h.frameNumber || h.frameWidth || h.operator || String(h.notes || '').trim());
   const hasEls = b.elements.length > 0;
   if (hasEls) return; // Has timing data — leave unsealed, END BUCKET seals it
   const idx = state.buckets.findIndex(bk => bk.id === b.id);
@@ -3769,6 +3784,7 @@ function bucketSubtitleText() {
 
 function updateSessionBucketLabel() {
   document.getElementById('session-bucket-label').textContent = bucketSubtitleText();
+  if (typeof updateCycleNoteBtn === 'function') updateCycleNoteBtn();
 }
 
 /* ── Grid ── */
@@ -4076,6 +4092,40 @@ function addLongPressNote(btn, elName) {
   btn.addEventListener('mouseleave', cancel);
   btn.addEventListener('contextmenu', e => e.preventDefault());
 }
+
+/* ── Cycle note (Chase 12/8): one overarching note per cycle, a tap away while timing ──
+   Lives in the cycle's header.notes: the same field the Edit screen's Notes box shows and the export's Notes column reads. */
+function cycleNoteText(b) { return String((b && b.header && b.header.notes) || '').trim(); }
+function updateCycleNoteBtn() {
+  const btn = document.getElementById('session-note-btn'); if (!btn) return;
+  const b = getCurrentBucket(), has = !!cycleNoteText(b);
+  btn.disabled = !b;
+  btn.classList.toggle('has-note', has);
+  document.getElementById('session-note-lbl').textContent = has ? 'Note ' + String.fromCharCode(10003) : 'Note';
+}
+function openCycleNote() {
+  const b = getCurrentBucket(); if (!b) return;
+  document.getElementById('cn-name').textContent = bucketSubtitleText();
+  document.getElementById('cn-input').value = (b.header && b.header.notes) || '';
+  document.getElementById('cn-overlay').classList.add('visible');
+  setTimeout(() => document.getElementById('cn-input').focus(), 100);
+}
+function closeCycleNote(save) {
+  const ov = document.getElementById('cn-overlay');
+  if (!ov.classList.contains('visible')) return;
+  ov.classList.remove('visible');
+  const b = getCurrentBucket();
+  if (save && b) {
+    if (!b.header) b.header = emptyHeader();
+    b.header.notes = document.getElementById('cn-input').value.trim();
+    saveState();
+  }
+  updateCycleNoteBtn();
+}
+document.getElementById('session-note-btn').addEventListener('click', openCycleNote);
+document.getElementById('cn-save').addEventListener('click', () => closeCycleNote(true));
+document.getElementById('cn-cancel').addEventListener('click', () => closeCycleNote(false));
+document.getElementById('cn-overlay').addEventListener('click', e => { if (e.target === e.currentTarget) closeCycleNote(true); });
 
 function openElementNoteModal() {
   if (!state.activeElement) return;
