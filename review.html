@@ -289,6 +289,10 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .tgfoot{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .tgfoot button{background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:8px;padding:6px 12px;cursor:pointer}
 .tgsaved{color:#7ee2a8;font-weight:700;font-size:13px}
+.xleave{display:inline-block;margin-top:6px;font-size:12.5px;font-weight:700;color:#c62828;cursor:pointer;text-decoration:underline}
+.tgobsmark{background:#2fbf71!important}
+.nb.nbs{background:#2fbf71}
+.tgobs-row .tgcyc{background:#1f7a4d;color:#fff}
 .tgbtns button.tgstart{background:#fff;color:#091d44;border-color:#091d44}
 .tgobs{margin-top:0}
 .tgbtns button.tgendh{background:#e6b020;border-color:#e6b020;color:#091d44}
@@ -309,14 +313,14 @@ html[data-theme="light"] .vbar button:hover{background:#eef1f8}
 html[data-theme="light"] .vbar button.on{background:#ffd54f;color:#091d44;border-color:#e6b020}
 html[data-theme="light"] #vSpeed{color:#242424}
 .gright{display:flex;align-items:flex-start;gap:10px}
-.gx{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;width:30px;height:30px;font-size:20px;line-height:1;cursor:pointer;padding:0}
-.gx:hover{background:#c62828;border-color:#c62828;color:#fff}
+.gxout{border:1px solid var(--line);background:transparent;color:var(--muted);border-radius:8px;width:30px;height:30px;font-size:20px;line-height:1;cursor:pointer;padding:0}
+.gxout:hover{background:#c62828;border-color:#c62828;color:#fff}
 .gout{display:none;font-weight:700;color:var(--muted)}
 .gout a{color:var(--accent);cursor:pointer;text-decoration:underline;margin-left:6px}
 .gap.out{opacity:.7;padding-bottom:12px}
 .gap.out>*:not(.ghead):not(.gout){display:none}
 .gap.out .gout{display:block}
-.gap.out .gx{display:none}
+.gap.out .gxout{display:none}
 .tgfoot .tgend{background:#e6b020;border-color:#e6b020;color:#091d44;font-weight:800}
 .tgfoot .tgend.ex{background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .tgcyc{color:#ffd54f;font-weight:700;font-size:13px}
@@ -751,7 +755,7 @@ function gapCard(g){
      data-scheduledbreak="${h(brk || '')}" data-autotag="${h(auto)}">
   <div class="ghead">
     <div><span class="gnum">Gap ${i}</span><span class="gclock">${h(clock)}</span> <span class="nb-tag">&#9632; Cycle ends here &mdash; next cycle starts with this gap</span></div>
-    <div class="gright"><div class="gdur"><span class="gdlab">gap time</span>${fmtHms(g.duration)}</div><button class="gx" title="Nobody on it — take it out (not timed)" onclick="takeOut('${i}')">&times;</button></div>
+    <div class="gright"><div class="gdur"><span class="gdlab">gap time</span>${fmtHms(g.duration)}</div><button class="gxout" title="Nobody on it — take it out (not timed)" onclick="takeOut('${i}')">&times;</button></div>
   </div>
   <div class="gout">Taken out — nobody on it, not timed. <a onclick="takeOut('${i}', true)">Put it back</a></div>
   <div class="gpills">${pills}${watchBtn}</div>
@@ -1010,7 +1014,7 @@ try { state = normalizeAnswers(JSON.parse(localStorage.getItem(KEY) || '{}')); }
 try { if (PRESET_ANSWERS && localStorage.getItem(KEY) === null) { state = normalizeAnswers(JSON.parse(JSON.stringify(PRESET_ANSWERS))); store(); } } catch(e) {}
 
 function store(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
-function save(){ store(); refresh(); }
+function save(){ try { syncDiscard(); } catch(e) {} store(); refresh(); }
 
 const EL = Object.fromEntries(ELEMENTS.map(e=>[e.k, e]));
 const QUICK_KEYS = QUICK.filter(k=>EL[k]);
@@ -1035,6 +1039,11 @@ function drawAnswerButtons(){
 const isChangeover = st => !!st && (st.verdict === 'changeover' || (st.parts || []).some(p=>p.k === 'changeover'));
 const endsCycle = st => !!st && st.cycleEnd != null;
 const cycleEndAt = (s, st) => s + Math.max(0, Number(st.cycleEnd) || 0);
+// Start observation (Chase 12/8): st.obsStart = seconds into the gap where the next bucket
+// starts. The film from the last bucket's end (or the start of the video) up to there is not
+// a bucket: it's left out - not exported, its gaps don't need answers and fold away.
+const startsObs = st => !!st && st.obsStart != null && !(endsCycle(st) && Number(st.obsStart) <= Number(st.cycleEnd) + 0.5);
+const obsStartAt = (s, st) => s + Math.max(0, Number(st.obsStart) || 0);
 function toggleCycleEnd(i){
   i = String(i);
   const st = state[i] = state[i] || {};
@@ -1229,6 +1238,7 @@ function renderTimeline(){
     if (!isCam(el) && endsCycle(st))
       h += '<div class="nb" title="Cycle ends - next cycle starts" style="left:' + L(cycleEndAt(+el.dataset.s, st)) + '"></div>';
     if (isCam(el) && st.verdict === 'cam_changed') h += '<div class="nb" title="New cycle (part changed while camera off)" style="left:' + L(+el.dataset.e) + '"></div>';
+    if (!isCam(el) && startsObs(st)) h += '<div class="nb nbs" title="Observation starts" style="left:' + L(obsStartAt(+el.dataset.s, st)) + '"></div>';
   });
   tl.innerHTML = h;
   const ticks = document.getElementById('tlTicks');
@@ -1267,11 +1277,12 @@ function refresh(){
   all.forEach(el=>{
     const i = el.dataset.i, st = state[i] || {}, v = st.verdict || null;
     el.querySelectorAll('.opt[data-v]').forEach(b=>b.classList.toggle('sel', b.dataset.v === v));
-    el.classList.toggle('nb-start', !isCam(el) && endsCycle(st));
+    el.classList.toggle('nb-start', !isCam(el) && (endsCycle(st) || startsObs(st)));
     const nbt = el.querySelector('.nb-tag');
-    if (nbt) nbt.innerHTML = endsCycle(st) && Number(st.cycleEnd) > 0
-      ? '&#9632; Cycle ends ' + fmtDur(Number(st.cycleEnd)) + ' into this gap &mdash; the rest starts the next cycle'
-      : '&#9632; Cycle ends here &mdash; next cycle starts with this gap';
+    if (nbt) nbt.innerHTML = (endsCycle(st) ? (Number(st.cycleEnd) > 0
+      ? '&#9632; Cycle ends ' + fmtDur(Number(st.cycleEnd)) + ' into this gap' + (startsObs(st) ? '' : ' &mdash; the rest starts the next cycle')
+      : '&#9632; Cycle ends here &mdash; next cycle starts with this gap') : '') +
+      (startsObs(st) ? (endsCycle(st) ? ' &middot; ' : '') + '&#9654; Observation starts ' + fmtDur(Number(st.obsStart)) + ' into this gap &mdash; the film before it is left out' : '');
     const eb = el.querySelector('.endbtn');
     if (eb) eb.classList.toggle('sel', endsCycle(st));
     const more = el.querySelector('.opt.t-more');
@@ -1713,7 +1724,7 @@ function tagMsg(t){
   m.textContent = t || ''; m.style.display = t ? '' : 'none';
   clearTimeout(tagMsg.h); if (t) tagMsg.h = setTimeout(()=>{ m.style.display = 'none'; }, 6000);
 }
-const tagSnap = () => { tagHist.push(JSON.stringify(tagMarks)); if (tagHist.length > 300) tagHist.shift(); };
+const tagSnap = () => { const st = state[tagGap] || {}; tagHist.push({m: JSON.stringify(tagMarks), os: st.obsStart, ce: st.cycleEnd, pm: null}); if (tagHist.length > 300) tagHist.shift(); };
 function tagHere(k){
   if (!tagGap || !k) return;
   const d = Math.round(tagDur()), lock = tagLock(), t = Math.round(tagNow());
@@ -1724,23 +1735,32 @@ function tagHere(k){
   const first = m.find(x=>x.t >= base - 0.5);
   if (pend) pend.k = k;                                                          // the stretch waiting for a label
   else if (!first || (first.t > base + 0.5 && t < first.t)) tagMarks.push({t: base, k});   // first press: from the gap start
-  else if (t >= d - 1) m[m.length - 1].k = k;                                    // at the very end: re-labels the last stretch
+  else if (t >= d - 1){ tagHist.pop(); tagMsg('That’s the end of the gap — go back to where he started it, then press it.'); return; }
   else { const same = tagMarks.find(x=>Math.abs(x.t - t) < 1); if (same) same.k = k; else tagMarks.push({t, k}); }
   tagCommit();
 }
-// "Start observation here": nobody on the part before this spot (Study Pause, not timed),
-// back to the gap start - or to where the last observation ended in this gap.
+// "Start observation here": the bucket starts at this spot. The film before it - back to where the
+// last bucket ended, or the start of the video - isn't a bucket: it's left out (not exported, its
+// gaps fold away). In this gap, the time before the start is Study Pause (not timed).
 function tagStartHere(){
   if (!tagGap) return;
-  const st = state[tagGap] || {}, lock = tagLock(), t = Math.round(tagNow());
-  const ce = endsCycle(st) && Number(st.cycleEnd) > 0 && Number(st.cycleEnd) < t ? Number(st.cycleEnd) : 0;
-  const base = Math.max(lock || 0, ce);
-  if (t <= base + 0.5){ tagMsg('Go to the spot where he starts, then press ▶ Start observation here.'); return; }
+  const st = state[tagGap] = state[tagGap] || {}, lock = tagLock(), t = Math.round(tagNow());
+  const ce = endsCycle(st) ? (Number(st.cycleEnd) || 0) : null;
+  if (ce != null && ce > 0.5 && t < ce - 0.5){ tagMsg('This gap has an observation ending at ' + fmtDur(ce) + ' — start the next one after that.'); return; }
+  const base = Math.max(lock || 0, ce || 0);
   tagSnap();
   tagMarks = tagMarks.filter(x=>x.t < base - 0.5 || x.t >= t + 0.5);
-  tagMarks.push({t: base, k: 'study_pause'}, {t, k: null});
+  if (t > base + 0.5) tagMarks.push({t: base, k: 'study_pause'});
+  if (!tagMarks.some(x=>Math.abs(x.t - t) < 0.5)) tagMarks.push({t, k: null});
+  st.obsStart = t;
+  const at = vFrom + t, before = cycleSegments().find(x=>Math.abs(x.to - at) < 0.5);
+  if (before && before.discard) tagHist[tagHist.length - 1].pm = movePrefs(Math.round(before.from), Math.round(at));
   tagCommit();
-  tagMsg('Observation starts at ' + fmtDur(t) + '. Before that is Study Pause (not timed). Now press what he’s doing.');
+  tagMsg('Observation starts at ' + fmtDur(t) + ' into this gap. ' + (before && before.discard ? 'The film before it is left out (not a bucket).' : 'The bucket before it ends here.') + ' Now press what he’s doing.');
+}
+function tagUnStart(){
+  if (!tagGap) return;
+  tagSnap(); removeObsStart(tagGap); tagDraw();
 }
 // "End observation here": the bucket is done at this spot; the rest of the gap starts the next one.
 function tagEndHere(andExport){
@@ -1748,6 +1768,7 @@ function tagEndHere(andExport){
   const t = Math.round(tagNow()), lock = tagLock();
   if (t <= 0.5){ tagMsg('Go to the spot where the bucket is finished, then press ■ End observation here.'); return; }
   if (lock){ tagMsg('This gap already has an observation ending in it (exported). Undo that first.'); return; }
+  if (!andExport) tagSnap();
   tagEndAt(t, !!andExport);
   if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. What comes after starts the next one.');
 }
@@ -1760,7 +1781,12 @@ function tagTakeOut(){
 }
 function tagUndo(){
   if (!tagHist.length){ tagMsg('Nothing to undo.'); return; }
-  tagMarks = JSON.parse(tagHist.pop()); tagCommit();
+  const x = tagHist.pop(), st = state[tagGap] = state[tagGap] || {};
+  tagMarks = JSON.parse(x.m);
+  if (x.pm){ const p = exportPrefs(); if (p.cycles[x.pm[1]] && !p.cycles[x.pm[0]]){ p.cycles[x.pm[0]] = p.cycles[x.pm[1]]; delete p.cycles[x.pm[1]]; } }
+  if (x.os == null) delete st.obsStart; else st.obsStart = x.os;
+  if (!tagLock()){ if (x.ce == null) delete st.cycleEnd; else st.cycleEnd = x.ce; }
+  tagCommit();
 }
 function tagRemove(t){
   const lock = tagLock();
@@ -1777,7 +1803,7 @@ function tagClear(){
   if (!confirm('Clear the parts for this gap?')) return;
   tagSnap(); tagMarks = [];
   const st = state[tagGap] = state[tagGap] || {};
-  delete st.parts; delete st.tagDraft; delete st.tagStarts; st.verdict = null; delete st.auto;
+  delete st.parts; delete st.tagDraft; delete st.tagStarts; delete st.obsStart; st.verdict = null; delete st.auto;
   save(); tagDraw();
 }
 function tagCommit(){
@@ -1814,6 +1840,7 @@ function tagDraw(saved){
       : '<div class="tgseg tgrest" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + '"><span>not labeled yet</span></div>').join('') +
     (endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? '<div class="tgcycmark" style="left:' + pct(Math.min(d, state[tagGap].cycleEnd)) + '" title="Cycle ends here"></div>' : '') +
     (tagLock() ? '<div class="tglock" style="left:0;width:' + pct(tagLock()) + '"><span>✓ Exported with the last bucket</span></div>' : '') +
+    (startsObs(state[tagGap]) ? '<div class="tgcycmark tgobsmark" style="left:' + pct(Math.min(d, state[tagGap].obsStart)) + '" title="Observation starts here"></div>' : '') +
     '<div class="tghead" id="tgHead"></div></div>' +
     '<div class="tgticks"><span>0:00</span><span>' + fmtDur(d / 4) + '</span><span>' + fmtDur(d / 2) + '</span><span>' + fmtDur(3 * d / 4) + '</span><span>' + fmtDur(d) + '</span></div>' +
     '<div class="tgbtns">';
@@ -1839,7 +1866,8 @@ function tagDraw(saved){
     return '<button class="tgend" onclick="tagEndAt(' + s.b + ',false)">■ End cycle here</button>' +
            '<button class="tgend ex" onclick="tagEndAt(' + s.b + ',true)">■⬇ End &amp; export here</button>';
   };
-  h += '<div class="tglist">' + all.map(s=>s.k
+  h += '<div class="tglist">' + (startsObs(state[tagGap]) ? '<div class="tgrow tgobs-row"><span class="tgcyc">▶ observation starts at ' + fmtDur(state[tagGap].obsStart) + '</span>' +
+      '<a class="tgun" onclick="tagUnStart()">undo start</a></div>' : '') + all.map(s=>s.k
       ? '<div class="tgrow"><i style="background:' + colorOf(s.k) + '"></i>' +
         '<a onclick="tagJump(' + s.a + ')" title="Go there">' + fmtDur(s.a) + ' → ' + fmtDur(s.b) + '</a><span><b>' + labelOf(s.k) + '</b> · ' + fmtDur(s.b - s.a) + '</span>' +
         rowEnd(s) +
@@ -2021,7 +2049,7 @@ document.addEventListener('click', e=>{ const m = document.getElementById('menu'
 let lastJumpIdx = -1;
 function jumpNextUnreviewed(){
   const gaps = Array.from(document.querySelectorAll('.gap'));
-  const open = j => !(state[gaps[j].dataset.i]?.verdict);
+  const open = j => !(state[gaps[j].dataset.i]?.verdict) && !gaps[j].classList.contains('gx');
   let t = -1;
   for (let j = lastJumpIdx + 1; j < gaps.length; j++) if (open(j)){ t = j; break; }
   if (t < 0) for (let j = 0; j <= lastJumpIdx && j < gaps.length; j++) if (open(j)){ t = j; break; }
@@ -2145,16 +2173,51 @@ function cardList(){
     .sort((a, b)=>a.s - b.s);
 }
 // Each cycle runs from one End cycle mark to the next.
+// A stretch that runs from a cycle end (or the start of the video) to a Start observation
+// is film that isn't a bucket: discard.
 function cycleSegments(){
-  const marks = [0];
+  const marks = [{t: 0, k: 'end'}];
   cardList().forEach(c=>{
     const st = state[c.i] || {};
-    if (!c.cam && endsCycle(st)) marks.push(cycleEndAt(c.s, st));
-    if (c.cam && st.verdict === 'cam_changed') marks.push(c.e);
+    if (!c.cam && endsCycle(st)) marks.push({t: cycleEndAt(c.s, st), k: 'end'});
+    if (!c.cam && startsObs(st)) marks.push({t: obsStartAt(c.s, st), k: 'start'});
+    if (c.cam && st.verdict === 'cam_changed') marks.push({t: c.e, k: 'end'});
   });
-  const m = [...new Set(marks)].sort((a, b)=>a - b);
-  m.push(SESSION_SPAN + 1);
-  return m.slice(0, -1).map((a, k)=>({from:a, to:m[k + 1]}));
+  marks.sort((a, b)=>a.t - b.t || (a.k === 'end' ? -1 : 1));
+  const m = [];
+  marks.forEach(x=>{ if (!m.length || Math.abs(m[m.length - 1].t - x.t) >= 0.01) m.push(x); });
+  m.push({t: SESSION_SPAN + 1, k: 'end'});
+  return m.slice(0, -1).map((a, k)=>({from: a.t, to: m[k + 1].t, discard: a.k === 'end' && m[k + 1].k === 'start'}));
+}
+// Cycle number as Chase sees it: film that isn't a bucket doesn't count.
+function cycleNo(seg){ return cycleSegments().filter(s=>!s.discard).findIndex(s=>Math.abs(s.from - seg.from) < 0.01) + 1; }
+// Gaps wholly inside film that isn't a bucket: answered as Study Pause automatically (flag discardAuto),
+// and un-answered again if that film becomes part of a bucket.
+function syncDiscard(){
+  const segs = cycleSegments().filter(s=>s.discard);
+  cardList().forEach(c=>{
+    if (c.cam) return;
+    const inD = segs.some(s=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
+    const st = state[c.i];
+    if (inD && (!st || !st.verdict)){ const x = state[c.i] = st || {}; x.verdict = 'study_pause'; x.discardAuto = true; delete x.tagDraft; delete x.tagStarts; }
+    else if (!inD && st && st.discardAuto){ if (st.verdict === 'study_pause') st.verdict = null; delete st.discardAuto; }
+  });
+}
+// Bucket details (Part #, Frame #...) belong to the bucket: when a stretch becomes film that
+// isn't a bucket, its details move to the bucket that starts right after it.
+function movePrefs(kFrom, kTo){
+  const p = exportPrefs();
+  if (kFrom === kTo || !p.cycles[kFrom] || p.cycles[kTo] || (doneMap()[kFrom])) return null;
+  p.cycles[kTo] = p.cycles[kFrom]; delete p.cycles[kFrom];
+  return [kFrom, kTo];
+}
+function removeObsStart(i){
+  const st = state[i]; if (!st || st.obsStart == null) return;
+  const c = cardList().find(x=>x.i === String(i)), at = c ? obsStartAt(c.s, st) : null;
+  const segs = cycleSegments(), before = at != null ? segs.find(x=>Math.abs(x.to - at) < 0.5) : null;
+  delete st.obsStart;
+  if (before && before.discard && at != null) movePrefs(Math.round(at), Math.round(before.from));
+  save();
 }
 function elOf(k){
   if (k === 'study_pause') return {name: STUDY_PAUSE, tier: 'red'};
@@ -2190,10 +2253,11 @@ function timelineElements(){
     } else {
       // A cycle that ends partway into this gap cuts any piece spanning that
       // point, so each bucket gets exactly its own seconds.
-      const ce = endsCycle(st) && Number(st.cycleEnd) > 0 ? c.s + Number(st.cycleEnd) : null;
+      const cuts = [endsCycle(st) && Number(st.cycleEnd) > 0 ? c.s + Number(st.cycleEnd) : null,
+                    startsObs(st) && Number(st.obsStart) > 0 ? c.s + Number(st.obsStart) : null].filter(x=>x != null).sort((a, b)=>a - b);
       const P = (t, name, tier, sec, note)=>{
-        if (ce != null && t < ce - 0.5 && t + sec > ce + 0.5){ push(t, name, tier, ce - t, note); push(ce, name, tier, t + sec - ce, ''); }
-        else push(t, name, tier, sec, note);
+        for (const x of cuts){ if (t < x - 0.5 && t + sec > x + 0.5){ push(t, name, tier, x - t, note); sec = t + sec - x; t = x; note = ''; } }
+        push(t, name, tier, sec, note);
       };
       if (!st.verdict && st.tagDraft && st.tagDraft.length){
         // Split still being labeled: the part labeled so far (End & export of the
@@ -2225,7 +2289,7 @@ function exportProblems(){
   // End & export: only this bucket's gaps have to be answered. Full export: skip buckets already exported.
   // A gap counts for every cycle it overlaps (a cycle can end partway into a gap).
   const overlaps = (c, s) => c.s < s.to - 0.01 && c.e > s.from + 0.01;
-  const inScope = c => only ? overlaps(c, only) : cycleSegments().some(s=>!isDone(s) && overlaps(c, s));
+  const inScope = c => only ? overlaps(c, only) : cycleSegments().some(s=>!isDone(s) && !s.discard && overlaps(c, s));
   // Labeled far enough for this export? A split still being labeled (draft) is
   // enough for End & export when it's labeled up to where that cycle ends.
   const answered = (c, st) => {
@@ -2285,7 +2349,7 @@ function buildBuckets(){
                notes: ''},   // no automatic notes (Chase, 2026-10-26) - the Notes column is his
       observerName: 'Gap Review (camera)' + (prefs.reviewer.trim() ? ' - ' + prefs.reviewer.trim() : ''),
       elements: mine.map(({name, tier, durationSec, note, t})=>({name, tier, durationSec, note, t})),
-      _from: seg.from, _to: seg.to, _skip: !included(f) || !!f.deleted, _deleted: !!f.deleted, _done: isDone(seg),
+      _from: seg.from, _to: seg.to, _skip: !included(f) || !!f.deleted || !!seg.discard, _deleted: !!f.deleted, _done: isDone(seg), _discard: !!seg.discard,
     };
   });
   linkBuckets(out);
@@ -2628,7 +2692,12 @@ function openExport(){
     'Cycles left without a <b>Part # or Frame #</b> stay out of the file unless you tick \u201cno part #\u201d.</p>';
   buckets.forEach((b, n)=>{
     const k = Math.round(b._from), f = prefs.cycles[k] || {};
-    n = all.indexOf(b);
+    n = all.filter(x=>!x._discard).indexOf(b);
+    if (b._discard){
+      if (!only) h += '<div class="xcyc" style="opacity:.6"><h4>Not a bucket<span>' + fmtClock(b._from) + ' → ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
+        '<div class="xnums">Film before ▶ Start observation — left out.</div></div>';
+      return;
+    }
     if (b._done && !only){
       h += '<div class="xcyc" style="opacity:.7"><h4>Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' → ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
         '<div class="xnums" style="color:var(--low)">✓ Already exported ' + new Date(doneMap()[k].at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) +
@@ -2654,6 +2723,7 @@ function openExport(){
         stepOptions().map(o=>'<option value="' + esc(o.proc) + '"' + (o.proc === (f.proc || defaultProc()) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></label>' +
       '</div>' +
       ((f.proc || defaultProc()) ? '' : '<div class="xnums" style="color:var(--high)">Pick the step \u2014 \u201c' + esc(SESSION_META.process) + '\u201d isn\u2019t a Time Study step any more.</div>') +
+      (only ? '' : '<a class="xleave" onclick="setPref(' + k + ',\'deleted\',true);openExport()">✂ Not a bucket — leave it out</a>') +
       '<label id="nk' + k + '" style="font-size:12.5px;display:block;margin-top:6px"><input type="checkbox"' + (f.nokey ? ' checked' : '') +
         ' onchange="setPref(' + k + ',\'nokey\',this.checked);xStatus(' + k + ')"> No part # \u2014 export anyway (counts only in the all-times lead time)</label>' +
       '<div class="xnums">Cycle time ' + fmtDur(va + nec) + ' \u00b7 VA ' + fmtDur(va) + ' \u00b7 NVA ' + fmtDur(nec) +
@@ -2663,9 +2733,16 @@ function openExport(){
   });
   h += '<div class="xgrid" style="margin-top:4px"><label>Your name (\u201cTimed by\u201d)<input value="' + esc(prefs.reviewer) + '" oninput="setPref(null,null,this.value)"></label></div>';
   body.innerHTML = h;
-  buckets.forEach(b=>{ if (!b._carriedOut && !(b._done && !only)) xStatus(Math.round(b._from)); });
-  if (!buckets.some(b=>!b._carriedOut && !(b._done && !only))){ go.disabled = true; go.style.opacity = .45; }
+  buckets.forEach(b=>{ if (!b._carriedOut && !b._discard && !(b._done && !only)) xStatus(Math.round(b._from)); });
+  if (!buckets.some(b=>!b._carriedOut && !b._discard && !(b._done && !only))){ go.disabled = true; go.style.opacity = .45; }
   document.getElementById('expDlg').showModal();
+}
+// A message at the top of the Save dialog (no pop-ups, Chase 12/8).
+function exMsg(t){
+  const body = document.getElementById('expBody');
+  let m = document.getElementById('exMsg');
+  if (!m){ m = document.createElement('div'); m.id = 'exMsg'; m.className = 'xprob'; body.prepend(m); }
+  m.textContent = t; m.scrollIntoView({block: 'nearest'});
 }
 function carriedNote(b, f, esc){
   const c = b._carriedIn, h = c.head || {}, moved = Math.max(0, Math.round((sessionMs(0) - c.endMs) / 1000));
@@ -2684,13 +2761,13 @@ function runExport(){
   if (exportProblems().length){ openExport(); return; }
   const only = exOnlySeg();
   const keep = buildBuckets().filter(b=>!b._skip && (only ? Math.round(b._from) === EX_ONLY : !b._done));
-  if (only && !keep.length){ alert('Give this bucket a Part # or Frame # (or tick “no part #”) to export it.'); return; }
-  if (!keep.length && LINK && LINK.next){ alert('Nothing to export here \u2014 this part\’s bucket goes in the file from ' + LINK.next.label + '.'); return; }
-  if (!keep.length){ alert('Give the cycle you timed a Part # or Frame # (or tick \u201cno part #\u201d) \u2014 blank cycles aren\u2019t exported.'); return; }
-  if (keep.some(b=>!b.header.process)){ alert('Pick the Step for every cycle going in the file.'); return; }
+  if (only && !keep.length){ exMsg('Give this bucket a Part # or Frame # (or tick \u201cno part #\u201d) to save it.'); return; }
+  if (!keep.length && LINK && LINK.next){ exMsg('Nothing to save here \u2014 this part\u2019s bucket is saved from ' + LINK.next.label + '.'); return; }
+  if (!keep.length){ exMsg('Nothing new to save. Give a cycle a Part # or Frame # (or tick \u201cno part #\u201d), or press \u2702 Not a bucket to leave it out.'); return; }
+  if (keep.some(b=>!b.header.process)){ exMsg('Pick the Step for every cycle being saved.'); return; }
   // One App: the cycles go straight into the Database (no Excel file in between).
   const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0)});
-  if (!saved || !saved.ok){ alert((saved && saved.msg) || 'The cycles could not be saved.'); return; }
+  if (!saved || !saved.ok){ exMsg((saved && saved.msg) || 'The cycles could not be saved.'); return; }
   exportPrefs().exported = {at: Date.now(), keys: keep.map(b=>Math.round(b._from))};
   if (only){
     doneMap()[EX_ONLY] = {at: Date.now(), to: only.to};
@@ -2787,12 +2864,24 @@ function foldExported(){
   document.querySelectorAll('.gxbar').forEach(x=>x.remove());
   // Fold only gaps wholly inside an exported cycle - one the cycle ended partway
   // through still has time in the next cycle.
-  const isGx = c => segs.some(s=>isDone(s) && c.s >= s.from && c.e <= s.to + 0.5);
+  const isGx = c => segs.some(s=>(isDone(s) || s.discard) && c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
   cards.forEach(c=>c.el.classList.toggle('gx', isGx(c)));
-  segs.forEach((s, n)=>{
-    if (!isDone(s)) return;
-    const mine = cards.filter(c=>c.s >= s.from && c.e <= s.to + 0.5);
+  segs.forEach(s=>{
+    if (!isDone(s) && !s.discard) return;
+    const mine = cards.filter(c=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
     if (!mine.length) return;
+    if (s.discard){
+      const sg = cards.find(c=>{ const x = state[c.i] || {}; return startsObs(x) && Math.abs(obsStartAt(c.s, x) - s.to) < 0.5; });
+      const bar = document.createElement('div');
+      bar.className = 'gxbar';
+      bar.innerHTML = '<span>✂ <b>Not a bucket — left out</b> · ' + fmtClock(s.from) + ' → ' + fmtClock(s.to) +
+        ' · Gap' + (mine.length > 1 ? 's ' + mine[0].i + '–' + mine[mine.length - 1].i : ' ' + mine[0].i) + ' folded away</span>' +
+        '<button class="btn ghost" onclick="document.body.classList.toggle(\'show-gx\');foldExported()">' + (document.body.classList.contains('show-gx') ? 'Fold' : 'Show') + '</button>' +
+        (sg ? '<button class="btn ghost" onclick="removeObsStart(\'' + sg.i + '\')">Undo start</button>' : '');
+      mine[mine.length - 1].el.after(bar);
+      return;
+    }
+    const n = cycleNo(s) - 1;
     const k = Math.round(s.from), f = exportPrefs().cycles[k] || {}, d = doneMap()[k];
     const bar = document.createElement('div');
     bar.className = 'gxbar';
@@ -2943,7 +3032,7 @@ function logGoTo(k){
 function logEmptyHint(){ return 'nothing to chart yet.'; }
 function logCycles(){
   document.getElementById('logSub').textContent = SESSION_META.plant + ' · ' + SESSION_META.stream + ' · ' + SESSION_META.process;
-  return buildBuckets().filter(b=>!b._deleted).map(b=>({
+  return buildBuckets().filter(b=>!b._deleted && !b._discard).map(b=>({
     id: Math.round(b._from), ms: b.startTs, plant: b.plant, stream: b.stream,
     proc: b.header.process || '',
     pn: b.header.partNumber, fn: b.header.frameNumber, fw: b.header.frameWidth, op: b.header.operator,
