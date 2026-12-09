@@ -362,6 +362,22 @@ html[data-theme="light"] #vSpeed{color:#242424}
 .cyclerow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
 .opt.endbtn{border-style:dashed;font-weight:700}
 .opt.endbtn.sel{background:#e6b020;border-color:#e6b020;border-style:solid;color:#091d44}
+.opt.nbbtn{border:2px solid #1e88e5;color:#1e88e5;background:rgba(30,136,229,.08);font-weight:800}
+.opt.nbbtn.sel{background:#1e88e5;color:#fff}
+.opt.nbbtn kbd{margin-left:6px;font-size:11px;background:rgba(0,0,0,.18);border-radius:4px;padding:0 5px}
+#bucketLine{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 14px;margin:10px 0}
+#bucketLine .bl-h{font-weight:800;margin-right:4px}
+#bucketLine .bl{border:2px solid #1e88e5;border-radius:8px;padding:4px 10px;font-size:13.5px;font-weight:700;cursor:pointer;background:rgba(30,136,229,.1);color:inherit}
+#bucketLine .bl:hover{background:rgba(30,136,229,.25)}
+#bucketLine .bl.ex{border-color:#2fae6e;background:rgba(47,174,110,.14)}
+#bucketLine .bl.long{border-color:#e6b020;background:rgba(230,176,32,.18)}
+#bucketLine .bl-x{font-size:12.5px;opacity:.8}
+#bucketLine .bl-warn{flex-basis:100%;font-size:13.5px;color:#ffd54f;margin-top:2px}
+html[data-theme="light"] #bucketLine .bl-warn{color:#8a5a00}
+html[data-theme="light"] .opt.nbbtn{color:#0c4f9e;border-color:#0c4f9e}
+html[data-theme="light"] .opt.nbbtn.sel{background:#0c4f9e;color:#fff}
+html[data-theme="light"] .opt.nbbtn kbd{background:#0c4f9e;color:#fff}
+.opt.nbbtn.sel kbd{background:rgba(255,255,255,.3);color:#fff}
 .cyclerow .endhint{font-size:12.5px;opacity:.75}
 .opt.exbtn{font-weight:800;background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .opt.exbtn:hover{filter:brightness(1.1)}
@@ -835,9 +851,10 @@ function gapCard(g){
   ${frames}
   <div class="verdict">
     <div class="opts" data-quick="${i}"></div>
-    <div class="cyclerow"><button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
+    <div class="cyclerow"><button class="opt nbbtn" onclick="newBucket('${i}')" title="The finished bucket came off and the next one went on in this gap: marks it Changeover and ends the bucket here, in one press.">&#128260; New bucket here<kbd>B</kbd></button>
+      <button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
       <button class="opt exbtn" onclick="endAndExport('${i}')">&#9632;&#11015; End &amp; export</button>
-      <span class="endhint">The part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
+      <span class="endhint"><b>New bucket here</b> = bucket swap: Changeover + ends the bucket, one press. (<kbd>B</kbd>) &middot; <b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
     <div class="parts-sum"></div>
     <textarea class="note" rows="1" placeholder="Add a note (optional)" oninput="setNote('${i}', this.value)"></textarea>
   </div>
@@ -954,6 +971,7 @@ function camCard(k, c){
     <div class="stat"><div class="n">${fmtHms(totalGap)}</div><div class="l">Total gap time</div></div>
     <div class="stat"><div class="n" id="reviewedN">0 / ${totalItems}</div><div class="l">Answered</div></div>
   </div>
+  <div class="panel" id="bucketLine"></div>
   <div class="panel" id="tally"></div>
   <div class="toolbar-row">
     <label class="toggle"><input type="checkbox" id="hideDoneToggle" onchange="document.body.classList.toggle('hide-done', this.checked)"> Hide answered</label>
@@ -1048,7 +1066,7 @@ function camCard(k, c){
     <li><b>&#9632;&#11015; End &amp; export</b> (<kbd>X</kbd>): see the next bucket come in? Press it on that gap. The cycle ends there, the bucket&rsquo;s details pop up (filled in from the last bucket &mdash; check them), and just that bucket is saved. Its gaps fold away and you keep going.</li>
     <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
     <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
-    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>N</kbd> next unanswered.</li>
+    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> next unanswered.</li>
   </ul>
   <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
 </div></dialog>` + (D.logDlg || '');
@@ -1088,6 +1106,51 @@ try { state = normalizeAnswers(JSON.parse(localStorage.getItem(KEY) || '{}')); }
 // first open on this computer; after that the browser's own answers win.
 try { if (PRESET_ANSWERS && localStorage.getItem(KEY) === null) { state = normalizeAnswers(JSON.parse(JSON.stringify(PRESET_ANSWERS))); store(); } } catch(e) {}
 
+// Answers are saved by gap number. When the video side re-finds the gaps (joins, new breaks), the numbers
+// change - so the gaps the answers were made on are saved too (state._gaps), and on open the answers are
+// moved to the new gap at the same clock time (Chase 12/9). Answers the app pre-filled are dropped so the
+// new pre-answers (bucket swaps, breaks) come in fresh. A first-time move can use the report's prev_gaps.
+const NOW_GAPS = (R.gaps || []).map(g=>[String(g.index), Number(g.start), Number(g.end)]);
+const gapSig = a => a.map(x=>x[0] + ':' + Math.round(x[1]) + '-' + Math.round(x[2])).join(',');
+function remapGaps(){
+  const keys = Object.keys(state).filter(k=>/^\d+$/.test(k));
+  let old = Array.isArray(state._gaps) ? state._gaps : null;
+  if (!old && keys.length && Array.isArray(R.prev_gaps))
+    old = R.prev_gaps.map(x=>Array.isArray(x) ? [String(x[0]), +x[1], +x[2]] : [String(x.index), +x.start, +x.end]);
+  if (old && keys.length && gapSig(old) !== gapSig(NOW_GAPS)){
+    const next = {}, groups = {};
+    Object.keys(state).forEach(k=>{ if (!/^\d+$/.test(k)) next[k] = state[k]; });
+    old.forEach(([i, a, b])=>{
+      const st = state[i]; if (!st) return;
+      const n = NOW_GAPS.find(([, x, y])=>a >= x - 1 && a < y);
+      if (!n) return;                                    // that gap isn't a gap any more
+      (groups[n[0]] = groups[n[0]] || []).push({st, off: a - n[1], same: Math.abs(a - n[1]) < 1 && Math.abs(b - n[2]) < 1});
+    });
+    Object.entries(groups).forEach(([j, list])=>{
+      list.sort((x, y)=>x.off - y.off);
+      const out = {}, marks = [];
+      list.forEach(({st, off})=>{
+        if (st.note) out.note = out.note ? out.note + ' \u00b7 ' + st.note : st.note;
+        if (st.cycleEnd != null && !st.autoEnd && out.cycleEnd == null) out.cycleEnd = Math.max(0, Math.round(off + Number(st.cycleEnd)));
+        if (st.obsStart != null && out.obsStart == null) out.obsStart = Math.max(0, Math.round(off + Number(st.obsStart)));
+        if (st.out) out.out = true;
+        if (st.auto || st.discardAuto || !st.verdict){
+          (st.tagStarts || []).forEach(m=>marks.push({t: Math.round(off + m.t), k: m.k || null}));
+          return;
+        }
+        if (st.verdict === 'split' && st.parts){ let t = off; st.parts.forEach(p=>{ marks.push({t: Math.round(t), k: p.k}); t += p.sec; }); }
+        else marks.push({t: Math.round(off), k: st.verdict});
+      });
+      if (list.length === 1 && list[0].same && !list[0].st.auto && !list[0].st.discardAuto){ next[j] = list[0].st; return; }
+      if (marks.length === 1 && marks[0].t <= 1 && list.length === 1) out.verdict = marks[0].k;   // one answer for the whole gap
+      else if (marks.length){ out.verdict = null; out.tagStarts = marks; }
+      if (out.verdict === undefined) delete out.verdict;
+      if (Object.keys(out).length) next[j] = out;
+    });
+    state = next;
+  }
+  if (gapSig(state._gaps || []) !== gapSig(NOW_GAPS)){ state._gaps = NOW_GAPS; store(); }
+}
 function store(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
 function save(){ try { syncDiscard(); } catch(e) {} store(); refresh(); }
 
@@ -1119,6 +1182,52 @@ const cycleEndAt = (s, st) => s + Math.max(0, Number(st.cycleEnd) || 0);
 // a bucket: it's left out - not exported, its gaps don't need answers and fold away.
 const startsObs = st => !!st && st.obsStart != null && !(endsCycle(st) && Number(st.obsStart) <= Number(st.cycleEnd) + 0.5);
 const obsStartAt = (s, st) => s + Math.max(0, Number(st.obsStart) || 0);
+// "New bucket here" (Chase 12/9): a bucket swap in one press - the gap is Changeover and the bucket
+// ends where the gap starts (the changeover goes with the new bucket). Press again to undo both.
+const isNewBucket = st => !!st && st.verdict === 'changeover' && endsCycle(st) && !(Number(st.cycleEnd) > 0.5);
+function newBucket(i){
+  i = String(i);
+  const st = state[i] = state[i] || {};
+  if (isNewBucket(st)){ st.verdict = null; delete st.cycleEnd; delete st.autoEnd; delete st.auto; save(); return; }
+  if (st.verdict === 'split' && st.parts && st.parts.length && !confirm('This gap is split into parts. Replace the split with Changeover (new bucket)?')) return;
+  delete st.parts; delete st.tagDraft; delete st.tagStarts; delete st.out; delete st.auto; delete st.autoEnd; delete st.discardAuto;
+  st.verdict = 'changeover'; st.cycleEnd = 0;
+  save();
+}
+// The buckets in this session, start to end, for the line at the top (Chase 12/9): one long bucket
+// usually means a swap that wasn't marked.
+function drawBucketLine(){
+  const box = document.getElementById('bucketLine'); if (!box) return;
+  const segs = cycleSegments().filter(x=>!x.discard), first = cardList().find(c=>!c.cam);
+  if (!segs.length || !first){ box.style.display = 'none'; return; }
+  box.style.display = '';
+  // Time on the job: the film from start to end, less what's answered Nobody on the part (not timed).
+  const untimed = (a, b)=>cardList().reduce((sum, c)=>{
+    if (c.cam) return sum;
+    const st = state[c.i] || {}, ov = (x, y)=>Math.max(0, Math.min(b, y) - Math.max(a, x));
+    if (st.verdict === 'study_pause') return sum + ov(c.s, c.e);
+    if (st.verdict === 'split' && st.parts){ let t = c.s; st.parts.forEach(p=>{ if (p.k === 'study_pause') sum += ov(t, t + p.sec); t += p.sec; }); }
+    return sum;
+  }, 0);
+  const len = x=>{ const b = Math.min(SESSION_SPAN, x.to); return Math.max(0, b - x.from - untimed(x.from, b)); };
+  const L = segs.map(len), sorted = L.slice().sort((a, b)=>a - b), med = sorted[Math.floor(sorted.length / 2)];
+  let h = '<span class="bl-h">&#129699; ' + segs.length + ' bucket' + (segs.length > 1 ? 's' : '') + ':</span>';
+  segs.forEach((x, n)=>{
+    const long = segs.length >= 3 ? L[n] > 1.4 * med && L[n] > 900 : false, ex = isDone(x);
+    h += '<button class="bl' + (ex ? ' ex' : '') + (long ? ' long' : '') + '" onclick="goBucket(' + x.from + ')" title="' +
+      clockRange(x.from, Math.min(SESSION_SPAN, x.to)) + (ex ? ' \u00b7 saved to the Database' : '') + (long ? ' \u00b7 much longer than the others \u2014 a swap not marked?' : '') + '">' +
+      (ex ? '\u2713 ' : '') + 'Bucket ' + (n + 1) + ' \u00b7 ' + fmtDur(L[n]) + '</button>';
+  });
+  if (segs.length === 1 && L[0] > 3600)
+    h += '<div class="bl-warn">&#9888; This is all one bucket (' + fmtDur(L[0]) + '). If he built more than one, press <b>&#128260; New bucket here</b> on each gap where a finished bucket comes off and the next goes on.</div>';
+  else if (segs.some((x, n)=>segs.length >= 3 && L[n] > 1.4 * med && L[n] > 900))
+    h += '<div class="bl-warn">&#9888; A gold bucket is much longer than the others \u2014 check it for a bucket swap that wasn\u2019t marked.</div>';
+  box.innerHTML = h;
+}
+function goBucket(from){
+  const c = cardList().find(c=>c.e > from + 0.5);
+  if (c) goTo(c.i);
+}
 function toggleCycleEnd(i){
   i = String(i);
   const st = state[i] = state[i] || {};
@@ -1174,6 +1283,8 @@ function setVerdict(i, v, force){
   delete state[i].parts; delete state[i].tagDraft; delete state[i].tagStarts; delete state[i].out;
   // A pre-labeled break that Chase re-tags is his call now, not the pipeline's.
   delete state[i].auto;
+  if (state[i].autoEnd && state[i].verdict !== 'changeover'){ delete state[i].cycleEnd; }
+  delete state[i].autoEnd;
   if (state[i].verdict && EL[state[i].verdict]){
     lastAnswer = state[i].verdict;
     try { localStorage.setItem('tag_gap_last_' + SESSION_ID, lastAnswer); } catch(e) {}
@@ -1433,7 +1544,9 @@ function refresh(){
       : '&#9632; Cycle ends here &mdash; next cycle starts with this gap') : '') +
       (startsObs(st) ? (endsCycle(st) ? ' &middot; ' : '') + '&#9654; Observation starts ' + fmtDur(Number(st.obsStart)) + ' into this gap &mdash; the film before it is left out' : '');
     const eb = el.querySelector('.endbtn');
-    if (eb) eb.classList.toggle('sel', endsCycle(st));
+    if (eb) eb.classList.toggle('sel', endsCycle(st) && !isNewBucket(st));
+    const nbb = el.querySelector('.nbbtn');
+    if (nbb) nbb.classList.toggle('sel', isNewBucket(st));
     const more = el.querySelector('.opt.t-more');
     if (more){
       const picked = v && EL[v] && !QUICK.includes(v);
@@ -1473,6 +1586,7 @@ function refresh(){
   const fill = document.getElementById('progressFill');
   if (fill) fill.style.width = (total ? (100 * reviewed / total) : 0) + '%';
   renderTally();
+  drawBucketLine();
   renderTimeline();
   if (document.getElementById('zoomDlg').open) drawZoomAnswers();
 }
@@ -1635,12 +1749,18 @@ function drawZoomAnswers(){
   });
   h += '<button class="opt t-pause' + (v === 'study_pause' ? ' sel' : '') + '" onclick="zAnswer(\'study_pause\')">\u{1FA91} Nobody on the part (not timed)<kbd>P</kbd></button>' +
     '<button class="opt t-more" onclick="openMore(\'' + i + '\')">More choices\u2026</button>' +
-    '<button class="opt endbtn' + (endsCycle(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
+    '<button class="opt nbbtn' + (isNewBucket(state[i]) ? ' sel' : '') + '" onclick="zNewBucket()">\u{1F504} New bucket here<kbd>B</kbd></button>' +
+    '<button class="opt endbtn' + (endsCycle(state[i]) && !isNewBucket(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
     '<button class="opt exbtn" onclick="endAndExport(\'' + i + '\')">\u25A0\u2B07 End &amp; export<kbd>X</kbd></button></div>' +
     '<label class="zadv"><input type="checkbox"' + (zAdvance ? ' checked' : '') + ' onchange="setZAdvance(this.checked)"> After answering, go to the next unanswered gap</label>';
   if (!cardList().some(c=>!(state[c.i] || {}).verdict))
     h += '<div class="zdone">\u2713 Everything here is answered.' + (typeof nextPartHtml === 'function' ? nextPartHtml() : '') + '</div>';
   box.innerHTML = h;
+}
+function zNewBucket(){
+  const i = stripCard, was = isNewBucket(state[i]);
+  newBucket(i);
+  if (!(zAdvance && !was && isNewBucket(state[i]) && zoomGap(1, true))) drawZoomAnswers();
 }
 function zAnswer(k){
   const i = stripCard, was = (state[i] || {}).verdict;
@@ -1684,6 +1804,7 @@ document.addEventListener('keydown', e=>{
   const n = Number(e.key);
   if (n >= 1 && n <= QUICK_KEYS.length){ zAnswer(QUICK_KEYS[n - 1]); e.preventDefault(); }
   else if (e.key === 'e' || e.key === 'E'){ toggleCycleEnd(stripCard); drawZoomAnswers(); e.preventDefault(); }
+  else if (e.key === 'b' || e.key === 'B'){ zNewBucket(); e.preventDefault(); }
   else if (e.key === 'x' || e.key === 'X'){ endAndExport(stripCard); e.preventDefault(); }
   else if (e.key === 'p' || e.key === 'P'){ zAnswer('study_pause'); e.preventDefault(); }
   else if ((e.key === 's' || e.key === 'S') && lastAnswer && EL[lastAnswer]){ zAnswer(lastAnswer); e.preventDefault(); }
@@ -2280,12 +2401,14 @@ function applyScheduledBreaks(){
     if (at && EL[at] && state[i]?.verdict === undefined){
       state[i] = state[i] || {};
       state[i].verdict = at; state[i].auto = true; changed = true;
+      if (at === 'changeover' && state[i].cycleEnd == null){ state[i].cycleEnd = 0; state[i].autoEnd = true; }
     }
   });
   if (changed) store();
 }
 
 document.addEventListener('DOMContentLoaded', ()=>{
+  try { remapGaps(); } catch (e) {}
   migrateCycleEnds();
   drawAnswerButtons();
   applyScheduledBreaks();
@@ -2315,16 +2438,18 @@ document.addEventListener('keydown', e=>{
   if (tag === 'TEXTAREA' || tag === 'INPUT' || tag === 'SELECT') return;
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'n' || e.key === 'N'){ jumpNextUnreviewed(); return; }
+  const bk = e.key === 'b' || e.key === 'B';
   if (e.key === '?'){ document.getElementById('helpDlg').showModal(); return; }
   const n = (e.key === 'e' || e.key === 'E') ? 'E' : (e.key === 'p' || e.key === 'P') ? 'P' : (e.key === 'x' || e.key === 'X') ? 'X' : Number(e.key);
-  if (n !== 'E' && n !== 'P' && n !== 'X' && !(n >= 1 && n <= 7)) return;
+  if (!bk && n !== 'E' && n !== 'P' && n !== 'X' && !(n >= 1 && n <= 7)) return;
   // The card "Next unanswered" just highlighted wins while it's on screen -
   // otherwise a short card at the top would lose to the one below it.
   const hit = document.querySelector('.gap.jump-target');
   const hr = hit && hit.offsetParent !== null ? hit.getBoundingClientRect() : null;
   const el = (hr && hr.bottom > 60 && hr.top < window.innerHeight) ? hit : centeredGap();
   if (!el || isCam(el)) return;
-  if (n === 'P') setVerdict(el.dataset.i, 'study_pause');
+  if (bk) newBucket(el.dataset.i);
+  else if (n === 'P') setVerdict(el.dataset.i, 'study_pause');
   else if (n === 'X') endAndExport(el.dataset.i);
   else if (n === 'E') toggleCycleEnd(el.dataset.i); else if (n === 7) openMore(el.dataset.i); else setVerdict(el.dataset.i, QUICK[n - 1]);
 });
