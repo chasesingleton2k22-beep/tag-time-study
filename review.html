@@ -154,6 +154,11 @@ body.hide-done .gap.done{display:none}
   overflow:hidden;background:var(--panel2);scroll-snap-align:start}
 .fframe{position:relative}
 .fframe img{width:100%;display:block;cursor:zoom-in;aspect-ratio:16/9;object-fit:cover}
+.flabel{position:absolute;left:8px;top:8px;max-width:calc(100% - 64px);padding:3px 9px;border-radius:6px;font-size:12.5px;font-weight:800;
+  color:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
+.flabel.todo{background:rgba(9,29,68,.78) !important;border:1px dashed #fff;font-weight:600}
+.fframe.fhere{outline:4px solid #ffd54f;outline-offset:-3px}
+.gap.flash{box-shadow:0 0 0 4px #ffd54f,0 0 20px rgba(255,213,79,.75) !important}
 .fplay{position:absolute;right:8px;top:8px;width:40px;height:40px;border-radius:50%;border:2px solid #fff;
   background:rgba(21,101,192,.85);color:#fff;font-size:16px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.4)}
 .fplay:hover{background:#1565c0;transform:scale(1.08)}
@@ -277,6 +282,18 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .tgseg span{position:absolute;left:4px;top:6px;font-size:12px;font-weight:800;color:#091d44;white-space:nowrap;overflow:hidden;right:2px}
 .tghead{position:absolute;top:-2px;bottom:-2px;width:3px;background:#fff;box-shadow:0 0 0 1px #000}
 .tgticks{display:flex;justify-content:space-between;font-size:11px;opacity:.6;font-variant-numeric:tabular-nums}
+.tgwrap{position:relative}
+.tgbar{height:38px;touch-action:none;cursor:ew-resize}
+.tgseg span{top:10px}
+.tgtip{position:absolute;top:-26px;transform:translateX(-50%);background:#091d44;color:#fff;border:1px solid #ffd54f;border-radius:6px;
+  padding:2px 8px;font-size:12px;font-weight:700;white-space:nowrap;pointer-events:none;display:none;z-index:3}
+.tgfile{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed #fff;opacity:.85;pointer-events:none}
+.tgphrow{position:relative;height:20px;margin-top:2px}
+.tgph{position:absolute;transform:translateX(-50%);top:0;font-size:15px;line-height:18px;cursor:pointer;padding:0 2px;border-radius:4px;opacity:1}
+.tgph:hover{opacity:1;background:rgba(255,213,79,.35)}
+.tgph.on{background:#ffd54f;opacity:1}
+.tgmulti{font-size:13px;margin:4px 0 0;padding:5px 9px;border-left:3px solid #ffd54f;background:rgba(255,213,79,.12);border-radius:0 6px 6px 0}
+html[data-theme="light"] .tgfile{border-left-color:#091d44}
 .tgbtns{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 6px}
 .tgbtns button,.tgbtns select{border-radius:8px;border:2px solid transparent;padding:8px 12px;font-weight:800;font-size:14px;cursor:pointer;color:#091d44}
 .tgbtns kbd{margin-left:6px;font-size:11px;background:rgba(0,0,0,.18);border-radius:4px;padding:0 5px}
@@ -636,6 +653,11 @@ html[data-theme="light"] .tbig{color:#0c2c92}
 html[data-theme="light"] code{background:#eef1f8;border-color:#c8ccd4;color:#0c2c92}
 html[data-theme="light"] .fframe .cap,html[data-theme="light"] .frame .cap{color:#e8ecf6 !important}
 html[data-theme="light"] .fmarker{color:#8a94a6}
+html[data-theme="light"] .vstat{color:#0c2c92}
+html[data-theme="light"] .gxbar b{color:#1f7a4d}
+html[data-theme="light"] .tgbtns kbd{background:rgba(0,0,0,.28);color:#fff}
+html[data-theme="light"] .parts-sum{background:#eef1f8 !important;color:#242424 !important;border-color:#c8ccd4 !important}
+html[data-theme="light"] .parts-sum a{color:#0c2c92 !important;text-decoration:underline}
 html[data-theme="light"] .dlg-x{color:#0c2c92}
 html[data-theme="light"] .help li,html[data-theme="light"] .help p,html[data-theme="light"] .help b{color:#242424}
 /* Log screen, light: white cards on a light grey page, navy text, gold accents */
@@ -1194,6 +1216,50 @@ function fmtClockSec(sec){
   if (!CLOCK_START) return fmtDur(sec);
   return new Date(new Date(CLOCK_START).getTime() + sec * 1000).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'});
 }
+// Each photo on the card says what he was doing at that moment (Chase 12/9): from the split's parts,
+// a split that's only started, or the gap's one answer. Photos before / after the gap get no label.
+function photoLabels(el, st){
+  const dur = Number(el.dataset.e) - Number(el.dataset.s), v = st.verdict;
+  let parts = null;
+  if (v === 'split' && st.parts && st.parts.length){ let a = 0; parts = st.parts.map(p=>{ const x = {k: p.k, a, b: a + p.sec}; a += p.sec; return x; }); }
+  else if (!v && st.tagStarts && st.tagStarts.some(m=>m.k)){
+    const m = st.tagStarts.slice().sort((x, y)=>x.t - y.t);
+    parts = []; if (m[0].t > 0.5) parts.push({k: null, a: 0, b: m[0].t});
+    m.forEach((x, j)=>parts.push({k: x.k || null, a: x.t, b: j + 1 < m.length ? m[j + 1].t : dur}));
+  }
+  else if (v && v !== 'split') parts = [{k: v, a: 0, b: dur}];
+  el.querySelectorAll('.fframe[data-t]').forEach(f=>{
+    let lab = f.querySelector('.flabel');
+    const rel = Number(f.dataset.t) - Number(el.dataset.s);
+    const p = parts && rel >= -0.5 && rel <= dur + 0.5 ? (parts.find(x=>rel >= x.a - 0.01 && rel < x.b) || parts[parts.length - 1]) : null;
+    if (!p){ if (lab) lab.remove(); return; }
+    if (!lab){ lab = document.createElement('span'); lab.className = 'flabel'; f.appendChild(lab); }
+    lab.classList.toggle('todo', !p.k);
+    lab.style.background = p.k ? colorOf(p.k) : '';
+    lab.textContent = p.k ? labelOf(p.k) : 'not labeled yet';
+    lab.title = lab.textContent;
+  });
+}
+// Back from the big video / photo: land on the same gap card, flash it, and outline the photo
+// nearest to where you stopped, so you know where you are (Chase 12/9).
+function backToCard(i, t){
+  if (i == null) return;
+  setTimeout(()=>{
+    if ([...document.querySelectorAll('dialog')].some(d=>d.open)) return;   // went straight into another view
+    const el = card(i); if (!el || !el.offsetHeight) return;
+    el.scrollIntoView({block: 'center'});
+    el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 1600);
+    document.querySelectorAll('.fframe.fhere').forEach(f=>f.classList.remove('fhere'));
+    const fr = [...el.querySelectorAll('.fframe[data-t]')];
+    if (!fr.length || t == null || isNaN(t)) return;
+    let best = fr[0]; fr.forEach(f=>{ if (Math.abs(+f.dataset.t - t) < Math.abs(+best.dataset.t - t)) best = f; });
+    best.classList.add('fhere');
+    const strip = best.closest('.filmstrip');
+    if (strip) strip.scrollLeft = Math.max(0, best.offsetLeft - strip.offsetLeft - 12);
+    best.scrollIntoView({block: 'center'});   // the photos, not the top of a tall card
+  }, 80);
+}
+let vOpenGap = null;
 function obsBands(el, st, segs){
   let box = el.querySelector('.obsbands');
   if (!box){ box = document.createElement('div'); box.className = 'obsbands'; el.querySelector('.ghead').after(box); }
@@ -1358,6 +1424,7 @@ function refresh(){
   all.forEach(el=>{
     const i = el.dataset.i, st = state[i] || {}, v = st.verdict || null;
     if (!isCam(el)) obsBands(el, st, SEGS);
+    if (!isCam(el)) photoLabels(el, st);
     el.querySelectorAll('.opt[data-v]').forEach(b=>b.classList.toggle('sel', b.dataset.v === v));
     el.classList.toggle('nb-start', !isCam(el) && (endsCycle(st) || startsObs(st)));
     const nbt = el.querySelector('.nb-tag');
@@ -1379,6 +1446,17 @@ function refresh(){
       if (st.parts?.length){
         ps.innerHTML = '&#9986; ' + st.parts.map(p=>'<i style="background:' + colorOf(p.k) + '"></i>' + fmtDur(p.sec) + ' ' + labelOf(p.k)).join(' &nbsp;·&nbsp; ') +
           '<a onclick="splitOrWatch(\'' + i + '\')">Edit</a>';
+        ps.classList.add('on');
+      } else if (!v && st.tagStarts && st.tagStarts.some(m=>m.k)){
+        // A split that's started but not finished: show what's labeled so far, so nothing looks lost.
+        const dur = Math.round(Number(el.dataset.e) - Number(el.dataset.s)), m = st.tagStarts.slice().sort((a, b)=>a.t - b.t), out = [];
+        if (m[0].t > 0.5) out.push({k: null, sec: m[0].t});
+        m.forEach((x, j)=>{ const sec = (j + 1 < m.length ? m[j + 1].t : dur) - x.t; if (sec < 0.5) return;
+          const last = out[out.length - 1]; if (last && last.k === (x.k || null)) last.sec += sec; else out.push({k: x.k || null, sec}); });
+        ps.innerHTML = '&#9986; <b>Split started</b> &nbsp;' + out.map(p=>p.k
+            ? '<i style="background:' + colorOf(p.k) + '"></i>' + fmtDur(p.sec) + ' ' + labelOf(p.k)
+            : '<i style="background:transparent;border:1px dashed currentColor"></i>' + fmtDur(p.sec) + ' <em>not labeled yet</em>').join(' &nbsp;·&nbsp; ') +
+          '<a onclick="splitOrWatch(\'' + i + '\')">Keep going</a>';
         ps.classList.add('on');
       } else ps.classList.remove('on');
     }
@@ -1516,6 +1594,10 @@ function playFromZoom(){
   document.getElementById('zoomDlg').close();
   watch(stripCard, Number(t));
 }
+document.getElementById('zoomDlg').addEventListener('close', ()=>{
+  const t = stripTimes[stripIdx];
+  backToCard(stripCard, t != null ? Number(t) : null);
+});
 function zoom(imgEl){
   const strip = imgEl.closest('.filmstrip, .frames');
   const imgs = strip ? Array.from(strip.querySelectorAll('img')) : [imgEl];
@@ -1716,7 +1798,7 @@ function setSpeed(r){
   document.querySelectorAll('#vSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.r) === r));
 }
 function watch(i, mode){
-  const el = card(i);
+  const el = card(i); vOpenGap = String(i);
   vFrom = Number(el.dataset.s); vTo = Number(el.dataset.e); vKind = isCam(el) ? 'cam' : 'gap';
   document.getElementById('vTitle').textContent = (vKind === 'cam' ? 'Camera off' : 'Gap ' + i) + ' \u00b7 ' + el.dataset.clock;
   document.getElementById('vStartBtn').textContent = vKind === 'cam' ? '\u23EE Before it went off' : '\u23EE Gap start';
@@ -1916,14 +1998,19 @@ function tagDraw(saved){
   let h = '<div class="tgtop"><span class="tgnow" id="tgNow"></span>' +
     '<span class="tghint">Press what he’s <b>doing now</b> — it starts at this spot in the ' + (vMode === 'frames' ? 'photo' : 'video') +
     ' and runs until your next press (or the gap end). Your first press starts at the gap start.</span></div>' +
-    '<div class="tgbar" id="tgBar" onclick="tagSeek(event)">' +
+    (tagFiles().length > 1 ? '<div class="tgmulti">\u{1F39E} This gap runs across <b>' + tagFiles().length + ' video files</b>. The video\u2019s own slider only moves inside one file \u2014 <b>drag this bar</b> to move through the whole gap (dashed lines = where one file ends and the next begins). \u{1F4F7} marks = the photos; tap one to jump there.</div>' : '') +
+    '<div class="tgwrap"><div class="tgtip" id="tgTip"></div>' +
+    '<div class="tgbar" id="tgBar" onpointerdown="tagScrub(event,0)" onpointermove="tagScrub(event,1)" onpointerup="tagScrub(event,2)" onpointercancel="tagScrub(event,2)" onpointerleave="tagScrub(event,3)">' +
     all.map(s=>s.k
       ? '<div class="tgseg" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + ';background:' + colorOf(s.k) + '"><span>' + labelOf(s.k) + '</span></div>'
       : '<div class="tgseg tgrest" style="left:' + pct(s.a) + ';width:' + pct(s.b - s.a) + '"><span>not labeled yet</span></div>').join('') +
     (endsCycle(state[tagGap]) && Number(state[tagGap].cycleEnd) > 0 ? '<div class="tgcycmark" style="left:' + pct(Math.min(d, state[tagGap].cycleEnd)) + '" title="Cycle ends here"></div>' : '') +
     (tagLock() ? '<div class="tglock" style="left:0;width:' + pct(tagLock()) + '"><span>✓ Exported with the last bucket</span></div>' : '') +
     (startsObs(state[tagGap]) ? '<div class="tgcycmark tgobsmark" style="left:' + pct(Math.min(d, state[tagGap].obsStart)) + '" title="Observation starts here"></div>' : '') +
+    tagFiles().slice(1).map(f=>'<div class="tgfile" style="left:' + pct(f.from) + '" title="Next video file starts here"></div>').join('') +
     '<div class="tghead" id="tgHead"></div></div>' +
+    '<div class="tgphrow">' + fList.map((f, j)=>{ const x = f.t - vFrom; return x < -0.5 || x > d + 0.5 ? '' :
+      '<span class="tgph" data-j="' + j + '" style="left:' + pct(Math.max(0, Math.min(d, x))) + '" title="Photo ' + (j + 1) + ' \u00b7 ' + fmtClockSec(f.t) + '" onclick="tagPhoto(' + j + ')">\u{1F4F7}</span>'; }).join('') + '</div></div>' +
     '<div class="tgticks"><span>0:00</span><span>' + fmtDur(d / 4) + '</span><span>' + fmtDur(d / 2) + '</span><span>' + fmtDur(3 * d / 4) + '</span><span>' + fmtDur(d) + '</span></div>' +
     '<div class="tgbtns">';
   QUICK_KEYS.forEach((k, n)=>{ h += '<button style="background:' + EL[k].color + '" onclick="tagHere(\'' + k + '\')">' + (ICON[k] || '') + ' ' + EL[k].label + '<kbd>' + (n + 1) + '</kbd></button>'; });
@@ -2007,6 +2094,42 @@ function tagTick(){
                        : ' <span style="font-size:15px;color:#7ee2a8">· exported part</span>') : '');
   head.style.left = (100 * Math.min(d, Math.max(0, t)) / d) + '%';
 }
+// The pieces of this gap by video file: [{from, to}] in seconds into the gap.
+function tagFiles(){
+  const out = [];
+  CHUNKS.forEach(c=>{ const a = Math.max(vFrom, c.start), b = Math.min(vTo, c.start + c.len); if (b - a > 0.5) out.push({from: a - vFrom, to: b - vFrom, name: c.name}); });
+  return out;
+}
+// Drag the gap bar to scrub through the whole gap, across video files. Inside the file that's playing it
+// moves live; crossing into another file loads it when you let go.
+let tagDrag = false;
+function tagScrub(e, phase){
+  const bar = document.getElementById('tgBar'), tip = document.getElementById('tgTip');
+  if (!bar) return;
+  const r = bar.getBoundingClientRect(), d = tagDur();
+  const s = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * d, at = vFrom + s;
+  if (phase === 3 && !tagDrag){ if (tip) tip.style.display = 'none'; return; }
+  if (tip){
+    const files = tagFiles(), fi = files.findIndex(f=>s >= f.from - 0.01 && s < f.to + 0.01);
+    tip.textContent = fmtClockSec(at) + '  \u00b7  ' + fmtDur(s) + ' in' + (files.length > 1 && fi >= 0 ? '  \u00b7  file ' + (fi + 1) + ' of ' + files.length : '');
+    tip.style.left = (e.clientX - r.left) + 'px'; tip.style.display = phase === 2 ? 'none' : 'block';
+  }
+  if (phase === 0){ tagDrag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} if (vMode === 'video') vEl().pause(); }
+  if (!tagDrag) return;
+  const head = document.getElementById('tgHead'); if (head) head.style.left = (100 * s / d) + '%';
+  if (vMode === 'frames'){ fIdx = nearestFrame(at); showFrame(); }
+  else if (phase !== 2 && vk >= 0 && chunkAt(at) === vk) vEl().currentTime = Math.max(0, Math.min(CHUNKS[vk].len - 0.5, at - CHUNKS[vk].start));
+  if (phase === 2 || phase === 3){
+    tagDrag = false;
+    if (vMode === 'video'){ const v = vEl(), wasK = vk; playAt(at); if (chunkAt(at) === wasK) v.pause(); else v.addEventListener('playing', ()=>v.pause(), {once: true}); }
+  }
+}
+function tagPhoto(j){
+  const f = fList[j]; if (!f) return;
+  if (vMode === 'frames'){ fIdx = j; showFrame(); }
+  else { const v = vEl(), wasK = vk; playAt(f.t); if (chunkAt(f.t) === wasK) v.pause(); else v.addEventListener('playing', ()=>v.pause(), {once: true}); }
+  document.querySelectorAll('.tgph').forEach(x=>x.classList.toggle('on', +x.dataset.j === j));
+}
 function tagSeek(e){
   const r = document.getElementById('tgBar').getBoundingClientRect();
   tagJump(Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * tagDur());
@@ -2064,7 +2187,9 @@ document.getElementById('vidDlg').addEventListener('close', ()=>{
   // The close event arrives a moment late - if another clip was opened in
   // the meantime, leave it alone.
   if (document.getElementById('vidDlg').open) return;
+  let at = null; try { at = nowGlobal(); } catch (e) {}
   const v = vEl(); v.pause(); v.removeAttribute('src'); v.load(); vk = -1;   // let go of the file
+  backToCard(vOpenGap, at);
 });
 document.getElementById('vidDlg').addEventListener('keydown', e=>{
   if (e.target === vEl()) return;   // the video's own controls handle their keys
@@ -2281,7 +2406,9 @@ function syncDiscard(){
     if (c.cam) return;
     const inD = segs.some(s=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
     const st = state[c.i];
-    if (inD && (!st || !st.verdict)){ const x = state[c.i] = st || {}; x.verdict = 'study_pause'; x.discardAuto = true; delete x.tagDraft; delete x.tagStarts; }
+    // A half-done split stays saved (tagStarts/tagDraft are only read while the gap is unanswered), so it comes
+    // back if this film becomes part of a bucket again (Chase 12/9: splits were getting lost).
+    if (inD && (!st || !st.verdict)){ const x = state[c.i] = st || {}; x.verdict = 'study_pause'; x.discardAuto = true; }
     else if (!inD && st && st.discardAuto){ if (st.verdict === 'study_pause') st.verdict = null; delete st.discardAuto; }
   });
 }
