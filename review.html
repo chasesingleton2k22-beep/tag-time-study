@@ -1882,14 +1882,23 @@ function zoomGap(d, unanswered){
   return true;
 }
 function stepZoom(d){
-  stripIdx = Math.max(0, Math.min(stripImgs.length - 1, stripIdx + d));
-  showZoomFrame();
+  const j = stripIdx + d;
+  if (j >= 0 && j < stripImgs.length){ stripIdx = j; showZoomFrame(); return; }
+  // Past the first / last photo of this gap: on into the gap before / after, photo by photo
+  // (Chase 12/10: going back through the photos stopped at the gap the viewer had moved to).
+  const list = zoomCards(), k = list.findIndex(c=>c.i === stripCard) + d;
+  if (k < 0 || k >= list.length) return;
+  const imgs = list[k].el.querySelectorAll('.filmstrip img, .frames img');
+  if (list[k].el.offsetParent) goTo(list[k].i);   // a folded gap stays folded on the page
+  zoom(d < 0 ? imgs[imgs.length - 1] : imgs[0]);
 }
+// Is there a gap with photos before / after the one in the viewer?
+function zoomNeighbor(d){ const list = zoomCards(), k = list.findIndex(c=>c.i === stripCard) + d; return k >= 0 && k < list.length; }
 function showZoomFrame(){
   document.getElementById('zoomImg').src = stripImgs[stripIdx];
   document.getElementById('zoomCap').textContent = (stripImgs.length > 1 ? 'Photo ' + (stripIdx + 1) + ' of ' + stripImgs.length + '  ·  ' : '') + stripCaps[stripIdx];
-  document.getElementById('zPrev').style.visibility = stripIdx > 0 ? 'visible' : 'hidden';
-  document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 ? 'visible' : 'hidden';
+  document.getElementById('zPrev').style.visibility = stripIdx > 0 || zoomNeighbor(-1) ? 'visible' : 'hidden';
+  document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 || zoomNeighbor(1) ? 'visible' : 'hidden';
   const pf = document.getElementById('zPlay');
   if (pf) pf.style.display = (VIDEO_DIR && stripTimes[stripIdx] != null) ? '' : 'none';
 }
