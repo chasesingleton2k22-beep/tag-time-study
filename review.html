@@ -1823,7 +1823,7 @@ function zoom(imgEl){
   stripCaps = imgs.map(i=>i.closest('.fframe, .frame')?.querySelector('.cap')?.textContent || '');
   stripTimes = imgs.map(i=>i.closest('.fframe')?.dataset.t);
   stripCard = imgEl.closest('.gap')?.dataset.i;
-  stripIdx = imgs.indexOf(imgEl);
+  stripIdx = imgs.indexOf(imgEl); zCameFrom = null;
   showZoomFrame();
   drawZoomAnswers();
   const d = document.getElementById('zoomDlg');
@@ -1864,12 +1864,12 @@ function drawZoomAnswers(){
 function zNewBucket(){
   const i = stripCard, was = isNewBucket(state[i]);
   newBucket(i);
-  if (!(zAdvance && !was && isNewBucket(state[i]) && zoomGap(1, true))) drawZoomAnswers();
+  if (zAdvance && !was && isNewBucket(state[i]) && zoomGap(1, true)){ zCameFrom = i; showZoomFrame(); } else drawZoomAnswers();
 }
 function zAnswer(k){
   const i = stripCard, was = (state[i] || {}).verdict;
   setVerdict(i, k, true);
-  if (!(zAdvance && was !== k && zoomGap(1, true))) drawZoomAnswers();
+  if (zAdvance && was !== k && zoomGap(1, true)){ zCameFrom = i; showZoomFrame(); } else drawZoomAnswers();
 }
 // Move the viewer to the next / previous gap's photos (unanswered only, after an answer).
 function zoomGap(d, unanswered){
@@ -1881,24 +1881,25 @@ function zoomGap(d, unanswered){
   zoom(list[j].el.querySelector('.filmstrip img, .frames img'));
   return true;
 }
+// Chase 12/10: the photo arrows stay inside the gap (stop at the first and last photo). The one way out:
+// an answer moved the viewer on to the next gap - then going back past its first photo returns to the
+// last photo of the gap just answered.
+let zCameFrom = null;
 function stepZoom(d){
   const j = stripIdx + d;
   if (j >= 0 && j < stripImgs.length){ stripIdx = j; showZoomFrame(); return; }
-  // Past the first / last photo of this gap: on into the gap before / after, photo by photo
-  // (Chase 12/10: going back through the photos stopped at the gap the viewer had moved to).
-  const list = zoomCards(), k = list.findIndex(c=>c.i === stripCard) + d;
-  if (k < 0 || k >= list.length) return;
-  const imgs = list[k].el.querySelectorAll('.filmstrip img, .frames img');
-  if (list[k].el.offsetParent) goTo(list[k].i);   // a folded gap stays folded on the page
-  zoom(d < 0 ? imgs[imgs.length - 1] : imgs[0]);
+  if (d < 0 && zCameFrom != null && card(zCameFrom)){
+    const el = card(zCameFrom), imgs = el.querySelectorAll('.filmstrip img, .frames img');
+    if (!imgs.length) return;
+    if (el.offsetParent) goTo(zCameFrom);   // a folded gap stays folded on the page
+    zoom(imgs[imgs.length - 1]);
+  }
 }
-// Is there a gap with photos before / after the one in the viewer?
-function zoomNeighbor(d){ const list = zoomCards(), k = list.findIndex(c=>c.i === stripCard) + d; return k >= 0 && k < list.length; }
 function showZoomFrame(){
   document.getElementById('zoomImg').src = stripImgs[stripIdx];
   document.getElementById('zoomCap').textContent = (stripImgs.length > 1 ? 'Photo ' + (stripIdx + 1) + ' of ' + stripImgs.length + '  ·  ' : '') + stripCaps[stripIdx];
-  document.getElementById('zPrev').style.visibility = stripIdx > 0 || zoomNeighbor(-1) ? 'visible' : 'hidden';
-  document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 || zoomNeighbor(1) ? 'visible' : 'hidden';
+  document.getElementById('zPrev').style.visibility = stripIdx > 0 || zCameFrom != null ? 'visible' : 'hidden';
+  document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 ? 'visible' : 'hidden';
   const pf = document.getElementById('zPlay');
   if (pf) pf.style.display = (VIDEO_DIR && stripTimes[stripIdx] != null) ? '' : 'none';
 }
