@@ -387,6 +387,14 @@ body:not(.show-gx) .gap.gx{display:none}
   background:rgba(31,122,77,.14);border:1px solid rgba(31,122,77,.5);font-size:14px}
 .gxbar b{color:#2fae6e}
 .gxbar .btn{padding:3px 12px;font-size:13px}
+.gxbar.gxend{background:rgba(230,176,32,.13);border-color:rgba(230,176,32,.6)}
+.gxbar.gxend b{color:#ffd54f}
+.gxbar .gxnext{margin-left:auto;font-weight:800;color:#7ee2a8;cursor:pointer;text-decoration:underline;white-space:nowrap}
+.obsband .obok{margin-left:8px;padding:3px 11px;border-radius:7px;border:0;background:#091d44;color:#fff;font-weight:800;font-size:13px;cursor:pointer}
+.obsband .obauto{font-weight:700;opacity:.85}
+.tgold{color:#7ee2a8}
+.fobs{position:absolute;left:8px;bottom:34px;padding:3px 9px;border-radius:6px;font-size:12.5px;font-weight:900;color:#fff;background:#1f7a4d;
+  border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.5);pointer-events:none}
 .xonly{background:rgba(31,122,77,.14);border:1px solid rgba(31,122,77,.5);border-radius:8px;padding:8px 12px;margin:-4px 0 10px;font-size:14px}
 .xfill{color:#e6b020;font-size:12.5px;font-weight:700;margin-top:4px}
 .nb-tag{display:none;font-size:12px;font-weight:800;color:#091d44;background:#ffd54f;border-radius:99px;padding:3px 11px}
@@ -671,6 +679,8 @@ html[data-theme="light"] .fframe .cap,html[data-theme="light"] .frame .cap{color
 html[data-theme="light"] .fmarker{color:#8a94a6}
 html[data-theme="light"] .vstat{color:#0c2c92}
 html[data-theme="light"] .gxbar b{color:#1f7a4d}
+html[data-theme="light"] .gxbar.gxend b{color:#7a5200}
+html[data-theme="light"] .gxbar .gxnext{color:#1f7a4d}
 html[data-theme="light"] .tgbtns kbd{background:#091d44;color:#fff}
 html[data-theme="light"] .parts-sum{background:#eef1f8 !important;color:#242424 !important;border-color:#c8ccd4 !important}
 html[data-theme="light"] .parts-sum a{color:#0c2c92 !important;text-decoration:underline}
@@ -1067,6 +1077,7 @@ function camCard(k, c){
     <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
     <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
     <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> next unanswered.</li>
+    <li>Bucket swaps: in the split screen press <kbd>E</kbd> where the old bucket is done. The next observation starts right there (the changeover goes with the new bucket) &mdash; no need to press Start. Once every gap in an observation you ended is answered, it folds into one line, and the card where the next one starts shows a green <b>&#9654; Observation starts</b> band and photo tag. A pre-tagged end folds once you press <b>&#10003; Right, it ends here</b>.</li>
   </ul>
   <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
 </div></dialog>` + (D.logDlg || '');
@@ -1188,6 +1199,16 @@ const obsStartAt = (s, st) => s + Math.max(0, Number(st.obsStart) || 0);
 // "New bucket here" (Chase 12/9): a bucket swap in one press - the gap is Changeover and the bucket
 // ends where the gap starts (the changeover goes with the new bucket). Press again to undo both.
 const isNewBucket = st => !!st && st.verdict === 'changeover' && endsCycle(st) && !(Number(st.cycleEnd) > 0.5);
+// The card holding the end of the bucket that ends at sec (null for an end made by a camera move).
+function endCardAt(sec){
+  return cardList().find(c=>{ const x = state[c.i]; return !c.cam && endsCycle(x) && Math.abs(cycleEndAt(c.s, x) - sec) < 0.5; }) || null;
+}
+// Chase 12/10: an end the video side pre-tagged is a suggestion until he says so (Right / a split / End).
+function confirmEnd(i){
+  const st = state[String(i)]; if (!st) return;
+  delete st.autoEnd; if (st.verdict === 'changeover') delete st.auto;
+  save();
+}
 // True when the bucket that ends at this gap has already been saved to the Database (End & export).
 function endIsExported(i){
   const el = card(i), st = state[i];
@@ -1365,6 +1386,13 @@ function photoLabels(el, st){
     lab.textContent = p.k ? labelOf(p.k) : 'not labeled yet';
     lab.title = lab.textContent;
   });
+  // Where the next observation starts: the first photo at or after that spot (Chase 12/10: not a mystery).
+  el.querySelectorAll('.fobs').forEach(x=>x.remove());
+  const nw = el._obsNew;
+  if (nw){
+    const f = [...el.querySelectorAll('.fframe[data-t]')].find(f=>Number(f.dataset.t) >= nw.at - 0.5);
+    if (f){ const t = document.createElement('span'); t.className = 'fobs'; t.textContent = '▶ Observation ' + (nw.n || '') + ' starts'; f.appendChild(t); }
+  }
 }
 // Back from the big video / photo: land on the same gap card, flash it, and outline the photo
 // nearest to where you stopped, so you know where you are (Chase 12/9).
@@ -1387,6 +1415,7 @@ function backToCard(i, t){
 }
 let vOpenGap = null;
 function obsBands(el, st, segs){
+  let newAt = null, newN = 0;
   let box = el.querySelector('.obsbands');
   if (!box){ box = document.createElement('div'); box.className = 'obsbands'; el.querySelector('.ghead').after(box); }
   const s0 = +el.dataset.s, out = [];
@@ -1395,14 +1424,25 @@ function obsBands(el, st, segs){
     const at = cycleEndAt(s0, st), seg = segs.find(x=>Math.abs(x.to - at) < 0.5), done = seg && isDone(seg);
     const n = seg && !seg.discard ? segs.filter(x=>!x.discard).indexOf(seg) + 1 : 0;
     out.push('<div class="obsband end"><b>■ Observation ' + (n ? n + ' ' : '') + 'ends in this gap</b> · ' + fmtClockSec(at) + into(Number(st.cycleEnd) || 0) +
-      (done ? ' · ✓ saved to the Database' : '') + '</div>');
+      (done ? ' · ✓ saved to the Database' : '') +
+      (st.autoEnd && !done ? ' <span class="obauto">· pre-tagged</span><button class="obok" onclick="confirmEnd(\'' + el.dataset.i + '\')" title="The bucket really does end here - once every gap in it is answered it folds away">✓ Right, it ends here</button>' : '') + '</div>');
+    // The next observation starts right where this one ends (Chase 12/10: the changeover goes with the new bucket).
+    const nx = segs.find(x=>Math.abs(x.from - at) < 0.5);
+    if (nx && !nx.discard && !startsObs(st)){
+      const m = segs.filter(x=>!x.discard).indexOf(nx) + 1;
+      out.push('<div class="obsband start"><b>▶ Observation ' + (m ? m + ' ' : '') + 'starts right there</b> · ' + fmtClockSec(at) + into(Number(st.cycleEnd) || 0) +
+        ' — everything after it (the changeover too) goes with the new bucket</div>');
+      newAt = at; newN = m;
+    }
   }
   if (startsObs(st)){
     const at = obsStartAt(s0, st), before = segs.find(x=>Math.abs(x.to - at) < 0.5), mine = segs.find(x=>Math.abs(x.from - at) < 0.5);
     const n = mine ? segs.filter(x=>!x.discard).indexOf(mine) + 1 : 0;
     out.push('<div class="obsband start"><b>▶ Observation ' + (n ? n + ' ' : '') + 'starts in this gap</b> · ' + fmtClockSec(at) + into(Number(st.obsStart) || 0) +
       (before && before.discard ? ' · the film before it is left out' : '') + '</div>');
+    newAt = at; newN = n;
   }
+  el._obsNew = newAt == null ? null : {at: newAt, n: newN};
   box.innerHTML = out.join('');
   el.classList.toggle('obs-start', startsObs(st));
   el.classList.toggle('obs-end', endsCycle(st));
@@ -2048,6 +2088,14 @@ function tagStartHere(){
   const ce = endsCycle(st) ? (Number(st.cycleEnd) || 0) : null;
   if (ce != null && ce > 0.5 && t < ce - 0.5){ tagMsg('This gap has an observation ending at ' + fmtDur(ce) + ' — start the next one after that.'); return; }
   const base = Math.max(lock || 0, ce || 0);
+  const work = tagAll().filter(x=>x.k && x.k !== 'study_pause' && x.b > base + 0.5 && x.a < t - 0.5);
+  if (work.length){
+    const sec = work.reduce((n, x)=>n + Math.min(t, x.b) - Math.max(base, x.a), 0);
+    const names = [...new Set(work.map(x=>labelOf(x.k)))].join(', ');
+    if (!confirm('From ' + fmtDur(base) + ' to here, ' + fmtDur(sec) + ' is labeled (' + names + ').\n\nStarting the observation here leaves that time out \u2014 not timed. ' +
+      (ce != null ? 'If he was changing over, that\u2019s work for the new bucket: press Cancel (the new one already starts where the last one ended).' : 'Press Cancel to keep it.') +
+      '\n\nStart here anyway?')) return;
+  }
   tagSnap();
   tagMarks = tagMarks.filter(x=>x.t < base - 0.5 || x.t >= t + 0.5);
   if (t > base + 0.5) tagMarks.push({t: base, k: 'study_pause'});
@@ -2070,7 +2118,7 @@ function tagEndHere(andExport){
   if (lock){ tagMsg('This gap already has an observation ending in it (exported). Undo that first.'); return; }
   if (!andExport) tagSnap();
   tagEndAt(t, !!andExport);
-  if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. What comes after starts the next one.');
+  if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. The next one starts right there \u2014 keep labeling (the changeover goes with the new bucket). No need to press Start.');
 }
 // "Take out this whole gap": nobody on the part the whole time - same as the x on the gap card.
 function tagTakeOut(){
@@ -2164,7 +2212,7 @@ function tagDraw(saved){
   const rowEnd = s => {
     if (lock && s.b <= lock + 0.5) return '<span class="tgok">✓ exported with the last bucket</span>';
     if (ce != null && Math.abs(ce - s.b) <= 0.5)
-      return '<span class="tgcyc">■ cycle ends here</span>' +
+      return '<span class="tgcyc">■ observation ends here · ▶ next one starts</span>' +
         (lock ? '' : '<button class="tgend ex" onclick="endAndExport(tagGap,' + s.b + ')">■⬇ Export that bucket</button>' +
                      '<a class="tgun" onclick="tagUnEndCycle()">undo end</a>');
     if (lock) return '';   // one bucket change per gap once it's exported
@@ -2211,7 +2259,7 @@ function tagEndCycle(andExport){
 function tagEndAt(t, andExport){
   if (andExport){ endAndExport(tagGap, t); tagDraw(); return; }
   const st = state[tagGap] = state[tagGap] || {};
-  st.cycleEnd = t; save(); tagDraw();
+  st.cycleEnd = t; delete st.autoEnd; save(); tagDraw();
 }
 function tagUnEndCycle(){
   const st = state[tagGap];
@@ -2223,11 +2271,12 @@ function tagTick(){
   const now = document.getElementById('tgNow'), head = document.getElementById('tgHead');
   if (!now) return;
   const t = nowGlobal() - vFrom, d = tagDur();
-  const lock = tagLock();
+  const lock = tagLock(), sg = state[tagGap] || {};
+  const ce = lock || (endsCycle(sg) && Number(sg.cycleEnd) > 0.5 ? Number(sg.cycleEnd) : 0);
   now.innerHTML = t < 0 ? 'Gap starts in <b>' + fmtDur(-t) + '</b>' : t > d ? '<b>' + fmtDur(t - d) + '</b> after the gap' :
     '<b>' + fmtDur(t) + '</b> into a <b>' + fmtDur(d) + '</b> gap' +
-    (lock ? (t >= lock ? ' <span style="font-size:15px">· new observation <b>' + fmtDur(t - lock) + '</b> in</span>'
-                       : ' <span style="font-size:15px;color:#7ee2a8">· exported part</span>') : '');
+    (ce ? (t >= ce ? ' <span style="font-size:15px">· new observation <b>' + fmtDur(t - ce) + '</b> in</span>'
+                   : ' <span class="tgold" style="font-size:15px">· ' + (lock ? 'exported part' : 'last observation (ended at ' + fmtDur(ce) + ')') + '</span>') : '');
   head.style.left = (100 * Math.min(d, Math.max(0, t)) / d) + '%';
 }
 // The pieces of this gap by video file: [{from, to}] in seconds into the gap.
@@ -3219,12 +3268,40 @@ function foldExported(){
   document.querySelectorAll('.gxbar').forEach(x=>x.remove());
   // Fold only gaps wholly inside an exported cycle - one the cycle ended partway
   // through still has time in the next cycle.
-  const isGx = c => segs.some(s=>(isDone(s) || s.discard) && c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
+  const inSeg = (c, s) => c.s >= s.from - 0.01 && c.e <= s.to + 0.5;
+  // Chase 12/10: an observation he ended (not a pre-tagged end) folds away as soon as every gap in it is answered.
+  const closed = s => {
+    if (s.discard || isDone(s) || s.to > SESSION_SPAN + 0.5) return false;
+    const ec = endCardAt(s.to);
+    if (ec && state[ec.i].autoEnd) return false;
+    const mine = cards.filter(c=>inSeg(c, s));
+    return mine.length > 0 && mine.every(c=>{ const x = state[c.i]; return !!(x && x.verdict); });
+  };
+  const isGx = c => segs.some(s=>(isDone(s) || s.discard || closed(s)) && inSeg(c, s));
   cards.forEach(c=>c.el.classList.toggle('gx', isGx(c)));
+  // Where the next observation picks up, from the end of this one.
+  const nextLink = s => {
+    const nx = segs.find(x=>!x.discard && x.from >= s.to - 0.01);
+    const c = nx && cards.find(c=>c.e > nx.from + 0.5);
+    if (!c) return '';
+    const st = state[c.i] || {}, here = !c.el.classList.contains('gx');
+    return '<a class="gxnext" onclick="goTo(\'' + c.i + '\');var e=card(\'' + c.i + '\');e.classList.add(\'flash\');setTimeout(function(){e.classList.remove(\'flash\')},1600)">▶ Observation ' + cycleNo(nx) + ' starts in Gap ' + c.i +
+      (here ? ' ↓' : '') + '</a>';
+  };
   segs.forEach(s=>{
-    if (!isDone(s) && !s.discard) return;
-    const mine = cards.filter(c=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
+    if (!isDone(s) && !s.discard && !closed(s)) return;
+    const mine = cards.filter(c=>inSeg(c, s));
     if (!mine.length) return;
+    if (!isDone(s) && !s.discard){
+      const ec = endCardAt(s.to), bar = document.createElement('div');
+      bar.className = 'gxbar gxend';
+      bar.innerHTML = '<span>■ <b>Observation ' + cycleNo(s) + ' done</b> · ' + fmtClock(s.from) + ' → ' + fmtClock(s.to) +
+        ' · Gap' + (mine.length > 1 ? 's ' + mine[0].i + '–' + mine[mine.length - 1].i : ' ' + mine[0].i) + ' folded away</span>' +
+        '<button class="btn ghost" onclick="document.body.classList.toggle(\'show-gx\');foldExported()">' + (document.body.classList.contains('show-gx') ? 'Fold' : 'Show') + '</button>' +
+        (ec ? '<button class="btn ghost" onclick="endAndExport(\'' + ec.i + '\')">⬇ Save to the Database</button>' : '') + nextLink(s);
+      mine[mine.length - 1].el.after(bar);
+      return;
+    }
     if (s.discard){
       const sg = cards.find(c=>{ const x = state[c.i] || {}; return startsObs(x) && Math.abs(obsStartAt(c.s, x) - s.to) < 0.5; });
       const bar = document.createElement('div');
@@ -3244,7 +3321,7 @@ function foldExported(){
       ' · ' + new Date(d.at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) +
       ' · Gap' + (mine.length > 1 ? 's ' + mine[0].i + '–' + mine[mine.length - 1].i : ' ' + mine[0].i) + ' folded away</span>' +
       '<button class="btn ghost" onclick="document.body.classList.toggle(\'show-gx\');foldExported()">' + (document.body.classList.contains('show-gx') ? 'Fold' : 'Show') + '</button>' +
-      '<button class="btn ghost" onclick="undoDone(' + k + ')">Undo</button>';
+      '<button class="btn ghost" onclick="undoDone(' + k + ')">Undo</button>' + nextLink(s);
     mine[mine.length - 1].el.after(bar);
   });
 }
