@@ -226,6 +226,15 @@ code{background:var(--panel2);border:1px solid var(--line);border-radius:5px;pad
 
 dialog{border:none;border-radius:16px;padding:0;background:var(--panel);color:var(--ink);box-shadow:var(--shadow-lg)}
 dialog::backdrop{background:rgba(5,10,20,.78)}
+/* Chase 12/10: scrolling inside the big video / photo moved the page behind it, and he lost his place */
+html:has(dialog[open]),html:has(dialog[open]) body{overflow:hidden}
+dialog{overscroll-behavior:contain}
+/* the card he last changed */
+.gap.lastedit{outline:4px solid #1e88e5 !important;outline-offset:3px}
+.lasttag{display:none;margin-left:6px;font-size:12px;font-weight:800;color:#fff;background:#1565c0;border-radius:99px;padding:3px 11px;vertical-align:middle;white-space:nowrap}
+.gap.lastedit .lasttag{display:inline-block}
+#barLast a{margin-right:12px;font-weight:800;cursor:pointer;text-decoration:underline;white-space:nowrap;color:#ffd54f}
+html[data-theme="light"] #barLast a{color:#0b3d7a}
 .dlg{padding:20px 22px;max-width:640px;width:92vw}
 .dlg h3{margin:0 0 4px;font-size:19px}
 .dlg .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
@@ -996,7 +1005,7 @@ function camCard(k, c){
 </div>
 <div class="bar"><div class="bar-in">
   <span id="barStatus">0 of ${totalItems} answered</span>
-  <span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
+  <span><span id="barLast"></span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
     <button class="btn ghost" onclick="openLog()">&#128202; Log</button>
     <button class="btn" onclick="openExport()">Save to the Database</button></span>
 </div></div>
@@ -1171,7 +1180,32 @@ function remapGaps(){
   if (gapSig(state._gaps || []) !== gapSig(NOW_GAPS)){ state._gaps = NOW_GAPS; store(); }
 }
 function store(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
-function save(){ try { syncDiscard(); } catch(e) {} store(); refresh(); }
+function save(){ try { syncDiscard(); } catch(e) {} noteLast(); store(); refresh(); }
+// The card Chase last changed (Chase 12/10): marked on the page and linked from the bottom bar,
+// so after the big video or photo he can find his place.
+let touchGap = null;
+['pointerdown', 'focusin'].forEach(ev=>document.addEventListener(ev, e=>{
+  const g = e.target && e.target.closest ? e.target.closest('.gap') : null; if (g) touchGap = g.dataset.i; }, true));
+function noteLast(){
+  const vd = document.getElementById('vidDlg'), zd = document.getElementById('zoomDlg');
+  const g = vd && vd.open ? (tagGap || vOpenGap) : zd && zd.open ? stripCard : touchGap;
+  if (g != null && card(g)) state._last = String(g);
+}
+function markLast(){
+  const i = state._last, el = i != null ? card(i) : null;
+  document.querySelectorAll('.gap.lastedit').forEach(x=>{ if (x !== el) x.classList.remove('lastedit'); });
+  const bl = document.getElementById('barLast');
+  if (!el){ if (bl) bl.innerHTML = ''; return; }
+  el.classList.add('lastedit');
+  if (!el.querySelector('.lasttag')){ const t = document.createElement('span'); t.className = 'lasttag'; t.textContent = '\u270E Your last change';
+    const hd = el.querySelector('.ghead > div'); if (hd) hd.appendChild(t); }
+  if (bl) bl.innerHTML = '<a onclick="goLast()" title="Back to the card you last changed">\u270E Last change: ' + (isCam(el) ? 'Camera off' : 'Gap ' + i) + '</a>';
+}
+function goLast(){
+  const el = state._last != null ? card(state._last) : null; if (!el) return;
+  goTo(state._last); const tb = document.querySelector('.topbar'); window.scrollBy(0, -((tb ? tb.offsetHeight : 60) + 12));
+  el.classList.add('flash'); setTimeout(()=>el.classList.remove('flash'), 1600);
+}
 
 const EL = Object.fromEntries(ELEMENTS.map(e=>[e.k, e]));
 const QUICK_KEYS = QUICK.filter(k=>EL[k]);
@@ -1223,7 +1257,7 @@ function endIsExported(i){
 }
 const EXPORTED_END_MSG = 'The bucket that ends here was already saved to the Database. Take its end away anyway? (It would join the next bucket, and saving again would put a second copy in the Database.)';
 function newBucket(i){
-  i = String(i);
+  i = String(i); touchGap = i;
   const st = state[i] = state[i] || {};
   if (isNewBucket(st)){
     if (endIsExported(i) && !confirm(EXPORTED_END_MSG)) return;
@@ -1278,7 +1312,7 @@ function goBucket(from){
   if (c) goTo(c.i);
 }
 function toggleCycleEnd(i){
-  i = String(i);
+  i = String(i); touchGap = i;
   const st = state[i] = state[i] || {};
   if (endsCycle(st)){ if (endIsExported(i) && !confirm(EXPORTED_END_MSG)) return; delete st.cycleEnd; delete st.autoEnd; }
   else st.cycleEnd = 0;
@@ -1327,7 +1361,7 @@ const card = i => document.querySelector('.gap[data-i="' + i + '"]');
 const isCam = el => el.classList.contains('cam-off');
 
 function setVerdict(i, v, force){
-  i = String(i);
+  i = String(i); touchGap = i;
   state[i] = state[i] || {};
   state[i].verdict = (!force && state[i].verdict === v) ? null : v;
   delete state[i].parts; delete state[i].tagDraft; delete state[i].tagStarts; delete state[i].out;
@@ -1344,7 +1378,7 @@ function setVerdict(i, v, force){
 // The x on a gap card (Chase 12/8): nobody on the part the whole gap -> Study Pause
 // (not timed) and the card folds to one line. "Put it back" undoes it.
 function takeOut(i, undo){
-  i = String(i);
+  i = String(i); touchGap = i;
   const st = state[i] = state[i] || {};
   if (undo){ delete st.out; if (st.verdict === 'study_pause') st.verdict = null; save(); return; }
   delete st.parts; delete st.tagDraft; delete st.tagStarts; delete st.auto;
@@ -1598,6 +1632,7 @@ function goTo(i){
 
 function refresh(){
   if (typeof foldExported === 'function') foldExported();
+  if (typeof markLast === 'function') markLast();
   let reviewed = 0;
   const all = document.querySelectorAll('.gap');
   const SEGS = cycleSegments();
