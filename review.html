@@ -1908,7 +1908,7 @@ function playAt(t){
   const local = Math.max(0, Math.min(c.len - 0.5, t - c.start));
   document.getElementById('vmsg').style.display = 'none';
   if (vk !== k){
-    vk = k; vTry = 0; vLocal = local;
+    vk = k; vTry = 0; vLocal = local; vAutoPlay = Date.now();
     v.src = clipSrc(c.name);   // One App: the clip from the footage folder
     v.addEventListener('loadedmetadata', ()=>{ v.currentTime = vLocal; v.play().catch(()=>{}); }, {once:true});
   } else {
@@ -1984,9 +1984,51 @@ function setSpeed(r){
   // defaultPlaybackRate too: loading another file (skipping across files,
   // Gap end on a gap that spans two) otherwise drops back to 1x while the
   // button still says 4x.
-  vEl().defaultPlaybackRate = r; vEl().playbackRate = r;
+  // 4x and 8x skim instead (Chase 12/10): the camera files are 4K, and playing every frame at 8x
+  // froze the video after about 30 s. Skimming jumps ahead a few seconds at a time.
+  const v = vEl(), was = vSkim, wasOn = vSkimOn || (!was && !v.paused);
+  vSkim = r >= 4 ? r : 0;
+  v.defaultPlaybackRate = vSkim ? 1 : r; v.playbackRate = vSkim ? 1 : r;
   document.querySelectorAll('#vSpeed button').forEach(b=>b.classList.toggle('on', Number(b.dataset.r) === r));
+  if (vSkim){
+    vSkimOn = wasOn && vMode === 'video'; if (!v.paused) v.pause();
+    vSkimLast = 0; skimStep();
+  } else {
+    vSkimOn = false; clearTimeout(vSkimT);
+    if (was && wasOn && vMode === 'video') v.play().catch(()=>{});
+  }
+  vStatus();
 }
+let vSkim = 0, vSkimOn = false, vSkimLast = 0, vSkimT = null, vAutoPlay = 0;
+function skimStep(){
+  clearTimeout(vSkimT);
+  const v = vEl(), c = CHUNKS[vk];
+  if (!vSkim || !vSkimOn || vMode !== 'video' || !c || !document.getElementById('vidDlg').open) return;
+  const now = performance.now(), dt = vSkimLast ? Math.min(1.5, (now - vSkimLast) / 1000) : 0.4;
+  vSkimLast = now;
+  const t = v.currentTime + vSkim * dt;
+  if (t >= c.len - 0.5){
+    const n = CHUNKS[vk + 1];
+    if (n && n.start - (c.start + c.len) < 1) playAt(n.start);   // on into the next file
+    else { vSkimOn = false; showVMsg(n ? 'The camera was off after this \u2014 no footage until ' + clockAt(n.start) + '.' : 'This is the end of the recording.'); vStatus(); }
+    return;
+  }
+  v.currentTime = t;   // the next step waits for this frame to show (seeked)
+  vSkimT = setTimeout(skimStep, 2500);   // a slow seek on the drive: try again
+}
+(function(){
+  const v = vEl();
+  // While skimming the video itself stays paused: its play button (and Space) start and stop the skim.
+  v.addEventListener('play', ()=>{
+    if (!vSkim) return;
+    const auto = Date.now() - vAutoPlay < 4000; vAutoPlay = 0;
+    if (!auto) vSkimOn = !vSkimOn;
+    v.pause(); vSkimLast = 0;
+    if (vSkimOn) skimStep(); else clearTimeout(vSkimT);
+    vStatus();
+  });
+  v.addEventListener('seeked', ()=>{ if (vSkim && vSkimOn){ clearTimeout(vSkimT); vSkimT = setTimeout(skimStep, 120); } });
+})();
 function watch(i, mode){
   const el = card(i); vOpenGap = String(i);
   vFrom = Number(el.dataset.s); vTo = Number(el.dataset.e); vKind = isCam(el) ? 'cam' : 'gap';
@@ -2023,7 +2065,8 @@ function vStatus(){
   else if (t <= vTo) rel = 'in the gap: ' + fmtDur(t - vFrom) + ' of ' + fmtDur(vTo - vFrom);
   else rel = fmtDur(t - vTo) + ' after the gap ended';
   st.textContent = (CLOCK_START ? new Date(new Date(CLOCK_START).getTime() + t * 1000)
-    .toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'}) + '  \u00b7  ' : '') + rel;
+    .toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'}) + '  \u00b7  ' : '') + rel +
+    (vSkim && vMode === 'video' ? (vSkimOn ? '  \u00b7  \u23E9 skimming ' + vSkim + '\u00d7 (Space to stop)' : '  \u00b7  ' + vSkim + '\u00d7 skim: press Space or \u25B6 to go') : '');
   tagTick();
 }
 
@@ -2394,7 +2437,7 @@ document.getElementById('vidDlg').addEventListener('keydown', e=>{
   if (e.target === vEl()) return;   // the video's own controls handle their keys
   if (e.key === 'ArrowRight'){ nudge(10); e.preventDefault(); }
   if (e.key === 'ArrowLeft'){ nudge(-10); e.preventDefault(); }
-  if (e.key === ' '){ const v = vEl(); v.paused ? v.play() : v.pause(); e.preventDefault(); }
+  if (e.key === ' '){ const v = vEl(); v.paused ? v.play().catch(()=>{}) : v.pause(); e.preventDefault(); }
 });
 
 // ---- Export / backup ----
