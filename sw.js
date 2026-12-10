@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tag-time-study-v159';
+const CACHE_NAME = 'tag-time-study-v160';
 
 // v119 = the One App; v120 adds Video Review (review.html): index.html is the outer page, timestudy.html the Time Study app inside it,
 // ExcelJS is built into timestudy.html (no CDN). history.js (the Excel history, with operator names) is NOT on the
