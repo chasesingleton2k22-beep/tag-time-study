@@ -927,8 +927,13 @@ function camCard(k, c){
   const chips = [`<span class="chip">&#127909; ${fmtHms(SESSION_DURATION)} filmed</span>`];
   if (ANCHOR) chips.push(`<span class="chip" title="Times are real time of day, from the camera files.">&#128339; Started ${h(fmtClk(0))}</span>`);
   if (OFF.length) chips.push(`<span class="chip" title="No footage for these stretches. Each one has its own card below, in time order.">&#128247; Camera off ${OFF.length}&times; &middot; ${fmtHms(OFF_TOTAL)}</span>`);
-  const nAuto = gaps.filter(g => g.autotag_key).length;
-  if (nAuto) chips.push(`<span class="chip" title="Short stops where the part didn't move are pre-answered as Positioning Operator. Each one says so on its card - change any that look wrong.">&#129302; ${nAuto} pre-tagged Positioning Operator</span>`);
+  // Each kind of pre-tag gets its own count (Chase 12/10: changeovers were lumped in with Positioning Operator).
+  const autoBy = {}; gaps.forEach(g => { if (g.autotag_key) (autoBy[g.autotag_key] = autoBy[g.autotag_key] || { label: g.autotag || g.autotag_key, n: 0 }).n++; });
+  const nCo = (autoBy.changeover || {}).n || 0;
+  if (R.bucket_zone_roi) chips.push(`<span class="chip"${nCo ? ' style="cursor:pointer" onclick="nextChangeover()"' : ''} title="Bucket swaps the camera spotted (the table went empty, then the next part went on). Each one is pre-tagged New bucket here - check it.${nCo ? ' Click to step through them.' : ''}">&#128260; ${nCo} changeover${nCo !== 1 ? 's' : ''} spotted${nCo ? ' &rsaquo;' : ''}</span>`);
+  else chips.push(`<span class="chip warn" title="The camera side hasn't looked for bucket swaps in this session yet, so none are pre-tagged. Mark them with New bucket here.">&#128260; Changeovers not checked yet</span>`);
+  Object.entries(autoBy).forEach(([k, a]) => { if (k === 'changeover') return;
+    chips.push(`<span class="chip" title="${k === 'positioning_operator' ? "Short stops where the part didn't move are pre-answered as Positioning Operator." : 'Pre-answered by the camera side.'} Each one says so on its card - change any that look wrong.">&#129302; ${a.n} pre-tagged ${h(a.label)}</span>`); });
   const nBreaks = gaps.filter(g => g.scheduled_break).length, haveSched = (D.data.scheduled_breaks || []).length > 0;
   if (haveSched && (ANCHOR || nBreaks)) chips.push(`<span class="chip" title="Gaps that line up with this plant's scheduled breaks are pre-answered as Scheduled Break. Change any of them if they look wrong.">&#9749; ${nBreaks} break${nBreaks !== 1 ? 's' : ''} pre-labeled</span>`);
   else if (haveSched) chips.push(`<span class="chip warn" title="Breaks can't be matched without a real start time, so every gap is listed for review.">&#9749; Breaks not matched</span>`);
@@ -943,7 +948,7 @@ function camCard(k, c){
   <button class="tbtn" onclick="window.parent.vrCloseSession()" title="Back to the list of sessions">&larr; <span class="lbl">All sessions</span></button>
   <button class="tbtn bwbtn" onclick="toggleBW()" title="Show the video and photos in black and white (easier to watch when the camera's color came out red)">&#9680; <span class="lbl">Black &amp; white</span></button>
   <button class="tbtn round" onclick="document.getElementById('helpDlg').showModal()" title="How this works">?</button>
-  <details class="menu" id="menu"><summary class="tbtn round" title="More">&#8943;</summary>
+  <details class="menu" id="menu"><summary class="tbtn" title="Log, saving, backups, start over">&#8943; <span class="lbl">More</span></summary>
     <div class="menu-pop">
       <button onclick="openLog()">&#128202; Log &mdash; cycles and Pareto</button>
       <button onclick="openExport()">&#128203; Save cycles to the Database</button>
@@ -953,7 +958,7 @@ function camCard(k, c){
       <button onclick="saveBackup()">&#128190; Save a backup of my answers</button>
       <button onclick="document.getElementById('backupFile').click()">&#128194; Load answers from a backup</button>
       <hr>
-      <button class="danger" onclick="resetAll()">Clear all answers&hellip;</button>
+      <button class="danger" onclick="resetAll()">&#128260; Start this session over (clear all answers)&hellip;</button>
     </div>
   </details>
   <input type="file" id="backupFile" accept=".json,application/json" hidden onchange="loadBackup(this.files[0])">
@@ -1258,6 +1263,15 @@ function drawBucketLine(){
   else if (segs.some((x, n)=>segs.length >= 3 && L[n] > 1.4 * med && L[n] > 900))
     h += '<div class="bl-warn">&#9888; A gold bucket is much longer than the others \u2014 check it for a bucket swap that wasn\u2019t marked.</div>';
   box.innerHTML = h;
+}
+// The changeover chip at the top steps through the gaps the camera spotted as bucket swaps.
+let coAt = -1;
+function nextChangeover(){
+  const list = cardList().filter(c=>c.el.dataset.autotag === 'changeover');
+  if (!list.length) return;
+  coAt = (coAt + 1) % list.length;
+  const c = list[coAt]; goTo(c.i);
+  c.el.classList.add('flash'); setTimeout(()=>c.el.classList.remove('flash'), 1600);
 }
 function goBucket(from){
   const c = cardList().find(c=>c.e > from + 0.5);
