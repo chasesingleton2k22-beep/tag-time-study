@@ -1085,7 +1085,7 @@ function camCard(k, c){
     <li>Two things in one gap? <b>Split into parts</b> and give each part its minutes.</li>
     <li><b>Camera off</b> cards: same part counts toward time on the job; if you know what happened, <b>fill it in</b>.</li>
     <li>Click an answer again to undo it. Answers save by themselves into the <b>database file on OneDrive</b>.</li>
-    <li><b>Answer from the big photo:</b> the answer buttons sit under it (<kbd>1</kbd>&ndash;<kbd>6</kbd>, <kbd>S</kbd> = same as last). It moves on to the next unanswered gap by itself; &uarr; / &darr; step between gaps.</li>
+    <li><b>Answer from the big photo:</b> the answer buttons sit under it (<kbd>1</kbd>&ndash;<kbd>6</kbd>, <kbd>S</kbd> = same as last). It stays on that gap so you can keep flipping its photos; &darr; / <b>Next gap &rarr;</b> moves on (&uarr; goes back). Tick <b>After answering, go to the next unanswered gap</b> if you'd rather it move on by itself.</li>
     <li><b>Save to the Database</b> puts each cycle straight into the Database tab. Press <b>&#9632; End cycle here</b> on the gap where a part is finished &mdash; that gap starts the next cycle. <b>Changeover</b> is just a kind of time; it doesn&rsquo;t split anything. Only cycles you give a Part # or Frame # are saved.</li>
     <li><b>&#9632;&#11015; End &amp; export</b> (<kbd>X</kbd>): see the next bucket come in? Press it on that gap. The cycle ends there, the bucket&rsquo;s details pop up (filled in from the last bucket &mdash; check them), and just that bucket is saved. Its gaps fold away and you keep going.</li>
     <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
@@ -1833,8 +1833,8 @@ function zoom(imgEl){
 // Most gaps are a quick Positioning Operator - pick it here and go on to the
 // next gap's photos without closing the viewer.
 let lastAnswer = null, zAdvance = true;
-try { lastAnswer = localStorage.getItem('tag_gap_last_' + SESSION_ID); zAdvance = localStorage.getItem('tag_gap_zadv') !== '0'; } catch(e) {}
-function setZAdvance(on){ zAdvance = on; try { localStorage.setItem('tag_gap_zadv', on ? '1' : '0'); } catch(e) {} }
+try { lastAnswer = localStorage.getItem('tag_gap_last_' + SESSION_ID); zAdvance = localStorage.getItem('tag_gap_zadv2') === '1'; /* Chase 12/10: off unless ticked - answering 37 jumped him to 43 while he was still flipping its photos */ } catch(e) {}
+function setZAdvance(on){ zAdvance = on; try { localStorage.setItem('tag_gap_zadv2', on ? '1' : '0'); } catch(e) {} }
 const zoomCards = () => cardList().filter(c=>!c.cam && c.el.querySelector('.filmstrip img, .frames img'));
 function drawZoomAnswers(){
   const box = document.getElementById('zAns'), el = stripCard != null ? card(stripCard) : null;
