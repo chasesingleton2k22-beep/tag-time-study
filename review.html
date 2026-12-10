@@ -1179,7 +1179,7 @@ function remapGaps(){
   }
   if (gapSig(state._gaps || []) !== gapSig(NOW_GAPS)){ state._gaps = NOW_GAPS; store(); }
 }
-function store(){ try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }
+function store(){ state._savedAt = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {} }   // _savedAt: the newer copy wins when the app opens again
 function save(){ try { syncDiscard(); } catch(e) {} noteLast(); store(); refresh(); }
 // The card Chase last changed (Chase 12/10): marked on the page and linked from the bottom bar,
 // so after the big video or photo he can find his place.
@@ -2577,7 +2577,9 @@ document.addEventListener('DOMContentLoaded', ()=>{
   refresh();
   const hideToggle = document.getElementById('hideDoneToggle');
   document.body.classList.toggle('hide-done', hideToggle.checked);
-  if (Object.keys(state).some(k=>state[k]?.verdict && !state[k].auto)) setTimeout(jumpNextUnreviewed, 80);
+  // Coming back to a session: open on the card last changed (Chase 12/10), else the next unanswered one.
+  if (state._last != null && card(state._last)) setTimeout(goLast, 80);
+  else if (Object.keys(state).some(k=>state[k]?.verdict && !state[k].auto)) setTimeout(jumpNextUnreviewed, 80);
 });
 
 // Keyboard: 1-6 answer the gap in the middle of the screen, 7 = more choices.

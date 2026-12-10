@@ -1284,13 +1284,27 @@ async function vrLoadSessions(){
 /* ---- answers: the database file holds them; this browser's storage is only the working copy for the open session ---- */
 const isReviewKey = k => /^tag_(gap|fab)_/.test(k || '') && k !== 'tag_gap_sessions';   // the session list is rebuilt from the folder, not saved
 function vrReviewStore(){ if (!DBF.data) return null; return DBF.data.review = DBF.data.review || { keys: {} }; }
-function vrFileToLocal(){            // file -> this browser (the file wins)
+function vrFileToLocal(){            // file -> this browser (the file wins, unless this browser's copy is newer)
   const r = vrReviewStore(); if (!r) return false;
+  // Chase 12/10: answers reach the file 2-3 s after a change, so one given right before the app closed
+  // only lived in this browser - and the file's older copy wiped it on the next open. Each session's
+  // answers carry _savedAt; the newer copy wins.
+  const at = v => { try { const o = JSON.parse(v); return o && typeof o === 'object' ? Number(o._savedAt) || 0 : 0; } catch (e) { return 0; } };
+  const fileAt = Date.parse(r.updated || '') || 0;
   const lsKeys = []; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (isReviewKey(k)) lsKeys.push(k); }
-  lsKeys.forEach(k => { if (!(k in r.keys)) localStorage.removeItem(k); });
-  Object.entries(r.keys).forEach(([k, v]) => { try { localStorage.setItem(k, v); } catch (e) {} });
+  lsKeys.forEach(k => { if (!(k in r.keys) && !(at(localStorage.getItem(k)) > fileAt)) localStorage.removeItem(k); });
+  Object.entries(r.keys).forEach(([k, v]) => { const mine = localStorage.getItem(k);
+    if (mine != null && mine !== v && at(mine) > at(v)) return;   // this browser has newer answers: keep them (they go up to the file next)
+    try { localStorage.setItem(k, v); } catch (e) {} });
   VR.seeded = true; return true;
 }
+// Leaving the app (closing the tab or window, switching away): send the latest answers to the file now, not 1.5 s later.
+function vrFlush(){
+  try { vrLocalToFile(); } catch (e) {}
+  if (VR.writeT){ clearTimeout(VR.writeT); VR.writeT = null; writeDbFile().then(renderDbFile).catch(() => {}); }
+}
+window.addEventListener('pagehide', vrFlush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') vrFlush(); });
 function vrLocalToFile(){            // this browser -> file, whenever an answer changes
   const r = vrReviewStore(); if (!r || !VR.seeded) return;
   let changed = false; const seen = new Set();
