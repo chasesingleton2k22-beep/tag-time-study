@@ -284,6 +284,8 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .tgnow{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
 .tgnow b{color:#ffd54f}
 .tghint{font-size:13px;opacity:.75}
+/* Chase 12/10: on a gap across several camera files the video's own slider stopped at the end of one file (12:17 on an hour-long gap) - hide it, the gap bar is the slider */
+#vidDlg.multifile #vid::-webkit-media-controls-timeline,#vidDlg.multifile #vid::-webkit-media-controls-current-time-display,#vidDlg.multifile #vid::-webkit-media-controls-time-remaining-display{display:none}
 .tgbar{position:relative;height:30px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden;cursor:pointer;margin:6px 0 4px}
 .tgseg{position:absolute;top:0;bottom:0;border-right:2px solid #000}
 .tgrest{background:repeating-linear-gradient(45deg,#3a4660 0 6px,#2c3650 6px 12px)}
@@ -2089,6 +2091,7 @@ function watch(i, mode){
   document.querySelectorAll('#vModes button').forEach(b=>b.classList.toggle('on', b.dataset.m === vMode));
   if (vMode === 'frames') fIdx = 0;
   tagLoad(vKind === 'gap' ? String(i) : null);
+  document.getElementById('vidDlg').classList.toggle('multifile', vKind === 'gap' && tagFiles().length > 1);
   document.getElementById('vidDlg').showModal();
   setSpeed(1);
   if (typeof mode === 'number') playAt(mode - 3);   // from a photo, a few seconds before it
@@ -2284,7 +2287,7 @@ function tagDraw(saved){
   let h = '<div class="tgtop"><span class="tgnow" id="tgNow"></span>' +
     '<span class="tghint">Press what he’s <b>doing now</b> — it starts at this spot in the ' + (vMode === 'frames' ? 'photo' : 'video') +
     ' and runs until your next press (or the gap end). Your first press starts at the gap start.</span></div>' +
-    (tagFiles().length > 1 ? '<div class="tgmulti">\u{1F39E} This gap runs across <b>' + tagFiles().length + ' video files</b>. The video\u2019s own slider only moves inside one file \u2014 <b>drag this bar</b> to move through the whole gap (dashed lines = where one file ends and the next begins). \u{1F4F7} marks = the photos; tap one to jump there.</div>' : '') +
+    (tagFiles().length > 1 ? '<div class="tgmulti">\u{1F39E} This gap runs across <b>' + tagFiles().length + ' video files</b>. The video\u2019s own slider only covered one file (it stopped where that file ends), so it\u2019s hidden here \u2014 <b>drag this bar</b> to move through the whole gap (dashed lines = where one file ends and the next begins). \u{1F4F7} marks = the photos; tap one to jump there.</div>' : '') +
     '<div class="tgwrap"><div class="tgtip" id="tgTip"></div>' +
     '<div class="tgbar" id="tgBar" onpointerdown="tagScrub(event,0)" onpointermove="tagScrub(event,1)" onpointerup="tagScrub(event,2)" onpointercancel="tagScrub(event,2)" onpointerleave="tagScrub(event,3)">' +
     all.map(s=>s.k
