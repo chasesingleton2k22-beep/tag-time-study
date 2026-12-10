@@ -999,13 +999,13 @@ function camCard(k, c){
   <div class="panel" id="tally"></div>
   <div class="toolbar-row">
     <label class="toggle"><input type="checkbox" id="hideDoneToggle" onchange="document.body.classList.toggle('hide-done', this.checked)"> Hide answered</label>
-    <button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
+    <button class="btn ghost" onclick="jumpNextUnreviewed()">First unanswered</button>
   </div>
   ${timeline.map(x => x[1]).join('') || '<div class="gap">No gaps met the 30-second threshold.</div>'}
 </div>
 <div class="bar"><div class="bar-in">
   <span id="barStatus">0 of ${totalItems} answered</span>
-  <span><span id="barLast"></span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">Next unanswered &darr;</button>
+  <span><span id="barLast"></span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">First unanswered</button>
     <button class="btn ghost" onclick="openLog()">&#128202; Log</button>
     <button class="btn" onclick="openExport()">Save to the Database</button></span>
 </div></div>
@@ -1090,7 +1090,7 @@ function camCard(k, c){
     <li><b>&#9632;&#11015; End &amp; export</b> (<kbd>X</kbd>): see the next bucket come in? Press it on that gap. The cycle ends there, the bucket&rsquo;s details pop up (filled in from the last bucket &mdash; check them), and just that bucket is saved. Its gaps fold away and you keep going.</li>
     <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
     <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
-    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> next unanswered.</li>
+    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> first unanswered.</li>
     <li>Bucket swaps: in the split screen press <kbd>E</kbd> where the old bucket is done. The next observation starts right there (the changeover goes with the new bucket) &mdash; no need to press Start. Once every gap in an observation you ended is answered, it folds into one line, and the card where the next one starts shows a green <b>&#9654; Observation starts</b> band and photo tag. A pre-tagged end folds once you press <b>&#10003; Right, it ends here</b>.</li>
   </ul>
   <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
@@ -2534,9 +2534,9 @@ let lastJumpIdx = -1;
 function jumpNextUnreviewed(){
   const gaps = Array.from(document.querySelectorAll('.gap'));
   const open = j => !(state[gaps[j].dataset.i]?.verdict) && !gaps[j].classList.contains('gx');
+  // Chase 12/10: the FIRST unanswered gap from the top, not the next one after the last jump.
   let t = -1;
-  for (let j = lastJumpIdx + 1; j < gaps.length; j++) if (open(j)){ t = j; break; }
-  if (t < 0) for (let j = 0; j <= lastJumpIdx && j < gaps.length; j++) if (open(j)){ t = j; break; }
+  for (let j = 0; j < gaps.length; j++) if (open(j)){ t = j; break; }
   if (t < 0){ document.getElementById('barStatus').innerHTML = 'Everything is answered!' + (typeof nextPartHtml === 'function' ? nextPartHtml() : ''); lastJumpIdx = -1; return; }
   lastJumpIdx = t;
   goTo(gaps[t].dataset.i);
