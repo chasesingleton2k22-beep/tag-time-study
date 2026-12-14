@@ -2610,7 +2610,11 @@ document.addEventListener('DOMContentLoaded', ()=>{
   const hideToggle = document.getElementById('hideDoneToggle');
   document.body.classList.toggle('hide-done', hideToggle.checked);
   // Coming back to a session: open on the card last changed (Chase 12/10), else the next unanswered one.
-  if (state._last != null && card(state._last)) setTimeout(goLast, 80);
+  // Opened from a Database row (Chase 12/14): go to the gap at that bucket's start time.
+  const jumpGap = (() => { if (!D.jumpTs || !ANCHOR) return null; const t = (D.jumpTs - ANCHOR.getTime()) / 1000;
+    const g = [...document.querySelectorAll('.gap')].find(el => Number(el.dataset.e) >= t - 1); return g ? g.dataset.i : null; })();
+  if (jumpGap != null) { D.jumpTs = null; setTimeout(() => goTo(jumpGap), 80); }
+  else if (state._last != null && card(state._last)) setTimeout(goLast, 80);
   else if (Object.keys(state).some(k=>state[k]?.verdict && !state[k].auto)) setTimeout(jumpNextUnreviewed, 80);
 });
 

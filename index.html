@@ -220,6 +220,17 @@ table.db tr.detail td{background:var(--panel)}
 .cwhen{margin:2px 4px 6px;font-weight:700}
 .cflag{display:inline-block;margin:2px 0 0 6px;padding:2px 9px;border-radius:9px;font-size:.76rem;font-weight:800;background:var(--gold);color:#0d2b5c;cursor:pointer;white-space:nowrap;border:0;font-family:inherit}
 .cflag.ov{background:var(--red);color:#fff}
+.cflag.lo{background:var(--gray);color:#fff}
+/* ---- fix several rows at once (Chase 12/14) ---- */
+table.db td.pk,table.db th.pk{width:30px;text-align:center;padding:4px}
+table.db td.pk input,table.db th.pk input{width:18px;height:18px;cursor:pointer;accent-color:var(--gold)}
+table.db tr.cyc.picked td{background:rgba(30,136,229,.14)}
+.bulkbar{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin:0 0 10px;padding:10px 12px;border-radius:10px;border:2px solid var(--gold);background:var(--deep)}
+.bulkbar b{color:var(--gold2)}
+.bulkbar select,.bulkbar input{font:inherit;padding:7px 9px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--text)}
+.bulkbar .btn{padding:7px 13px;font-size:.92rem}
+.bulkbar .btn.danger{color:var(--bad);border-color:var(--bad)}
+table.db tr.cyc.leftout td{opacity:.55}
 .cwarn{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 4px 8px;padding:8px 12px;border-radius:10px;border:2px solid var(--red);font-size:.92rem}
 .cwarn.flip{border-color:var(--gold)}
 .cwarn .btn{padding:6px 12px;font-size:.9rem}
@@ -241,6 +252,25 @@ html:has(dialog#dbEd[open]){overflow:hidden}
 .dbedg input:focus,.dbedg select:focus{outline:none;border-color:var(--gold)}
 .dbswap{grid-column:1/-1;justify-self:start;margin-top:-4px}
 .dbedf{display:flex;gap:10px;justify-content:flex-end}
+/* ---- fix element times (Chase 12/14) ---- */
+dialog#dbEd.wide{width:min(780px,calc(100% - 30px))}
+.eltot{display:flex;flex-wrap:wrap;gap:4px 14px;margin:10px 0 8px;font-weight:700}
+.eltot .chg{color:var(--gold2)}
+.elfind{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--text);margin:0 0 8px}
+.ellist{max-height:min(52vh,520px);overflow:auto;border:2px solid var(--line);border-radius:10px;padding:4px 6px}
+.elr{display:grid;grid-template-columns:62px 12px 1fr 86px auto auto;gap:6px;align-items:center;padding:4px 2px;border-bottom:1px solid var(--line)}
+.elr:last-child{border-bottom:0}
+.elr .eln{color:var(--muted);font-size:.8rem;text-align:right}
+.elr .eld{width:10px;height:10px;border-radius:50%}
+.elr select,.elr input{font:inherit;padding:6px 8px;border-radius:7px;border:2px solid var(--line);background:var(--card);color:var(--text);min-width:0}
+.elr input{text-align:right;font-variant-numeric:tabular-nums}
+.elr input.bad{border-color:var(--red)}
+.elr.changed select,.elr.changed input{border-color:var(--gold)}
+.elr.added{background:rgba(67,160,71,.10)}
+.elr button{font:inherit;font-size:.85rem;padding:5px 9px;border-radius:7px;border:2px solid var(--line);background:transparent;color:var(--text);cursor:pointer}
+.elr button.x{color:var(--red);border-color:var(--red)}
+.eladd{margin-top:8px}
+.elnote{font-size:.85rem;color:var(--muted);margin:6px 0 0}
 table.click tbody tr{cursor:pointer}table.click tbody tr:hover td{background:rgba(255,213,79,.12)}
 .dashgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;margin-top:12px}
 @media(max-width:1100px){.dashgrid{grid-template-columns:1fr}}
@@ -643,7 +673,8 @@ let histCache = null;
 function histSource(){ return (DBF.data && DBF.data.excelHistory) || (window.EXCEL_HISTORY && window.EXCEL_HISTORY.rows) || []; }
 function historyRecords(a){
   if (histCache) return histCache;
-  const H = histSource().filter(h => h.rebuilt);   // only Excel rows with full element data
+  const adopted = rmGone();   // fixed on the Database tab: it's a Database row now (Chase 12/14)
+  const H = histSource().filter(h => h.rebuilt && !adopted.has('id:' + h.id));   // only Excel rows with full element data
   histCache = H.map(h => { const [y, m, d] = h.iso.split('-').map(Number), rb = h.rebuilt || null, t0 = new Date(y, m - 1, d, 12).getTime();
     const elements = rb ? (rb.els || []).map(e => ({ name: e[0], tier: e[1], durationSec: e[2], startTs: t0, endTs: t0 + e[2] * 1000, note: e[3] || '' })) : [];
     return { b: { elements, header: { operator: h.row.operator }, observerName: rb ? (rb.timedBy || '') : '' }, row: h.row, id: h.id, src: 'xl', ts: t0,
@@ -654,7 +685,9 @@ function historyRecords(a){
 }
 // Old-method Excel rows measured a different thing (waste left out), so they stay OUT of averages unless the switch says include.
 let incOld = false;   // set from Settings in sxApply, and by the "Old Excel rows" switch on the Database tab
-const forAvg = recs => incOld ? recs : recs.filter(r => r.method !== 'old');
+// Rows left out on purpose on the Database tab (an outlier, a training run) stay out too (Chase 12/14).
+const isLeftOut = r => !!(r.b && r.b.leftOut);
+const forAvg = recs => recs.filter(r => !isLeftOut(r) && (incOld || r.method !== 'old'));
 const oldCount = recs => recs.filter(r => r.method === 'old').length;
 function records(){
   const a = app(); if (!a || !a.state) return [];
@@ -1010,14 +1043,16 @@ function renderSheet(rows, proc, plant, stream, a){
   const q = pendingSearch; pendingSearch = '';
   const ov = overlapMap(rows), rmHere = rmList().filter(x => x.gone && x.cycle && x.cycle.plant === plant && (a.bucketStream(x.cycle) || x.cycle.stream) === stream && tabOf((x.cycle.header || {}).process || '', stream, a) === proc);
   const flags = r => (looksFlipped(r, a) ? `<button class="cflag" type="button" data-act="swap" data-id="${esc(r.id)}" title="Frame # and Width look swapped - tap to swap them">⚠ Flipped? ⇄</button>` : '') +
-    (ov.has(r.id) ? `<span class="cflag ov" title="Covers the same time as another cycle - probably saved twice">⚠ Saved twice?</span>` : '');
+    (ov.has(r.id) ? `<span class="cflag ov" title="Covers the same time as another cycle - probably saved twice">⚠ Saved twice?</span>` : '') +
+    (isLeftOut(r) ? `<span class="cflag lo" title="Left out of the averages on purpose${r.b.leftOut.why ? ': ' + esc(r.b.leftOut.why) : ''}">⊘ Not in averages</span>` : '');
   return `<div class="toolbar" style="margin:10px 0"><input id="sh-q" class="search" type="search" placeholder="Search this tab: part #, frame, operator, notes…" value="${esc(q)}"><span class="note" id="sh-n"></span>` +
     (rmHere.length ? ` <button class="linkbtn" type="button" data-act="showrm">🗑 Removed rows (${rmHere.length})</button>` : '') + `</div>` +
     (rmHere.length && dbShowRm ? `<div class="rmbox"><div class="note" style="margin-bottom:4px">Rows removed from this tab. Put one back if it was removed by mistake.</div>` + rmHere.map(x => { const c = x.cycle, h = c.header || {};
-      return `<div class="rmrow"><b>${esc(fmtWhen(c.startTs))}</b><span>${esc([h.partNumber, h.frameNumber, h.frameWidth].filter(v => String(v || '').trim()).join(' · ') || '—')}</span><span>${esc(h.operator || '')}</span><span class="note">removed ${esc(fmtWhen(Date.parse(x.at)))}</span><button class="btn ghost" type="button" data-act="restore" data-id="${esc(x.id)}">↶ Put back</button></div>`; }).join('') + `</div>` : '') + `
-    <div class="dbwrap tall"><table class="db" id="sh-table"><thead><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}<th>Cycle ID</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="cyc${dbOpenRows.has(r.id) ? ' open' : ''}" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}">${cols.map((c, ci) => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}${ci === 0 ? flags(r) : ''}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? 'EXCEL' : 'TS'}</span> ${esc(r.id)} <span class="more">▸ elements</span></td></tr>` +
-      `<tr class="detail" data-for="${esc(r.id)}" style="display:${dbOpenRows.has(r.id) ? '' : 'none'}"><td colspan="${cols.length + 1}">${cycleActions(r, ov.get(r.id))}${cycleDetail(r)}</td></tr>`).join('') +
+      return `<div class="rmrow"><b>${esc(fmtWhen(c.startTs))}</b><span>${esc([h.partNumber, h.frameNumber, h.frameWidth].filter(v => String(v || '').trim()).join(' · ') || '—')}</span><span>${esc(h.operator || '')}</span><span class="note">removed ${esc(fmtWhen(Date.parse(x.at)))}</span><button class="btn ghost" type="button" data-act="restore" data-id="${esc(x.id)}">↶ Put back</button></div>`; }).join('') + `</div>` : '') +
+    bulkBar(rows, proc, stream, a) +
+    `<div class="dbwrap tall"><table class="db" id="sh-table"><thead><tr><th class="pk" title="Pick every row shown"><input type="checkbox" data-act="pickall" ${rows.length && rows.every(r => dbPicked.has(r.id)) ? 'checked' : ''}></th>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}<th>Cycle ID</th></tr></thead><tbody>` +
+    rows.map(r => `<tr class="cyc${dbOpenRows.has(r.id) ? ' open' : ''}${isLeftOut(r) ? ' leftout' : ''}${dbPicked.has(r.id) ? ' picked' : ''}" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}"><td class="pk">${dbCycle(r.id) || (r.xl && DBF.data) ? `<input type="checkbox" data-act="pick" data-id="${esc(r.id)}" ${dbPicked.has(r.id) ? 'checked' : ''} aria-label="Pick this row">` : ''}</td>${cols.map((c, ci) => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}${ci === 0 ? flags(r) : ''}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? 'EXCEL' : 'TS'}</span> ${esc(r.id)} <span class="more">▸ elements</span></td></tr>` +
+      `<tr class="detail" data-for="${esc(r.id)}" style="display:${dbOpenRows.has(r.id) ? '' : 'none'}"><td colspan="${cols.length + 2}">${cycleActions(r, ov.get(r.id))}${cycleDetail(r)}</td></tr>`).join('') +
     `</tbody></table></div>` + (rows.length ? '' : `<p class="note">No cycles on this tab yet. Time ${esc(proc)} on the Time Study tab and it lands here.</p>`);
 }
 // From the app's Log: the element-by-element breakdown of one cycle (what the Excel row can't show).
@@ -1049,7 +1084,7 @@ function vaNvaSplit(r){   // seconds: { va, nec, waste } (scheduled breaks and s
   return s;
 }
 function cycleDetail(r){
-  const rb = r.src === 'xl' ? r.xl.rebuilt : null;
+  const rb = r.xl ? r.xl.rebuilt : null;
   const rbNote = rb ? `<div class="note" style="margin-bottom:6px">From the Excel workbook <b>${esc(r.xl.file)}</b>, tab "${esc(r.xl.tab)}", row ${r.xl.sheetRow}.</div>` : '';
   const els = (r.b.elements || []); if (!els.length) return '<span class="note">No element detail.</span>';
   const tot = els.reduce((s, e) => s + e.durationSec, 0) || 1;
@@ -1092,7 +1127,7 @@ function totalAndBn(avgs, steps, stream){
   return { total: have.reduce((s, x) => s + x[0], 0), bn: shortStep(steps[mx[1]], stream), bnT: mx[0] };
 }
 function renderDash(rows, steps, stream, a, keyLabel){
-  const skipped = incOld ? 0 : oldCount(rows); rows = forAvg(rows);   // old-method Excel rows stay out of every average here unless included
+  const skipped = incOld ? 0 : oldCount(rows), nLeft = rows.filter(isLeftOut).length; rows = forAvg(rows);   // old-method Excel rows stay out of every average here unless included
   const keys = [...new Set(rows.map(r => r.key).filter(Boolean))].sort();
   if (lookKey && !keys.includes(lookKey)) lookKey = '';
   const head = `<tr><th>${keyLabel}</th>${steps.map(p => `<th>${esc(shortStep(p, stream))} (min)</th>`).join('')}<th>Total Lead Time (min)</th><th>Bottleneck Operation</th><th>Bottleneck Time (min)</th></tr>`;
@@ -1120,7 +1155,8 @@ function renderDash(rows, steps, stream, a, keyLabel){
     <tr class="totrow"><td colspan="4">TOTAL LEAD TIME PER UNIT (min)</td><td>${tot ? tot.toFixed(2) : ''}</td></tr></tbody></table>
     <div class="note" style="margin-top:6px;color:${missing ? 'var(--bad)' : 'var(--good)'}">${missing ? `${missing} of ${steps.length} steps have no times yet, so the total isn't complete.` : 'All steps have times.'}</div></div>`;
   const pareto = `<div class="dashblock"><div class="dashtitle">WHERE THE NON-VALUE-ADDED TIME GOES</div><div class="note" style="margin:4px 0 8px">Every tab in this database, largest first. The improvement targets.</div><div class="bars">${paretoHtml(rows, a)}</div></div>`;
-  return `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
+  const leftNote = nLeft ? `<div class="note" style="margin:0 0 8px">⊘ ${nLeft} row${nLeft > 1 ? 's are' : ' is'} left out of these averages on purpose (see the ⊘ rows on the tabs).</div>` : '';
+  return leftNote + `<div class="dashgrid"><div>${look}${list}</div><div>${block}${pareto}</div></div>`;
 }
 function wireDash(rows, steps, stream, a){
   const l = $('look'); if (l) l.onchange = () => { lookKey = l.value; renderDbView(records(), app()); };
@@ -1468,7 +1504,8 @@ async function vrOpenSession(id){
   const preset = await vrJson('preset_answers/' + id + '.json');
   const quickNames = (typeof SETS !== 'undefined' && SETS.vr && Array.isArray(SETS.vr.quick) && SETS.vr.quick.length === 6) ? SETS.vr.quick : QUICK;
   window.VR_CURRENT = { id, file: s.file, data: rep, photos, clips, clipsFound, preset, quick: quickNames.map(vrKey),
-    reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])) };
+    reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])),
+    jumpTs: VR.pendingJump || null };
   VR.openId = id;
   $('vr-hub').hidden = true; $('vr-review').hidden = false; $('vr-loading').hidden = true;
   $('vr-frame').src = 'review.html?s=' + encodeURIComponent(id) + '&t=' + Date.now();
@@ -1515,14 +1552,22 @@ function overlapMap(rows){
 }
 // Frame # is a plain number and the Width has letters in it (36 / 120X2 instead of 120X2 / 36).
 function looksFlipped(r, a){
-  if (r.src === 'xl' || a.isPart(r.stream) || a.isQty(r.stream)) return false;
-  const h = r.b.header || {}, f = String(h.frameNumber || '').trim(), w = String(h.frameWidth || '').trim();
+  if (a.isPart(r.stream) || a.isQty(r.stream)) return false;
+  const h = r.xl ? { frameNumber: r.row.frameNum, frameWidth: r.row.fwRaw } : (r.b.header || {}), f = String(h.frameNumber ?? '').trim(), w = String(h.frameWidth ?? '').trim();
   return /^\d+(\.\d+)?$/.test(f) && /\d/.test(w) && /[A-Za-z]/.test(w.replace(/(in|inch|inches)$/i, ''));
 }
 function cycleActions(r, ov){
   const [s, e] = cycRange(r.b);
-  const when = r.src === 'xl' ? '' : `<div class="cwhen">🕒 ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>`;
-  if (r.src === 'xl') return `<div class="cact note">From the Excel history (${esc(r.xl.file)}, tab "${esc(r.xl.tab)}") — fix this row in that workbook.</div>`;
+  const when = r.xl ? '' : `<div class="cwhen">🕒 ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>`;
+  if (r.xl) {
+    if (!DBF.data) return `<div class="cact note">Connect the database file (top of this tab) to fix rows.</div>`;
+    const a = app(), frameKeyed = !a.isPart(r.stream) && !a.isQty(r.stream), id = esc(r.id);
+    return (looksFlipped(r, a) ? `<div class="cwarn flip">⚠ <span><b>Frame # and Width look flipped</b> — Frame # is <b>${esc(r.row.frameNum)}</b>, Width is <b>${esc(r.row.fwRaw)}</b>.</span><button class="btn" type="button" data-act="swap" data-id="${id}">⇄ Swap them</button></div>` : '') +
+      `<div class="cact"><button class="btn" type="button" data-act="edit" data-id="${id}">✎ Edit details</button><button class="btn ghost" type="button" data-act="times" data-id="${id}">⏱ Fix element times</button>` +
+      (frameKeyed ? `<button class="btn ghost" type="button" data-act="swap" data-id="${id}">⇄ Swap Frame # and Width</button>` : '') +
+      `<button class="btn ghost" type="button" data-act="leaveout" data-id="${id}">⊘ Leave out of averages</button><button class="btn ghost danger" type="button" data-act="remove" data-id="${id}">🗑 Remove from the Database</button></div>` +
+      `<div class="cedits">This row came from the Excel history. Fixing it here makes it a regular Database row — same times, and the Excel copy is set aside.</div>`;
+  }
   const c = dbCycle(r.id);
   if (!c) return when + `<div class="cact note">${DBF.data ? 'This cycle is not in the database file yet (it goes in by itself in a few seconds).' : 'Connect the database file (top of this tab) to edit or remove rows.'}</div>`;
   const a = app(), h = c.header || {}, frameKeyed = !a.isPart(r.stream) && !a.isQty(r.stream);
@@ -1531,8 +1576,13 @@ function cycleActions(r, ov){
   (ov || []).forEach(o => { const [os, oe] = cycRange(o.b);
     x += `<div class="cwarn">⚠ <span><b>Covers the same time as another cycle</b> (${esc(fmtWhen(os))} → ${esc(fmtTime(oe))}${o.cycle != null ? ', ' + o.cycle.toFixed(2) + ' min' : ''}) — probably the same bucket saved twice. Remove the one you don't want.</span><button class="linkbtn" type="button" data-act="goto" data-id="${esc(o.id)}">show that one</button></div>`; });
   x += `<div class="cact"><button class="btn" type="button" data-act="edit" data-id="${esc(r.id)}">✎ Edit details</button>` +
+    `<button class="btn ghost" type="button" data-act="times" data-id="${esc(r.id)}">⏱ Fix element times</button>` +
+    (camSession(c) ? `<button class="btn ghost" type="button" data-act="openvr" data-id="${esc(r.id)}" title="Open this bucket's camera session, at its start time">📹 Open in Video Review</button>` : '') +
     (frameKeyed ? `<button class="btn ghost" type="button" data-act="swap" data-id="${esc(r.id)}">⇄ Swap Frame # and Width</button>` : '') +
-    `<button class="btn ghost danger" type="button" data-act="remove" data-id="${esc(r.id)}">🗑 Remove from the Database</button></div>`;
+    (c.leftOut ? `<button class="btn ghost" type="button" data-act="countin" data-id="${esc(r.id)}">↺ Count it in the averages again</button>`
+               : `<button class="btn ghost" type="button" data-act="leaveout" data-id="${esc(r.id)}" title="Keep the row, but leave it out of every average (an outlier, a training run, a one-off)">⊘ Leave out of averages</button>`) +
+    `<button class="btn ghost danger" type="button" data-act="remove" data-id="${esc(r.id)}">🗑 Remove from the Database</button></div>` +
+    (c.leftOut ? `<div class="cwarn flip">⊘ <span><b>Left out of the averages</b> since ${esc(fmtWhen(Date.parse(c.leftOut.at)))}${c.leftOut.why ? ' — ' + esc(c.leftOut.why) : ''}. It's still saved and still counts as timed on the hit list.</span></div>` : '');
   if ((c.edits || []).length) x += `<div class="cedits">✎ Fixed here: ` + c.edits.slice(-4).map(ed => `${esc(fmtWhen(Date.parse(ed.at)))} — ${esc(ed.what)}`).join(' · ') + `</div>`;
   return x;
 }
@@ -1543,7 +1593,7 @@ function toastUndo(msg){
   const u = t.querySelector('.tundo'); if (u) u.onclick = ev => { ev.stopPropagation(); t.classList.remove('show'); runDbUndo(); };
 }
 async function dbCommit(msg){
-  DBF.busy = true;
+  dbFresh.clear(); DBF.busy = true;
   try { await writeDbFile(); } catch (e) { toast('Saving the database file failed: ' + e.message); return false; } finally { DBF.busy = false; }
   renderDbFile(); renderDbAll(); toastUndo(msg); return true;
 }
@@ -1551,11 +1601,14 @@ function stampEdit(c, what){ const at = new Date().toISOString(); c.editedAt = a
 // A cycle timed on this laptop: its Time Study copy gets the same fix, so both say the same thing.
 function syncLocalHeader(id, header){ const a = app(); if (!a || !a.state) return; const b = a.state.buckets.find(x => x.cycleId === id); if (!b) return;
   b.header = JSON.parse(JSON.stringify(header)); try { a.w.saveState(); } catch (e) {} }
-function dbSetHeader(id, changes, why){
+function dbSetHeader(id, changes, why, shiftMs){
   const c = dbCycle(id); if (!c) return;
   const before = JSON.parse(JSON.stringify(c)), h = c.header = c.header || {}, diffs = [];
   Object.entries(changes).forEach(([k, v]) => { v = String(v ?? '').trim(); const old = String(h[k] ?? '').trim();
     if (v !== old) { diffs.push(`${HDR_LABEL[k] || k} ${old || '(blank)'} → ${v || '(blank)'}`); h[k] = v; } });
+  // A new date / start time moves the whole cycle: its start and every element, lengths unchanged (Chase 12/14).
+  if (shiftMs) { const was = c.startTs; c.startTs += shiftMs; (c.elements || []).forEach(e => { if (e.startTs) e.startTs += shiftMs; if (e.endTs) e.endTs += shiftMs; });
+    diffs.push(`Start ${fmtWhen(was)} → ${fmtWhen(c.startTs)}`); }
   if (!diffs.length) { toast('Nothing changed.'); return; }
   stampEdit(c, why || diffs.join(', '));
   dbUndo = { kind: 'edit', id, before };
@@ -1583,6 +1636,12 @@ function dbRestore(id){
 function runDbUndo(){
   const u = dbUndo; dbUndo = null; if (!u || !DBF.data) return;
   if (u.kind === 'remove') return dbRestore(u.id);
+  if (u.kind === 'bulkremove') { const at = new Date().toISOString();
+    u.ids.forEach(id => { const x = rmList().find(r => r.id === id); if (!x) return; x.gone = false; x.at = at; if (!dbCycle(id) && x.cycle) DBF.data.cycles.push(x.cycle); });
+    return dbCommit('Put back.'); }
+  if (u.kind === 'bulk') { u.befores.forEach(back => { const k = DBF.data.cycles.findIndex(c => c.id === back.id); if (k < 0) return;
+      stampEdit(back, 'Undid the last change'); DBF.data.cycles[k] = back; syncLocalHeader(back.id, back.header || {}); });
+    return dbCommit('Undone.'); }
   const k = DBF.data.cycles.findIndex(c => c.id === u.id); if (k < 0) return;
   const back = u.before; stampEdit(back, 'Undid the last change');   // newest wins, so the undo sticks everywhere too
   DBF.data.cycles[k] = back; syncLocalHeader(u.id, back.header || {});
@@ -1608,8 +1667,9 @@ function openDbEdit(id){
   const tabs = tabsFor(stream, a);
   if (tabs.length > 1) f.push(`<label class="wide">Tab (process)<select name="__tab">${tabs.map(t => `<option${t === tab ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`);
   box('notes', 'Notes', true);
-  let d = $('dbEd');
-  if (!d) { d = document.createElement('dialog'); d.id = 'dbEd'; document.body.appendChild(d); }
+  { const t0 = new Date(c.startTs || Date.now()), dv = `${t0.getFullYear()}-${p2(t0.getMonth() + 1)}-${p2(t0.getDate())}`, tv = `${p2(t0.getHours())}:${p2(t0.getMinutes())}:${p2(t0.getSeconds())}`;
+    f.push(`<label>Date<input type="date" name="__date" value="${dv}"></label><label>Start time<input type="time" step="1" name="__time" value="${tv}"></label>`); }
+  const d = dbDialog(false);
   const [s, e] = cycRange(c);
   d.innerHTML = `<form method="dialog" class="dbed"><h3>✎ Edit details</h3><div class="note">${esc(c.plant)} · ${esc(stream)} · ${esc(tab)} · ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>
     <div class="dbedg">${f.join('')}</div>
@@ -1617,26 +1677,245 @@ function openDbEdit(id){
   dbEditId = id;
   $('dbEdNo').onclick = () => d.close('');
   const sw = $('dbEdSwap'); if (sw) sw.onclick = () => { const fn = d.querySelector('[name=frameNumber]'), fw = d.querySelector('[name=frameWidth]'); [fn.value, fw.value] = [fw.value, fn.value]; fn.focus(); };
-  d.onclose = () => { if (d.returnValue !== 'ok' || dbEditId !== id) return; d.returnValue = '';
-    const ch = {}; d.querySelectorAll('input[name]').forEach(i => ch[i.name] = i.value);
+  d.onclose = () => { if (!d._ok || dbEditId !== id) return; d._ok = false;
+    const ch = {}; d.querySelectorAll('input[name]').forEach(i => { if (!i.name.startsWith('__')) ch[i.name] = i.value; });
     const ts = d.querySelector('select[name=__tab]'); if (ts && ts.value !== tab) ch.process = procForTab(ts.value, stream, a);
-    dbSetHeader(id, ch);
+    const dv = d.querySelector('[name=__date]').value, tv = d.querySelector('[name=__time]').value;
+    const nt = dv && tv ? new Date(`${dv}T${tv.length === 5 ? tv + ':00' : tv}`).getTime() : NaN;
+    const shift = Number.isFinite(nt) && c.startTs ? nt - Math.floor(c.startTs / 1000) * 1000 : 0;   // the box shows whole seconds
+    dbSetHeader(id, ch, null, Math.abs(shift) >= 1000 ? shift : 0);
     if (ch.process) { tabSel = ts.value; dbOpenRows.add(id); renderDbAll(); }
   };
   d.returnValue = ''; d.showModal();
   const first = d.querySelector('input'); if (first) { first.focus(); first.select(); }
 }
+// Save (button or Enter) marks the dialog OK on submit, so it doesn't matter which button the browser counts as pressed.
+function dbDialog(wide){ let d = $('dbEd'); if (!d) { d = document.createElement('dialog'); d.id = 'dbEd'; document.body.appendChild(d);
+    d.addEventListener('submit', () => { d._ok = true; });
+    d.addEventListener('close', () => setTimeout(() => { if (dropFresh()) renderDbAll(); }, 0)); }
+  d.classList.toggle('wide', !!wide); d.onclose = null; d._ok = false; return d; }
+// Any change to a saved cycle: stamp it, keep the old copy for Undo, save.
+function dbChangeCycle(id, fn, what){
+  const c = dbCycle(id); if (!c) return false;
+  const before = JSON.parse(JSON.stringify(c));
+  if (fn(c) === false) return false;
+  stampEdit(c, what); dbUndo = { kind: 'edit', id, before };
+  dbCommit('Saved: ' + what + '.'); return true;
+}
+// m:ss, h:mm:ss, or plain minutes (2.5) -> seconds; null if it can't be read.
+function parseDur(v){
+  v = String(v || '').trim(); if (!v) return null;
+  if (/^\d+(\.\d+)?$/.test(v)) return Math.round(Number(v) * 60);
+  const p = v.split(':'); if (p.length < 2 || p.length > 3 || p.some(x => !/^\d+$/.test(x))) return null;
+  const n = p.map(Number); if (n[n.length - 1] > 59 || (p.length === 3 && n[1] > 59)) return null;
+  return p.length === 3 ? n[0] * 3600 + n[1] * 60 + n[2] : n[0] * 60 + n[1];
+}
+const fmtDurS = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${p2(m)}:${p2(x)}` : `${m}:${p2(x)}`; };
+// ⏱ Fix element times: every element in order - its name and its time. ✂ splits one in two, ✕ takes one out,
+// "+ Add" puts a new one at the end. The cycle's totals update as you type; nothing is saved until Save.
+let elEd = null;
+function openDbTimes(id){
+  const c = dbCycle(id), a = app(); if (!c || !a) return;
+  const stream = a.bucketStream(c) || c.stream || '';
+  let list = []; try { list = a.w.effectiveElements(c.plant, stream) || []; } catch (e) {}
+  const tier = new Map(list.map(e => [e.name, e.tier]));
+  (c.elements || []).forEach(e => { if (!tier.has(e.name)) tier.set(e.name, e.tier); });
+  if (!tier.has('Study Pause')) tier.set('Study Pause', 'red');
+  if (!tier.has('Scheduled Break')) tier.set('Scheduled Break', 'break');
+  elEd = { id, tier, names: [...tier.keys()].sort((x, y) => x.localeCompare(y)),
+    rows: (c.elements || []).map((e, i) => ({ k: i, name: e.name, sec: e.durationSec, v: fmtDurS(e.durationSec), orig: { name: e.name, sec: e.durationSec }, note: e.note || '' })), next: 100000, q: '' };
+  const d = dbDialog(true), [s, e] = cycRange(c), h = c.header || {};
+  d.innerHTML = `<form method="dialog" class="dbed"><h3>⏱ Fix element times</h3>
+    <div class="note">${esc(c.plant)} · ${esc(stream)} · ${esc(h.process || '')} · ${esc([h.partNumber, h.frameNumber, h.frameWidth].filter(v => String(v || '').trim()).join(' · '))} · ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>
+    <div class="eltot" id="elTot"></div>
+    <input class="elfind" id="elFind" type="search" placeholder="Find an element (e.g. Positioning)…" autocomplete="off">
+    <div class="ellist" id="elList"></div>
+    <button type="button" class="btn ghost eladd" id="elAdd">+ Add an element at the end</button>
+    <p class="elnote">Times are minutes:seconds (2:30) or plain minutes (2.5). Study Pause and Scheduled Break don't count in cycle time.</p>
+    <div class="dbedf"><button type="button" class="btn ghost" id="elNo">Cancel</button><button type="submit" class="btn" value="ok" id="elOk">Save</button></div></form>`;
+  $('elNo').onclick = () => d.close('');
+  $('elAdd').onclick = () => { elEd.rows.push({ k: elEd.next++, name: elEd.names.includes('Positioning Operator') ? 'Positioning Operator' : elEd.names[0], sec: 60, v: '1:00', orig: null, note: '' });
+    elEd.q = ''; $('elFind').value = ''; elDraw(); const L = $('elList'); L.scrollTop = L.scrollHeight; const last = L.querySelector('.elr:last-child select'); if (last) last.focus(); };
+  $('elFind').oninput = ev => { elEd.q = ev.target.value.trim().toLowerCase(); elDraw(); };
+  $('elFind').onkeydown = ev => { if (ev.key === 'Enter') ev.preventDefault(); };   // Enter in the find box never saves
+  $('elList').oninput = ev => { const r = elRow(ev.target); if (!r) return;
+    if (ev.target.tagName === 'INPUT') { r.v = ev.target.value; r.sec = parseDur(r.v); ev.target.classList.toggle('bad', r.sec == null || r.sec <= 0); }
+    elMark(ev.target.closest('.elr'), r); elTotals(); };
+  $('elList').onchange = ev => { const r = elRow(ev.target); if (!r || ev.target.tagName !== 'SELECT') return; r.name = ev.target.value;
+    const dot = ev.target.closest('.elr').querySelector('.eld'); if (dot) dot.style.background = tierColor(elEd.tier.get(r.name)); elMark(ev.target.closest('.elr'), r); elTotals(); };
+  $('elList').onclick = ev => { const b = ev.target.closest('button[data-el]'); if (!b) return; const i = elEd.rows.findIndex(x => String(x.k) === b.dataset.k); if (i < 0) return;
+    if (b.dataset.el === 'x') elEd.rows.splice(i, 1);
+    else { const r = elEd.rows[i], t = r.sec > 1 ? r.sec : 2, a1 = Math.ceil(t / 2), a2 = t - a1;
+      r.sec = a1; r.v = fmtDurS(a1); elEd.rows.splice(i + 1, 0, { k: elEd.next++, name: r.name, sec: a2, v: fmtDurS(a2), orig: null, note: '' }); }
+    elDraw(); };
+  d.onclose = () => { if (!d._ok || !elEd || elEd.id !== id) return; d._ok = false; elSave(); };
+  $('elOk').onclick = ev => { if (elEd.rows.some(r => r.sec == null || r.sec <= 0)) { ev.preventDefault(); toast('Fix the times in red first (minutes:seconds, like 2:30).'); }
+    else if (!elEd.rows.length) { ev.preventDefault(); toast('A cycle needs at least one element. Use Remove from the Database to take the whole row out.'); } };
+  elDraw(); d.returnValue = ''; d.showModal(); $('elFind').focus();
+}
+const tierColor = t => (TIERS[t] || TIERS.red)[1];
+function elRow(el){ const row = el.closest('.elr'); return row ? elEd.rows.find(x => String(x.k) === row.dataset.k) : null; }
+function elMark(row, r){ if (!row || !r) return; row.classList.toggle('changed', !!r.orig && (r.name !== r.orig.name || r.sec !== r.orig.sec)); }
+function elDraw(){
+  const L = $('elList'); if (!L) return;
+  const opts = n => elEd.names.map(x => `<option${x === n ? ' selected' : ''}>${esc(x)}</option>`).join('');
+  const c0 = dbCycle(elEd.id); let t = (c0 && c0.startTs) || 0;
+  const at = elEd.rows.map(r => { const x = t; t += (r.sec || 0) * 1000; return x; });   // each element's clock time, as saved
+  L.innerHTML = elEd.rows.map((r, i) => (elEd.q && !r.name.toLowerCase().includes(elEd.q)) ? '' :
+    `<div class="elr${r.orig ? '' : ' added'}" data-k="${r.k}"><span class="eln" title="Element ${i + 1}">${at[i] ? esc(fmtTime(at[i])) : i + 1}</span><span class="eld" style="background:${tierColor(elEd.tier.get(r.name))}"></span>` +
+    `<select aria-label="Element">${opts(r.name)}</select><input value="${esc(r.v)}" aria-label="Time (m:ss)" class="${r.sec == null || r.sec <= 0 ? 'bad' : ''}">` +
+    `<button type="button" data-el="split" data-k="${r.k}" title="Split this one in two">✂ Split</button><button type="button" class="x" data-el="x" data-k="${r.k}" title="Take this element out">✕</button></div>`).join('') ||
+    `<p class="note" style="padding:8px">No element matches "${esc(elEd.q)}".</p>`;
+  L.querySelectorAll('.elr').forEach(row => elMark(row, elRow(row)));
+  elTotals();
+}
+// Same rule as the Database rows: cycle = everything but Study Pause and Scheduled Break; VA = green.
+function elSums(rows, tierOf){ let cyc = 0, va = 0; rows.forEach(r => { const t = tierOf(r), n = r.sec || 0; if (t === 'break' || r.name === 'Study Pause') return; cyc += n; if (t === 'green') va += n; }); return { cyc, va }; }
+function elTotals(){
+  const T = $('elTot'); if (!T) return;
+  const now = elSums(elEd.rows, r => elEd.tier.get(r.name));
+  const c = dbCycle(elEd.id), base = elSums((c.elements || []).map(e => ({ name: e.name, sec: e.durationSec })), r => elEd.tier.get(r.name));
+  const m = s => (s / 60).toFixed(2), chg = now.cyc !== base.cyc || now.va !== base.va;
+  T.innerHTML = `<span>${elEd.rows.length} elements</span><span>Cycle <span class="${chg ? 'chg' : ''}">${m(now.cyc)}</span> min${chg ? ` <span class="note">(was ${m(base.cyc)})</span>` : ''}</span>` +
+    `<span>VA ${m(now.va)}</span><span>NVA ${m(now.cyc - now.va)}</span>`;
+}
+function elSave(){
+  const id = elEd.id, c = dbCycle(id); if (!c) return;
+  const old = c.elements || [], rows = elEd.rows;
+  let changed = 0, added = 0; rows.forEach(r => { if (!r.orig) added++; else if (r.name !== r.orig.name || r.sec !== r.orig.sec) changed++; });
+  const removed = old.length - rows.filter(r => r.orig).length;
+  if (!changed && !added && !removed) { toast('Nothing changed.'); return; }
+  const m = s => (s / 60).toFixed(2), tierOf = r => elEd.tier.get(r.name);
+  const before = elSums(old.map(e => ({ name: e.name, sec: e.durationSec })), tierOf), after = elSums(rows, tierOf);
+  const bits = [changed && `${changed} changed`, removed && `${removed} taken out`, added && `${added} added`].filter(Boolean).join(', ');
+  const what = `Fixed element times: ${bits} (cycle ${m(before.cyc)} → ${m(after.cyc)} min)`;
+  dbChangeCycle(id, cy => { let t = cy.startTs || (old[0] && old[0].startTs) || Date.now();
+    cy.elements = rows.map(r => { const k = typeof r.k === 'number' && r.k < 100000 ? old[r.k] : null;
+      const e = Object.assign({}, k || {}, { name: r.name, tier: tierOf(r) || (k && k.tier) || 'red', startTs: t, endTs: t + r.sec * 1000, durationSec: r.sec, note: r.note || '' }); t = e.endTs; return e; });
+  }, what);
+  elEd = null;
+}
+
+// ---- Excel history rows: the first fix makes the row a regular Database row (same header, same elements, its original
+// start time when the rebuilt export had it) and sets the Excel copy aside, so every tool here works on it. ----
+const dbFresh = new Set();   // Excel rows turned into Database rows for a fix that hasn't been saved yet
+function dropFresh(){ if (!dbFresh.size || !DBF.data) return false;
+  dbFresh.forEach(nid => { DBF.data.cycles = DBF.data.cycles.filter(c => c.id !== nid); const xid = nid.replace(/-DB$/, '');
+    if (dbOpenRows.delete(nid)) dbOpenRows.add(xid); if (dbPicked.delete(nid)) dbPicked.add(xid);
+    const list = rmList(), k = list.findIndex(x => x.adoptedAs === nid); if (k >= 0) list.splice(k, 1); });
+  dbFresh.clear(); histCache = null; return true; }
+function dbEnsure(id){
+  if (dbCycle(id)) return id;
+  const a = app(); if (!a || !DBF.data) return null;
+  const r = historyRecords(a).find(x => x.id === id); if (!r || !r.xl) return null;
+  const h = r.xl, row = h.row || {}, rb = h.rebuilt || {}, nid = h.id + '-DB';
+  if (dbCycle(nid)) return nid;
+  const fp = (rb.fps || [])[0], fpS = fp ? Number(String(fp).split('|').pop()) : NaN;
+  let t = Number.isFinite(fpS) && fpS > 0 ? fpS * 1000 : r.ts;
+  const elements = (rb.els || []).map(e => { const o = { name: e[0], tier: e[1], startTs: t, endTs: t + e[2] * 1000, durationSec: e[2], note: e[3] || '' }; t = o.endTs; return o; });
+  const s = x => x == null ? '' : String(x);
+  const c = { id: nid, src: 'xl', plant: h.plant, stream: h.stream, startTs: elements.length ? elements[0].startTs : r.ts, observerName: rb.timedBy || '',
+    header: { process: h.process, partNumber: s(row.partNum), frameNumber: s(row.frameNum), frameWidth: s(row.fwRaw), operator: s(row.operator), quantity: s(row.quantity),
+      numObservations: s(row.numObs || 1), toothType: s(row.toothType), numTeeth: s(row.numTeeth), earType: s(row.earType), notes: s(row.notes) },
+    elements, from: `Excel history: ${h.file}, tab "${h.tab}", row ${h.sheetRow}`, addedAt: new Date().toISOString(), xlId: h.id,
+    edits: [{ at: new Date().toISOString(), what: 'Made a Database row from the Excel history row' }] };
+  DBF.data.cycles.push(c); dbFresh.add(nid);
+  const list = rmList(), old = list.findIndex(x => x.id === h.id); if (old >= 0) list.splice(old, 1);
+  list.push({ id: h.id, at: new Date().toISOString(), gone: true, adoptedAs: nid });
+  histCache = null;
+  if (dbOpenRows.delete(id)) dbOpenRows.add(nid);
+  if (dbPicked.delete(id)) dbPicked.add(nid);
+  return nid;
+}
+
+// ---- 📹 Open in Video Review: a camera row goes back to its session, at the gap where the bucket starts. ----
+function camSession(c){ if (!c || c.src !== 'cam') return '';
+  const f = /^Video Review: (.+)$/.exec(c.from || ''); if (f) return f[1].trim();
+  const m = /^CAM-(.+)-\d{8}-\d{6}$/.exec(c.id || ''); return m ? m[1] : ''; }
+async function dbOpenInVr(id){
+  const c = dbCycle(id), sid = camSession(c); if (!sid) return;
+  if (!VR.sessions || !VR.sessions.some(x => x.id === sid)) { toast('That camera session isn\'t in the camera data folder on this computer (Video Review tab).'); return; }
+  const nav = [...document.querySelectorAll('nav button')].find(b => /Video Review/.test(b.textContent)); if (nav) nav.click();
+  if (VR.openId && VR.openId !== sid) vrCloseSession();
+  VR.pendingJump = c.startTs; await vrOpenSession(sid); VR.pendingJump = null;
+}
+
+// ---- Fix several rows at once: tick rows, then Set a field on all of them, leave them out, or remove them. ----
+const dbPicked = new Set();
+let bulkF = 'operator', bulkV = '';
+const BULK_FIELDS = [['operator', 'Operator'], ['frameNumber', 'Frame #'], ['frameWidth', 'Frame Width'], ['partNumber', 'Part #'], ['notes', 'Notes'], ['__tab', 'Tab (process)']];
+function bulkBar(rows, proc, stream, a){
+  const ids = rows.map(r => r.id).filter(id => dbPicked.has(id)); if (!ids.length) return '';
+  const fields = BULK_FIELDS.filter(([k]) => k === '__tab' ? tabsFor(stream, a).length > 1 : k === 'partNumber' ? (a.isPart(stream) || a.isDual(stream) || a.isQty(stream)) : (k === 'frameNumber' || k === 'frameWidth') ? !a.isPart(stream) && !a.isQty(stream) : true);
+  if (!fields.some(([k]) => k === bulkF)) bulkF = fields[0][0];
+  const val = bulkF === '__tab'
+    ? `<select id="bkV" onchange="bulkV=this.value">${tabsFor(stream, a).map(t => `<option${t === (bulkV || proc) ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`
+    : `<input id="bkV" value="${esc(bulkV)}" placeholder="new value" oninput="bulkV=this.value" onkeydown="if(event.key==='Enter'){event.preventDefault();this.closest('.bulkbar').querySelector('[data-act=bkapply]').click();}">`;
+  return `<div class="bulkbar"><b>${ids.length} row${ids.length > 1 ? 's' : ''} picked</b>
+    <span>Set</span><select id="bkF" onchange="bulkF=this.value;bulkV='';renderDbAll()">${fields.map(([k, l]) => `<option value="${k}"${k === bulkF ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>
+    <span>to</span>${val}<button class="btn" type="button" data-act="bkapply">Apply to ${ids.length}</button>
+    <button class="btn ghost" type="button" data-act="bkleave">⊘ Leave out of averages</button>
+    <button class="btn ghost danger" type="button" data-act="bkremove">🗑 Remove ${ids.length}</button>
+    <button class="linkbtn" type="button" data-act="bkclear">clear picks</button></div>`;
+}
+function pickedHere(){ return [...document.querySelectorAll('#sh-table input[data-act=pick]')].map(i => i.dataset.id).filter(id => dbPicked.has(id)).map(dbEnsure).filter(Boolean); }
+// One Save and one Undo for the whole batch.
+function dbBulk(ids, fn, what){
+  const befores = []; let n = 0;
+  ids.forEach(id => { const c = dbCycle(id); if (!c) return; const before = JSON.parse(JSON.stringify(c)); if (fn(c) === false) return; stampEdit(c, what); befores.push(before); n++; });
+  if (!n) { toast('Nothing changed.'); return; }
+  dbUndo = { kind: 'bulk', befores };
+  dbCommit(`${what} — ${n} row${n > 1 ? 's' : ''}.`);
+}
+function bulkApply(){
+  const ids = pickedHere(), a = app(); if (!ids.length || !a) return;
+  const v = String(($('bkV') || {}).value ?? bulkV).trim();
+  if (bulkF === '__tab') {
+    const c0 = dbCycle(ids[0]), stream = a.bucketStream(c0) || c0.stream || '', proc = procForTab(v, stream, a);
+    dbBulk(ids, c => { const h = c.header = c.header || {}; if (h.process === proc) return false; h.process = proc; syncLocalHeader(c.id, h); }, `Moved to the ${v} tab`);
+    dbPicked.clear(); tabSel = v; return;
+  }
+  const label = (BULK_FIELDS.find(f => f[0] === bulkF) || [0, bulkF])[1];
+  if (!v && !confirm(`Make ${label} blank on ${ids.length} row${ids.length > 1 ? 's' : ''}?`)) return;
+  dbBulk(ids, c => { const h = c.header = c.header || {}; if (String(h[bulkF] ?? '').trim() === v) return false; h[bulkF] = v; syncLocalHeader(c.id, h); }, `${label} set to ${v || '(blank)'}`);
+  bulkV = '';
+}
+function bulkRemove(){
+  const ids = pickedHere(); if (!ids.length || !DBF.data) return;
+  const list = rmList(), at = new Date().toISOString();
+  ids.forEach(id => { const k = DBF.data.cycles.findIndex(c => c.id === id); if (k < 0) return; const c = DBF.data.cycles[k];
+    DBF.data.cycles.splice(k, 1); const old = list.findIndex(x => x.id === id); if (old >= 0) list.splice(old, 1);
+    list.push({ id, fp: fpOf(c), at, gone: true, cycle: c }); dbOpenRows.delete(id); dbPicked.delete(id); });
+  dbUndo = { kind: 'bulkremove', ids };
+  dbCommit(`Removed ${ids.length} row${ids.length > 1 ? 's' : ''} from the Database.`);
+}
+
 // One listener for every fix button on the Database tab (the tab redraws every few seconds).
 document.addEventListener('click', ev => {
   const b = ev.target.closest('#v-db [data-act]'); if (!b) return;
   ev.stopPropagation();
-  const id = b.dataset.id, act = b.dataset.act;
+  const act = b.dataset.act;
+  const id = ['swap', 'remove', 'edit', 'times', 'leaveout'].includes(act) ? dbEnsure(b.dataset.id) : b.dataset.id;
+  if (['swap', 'remove', 'edit', 'times', 'leaveout'].includes(act) && !id) return;
   if (act === 'swap') dbSwap(id);
   else if (act === 'remove') dbRemove(id);
   else if (act === 'edit') openDbEdit(id);
+  else if (act === 'times') openDbTimes(id);
+  else if (act === 'openvr') dbOpenInVr(id);
+  else if (act === 'pick') { if (b.checked) dbPicked.add(id); else dbPicked.delete(id); renderDbAll(); }
+  else if (act === 'pickall') { const vis = [...document.querySelectorAll('#sh-table tr.cyc')].filter(tr => tr.style.display !== 'none').map(tr => tr.querySelector('input[data-act=pick]')).filter(Boolean);
+    vis.forEach(i => { if (b.checked) dbPicked.add(i.dataset.id); else dbPicked.delete(i.dataset.id); }); renderDbAll(); }
+  else if (act === 'bkapply') bulkApply();
+  else if (act === 'bkremove') { if (confirm(`Remove ${[...document.querySelectorAll('#sh-table input[data-act=pick]')].filter(i => dbPicked.has(i.dataset.id)).length} rows from the Database? (Undo right after, or put them back from "Removed rows".)`)) bulkRemove(); }
+  else if (act === 'bkclear') { dbPicked.clear(); renderDbAll(); }
+  else if (act === 'bkleave') { const why = prompt('Leave the picked rows out of the averages.\nWhy? (optional)'); if (why !== null) dbBulk(pickedHere(), c => { if (c.leftOut) return false; c.leftOut = { at: new Date().toISOString(), why: why.trim() }; }, 'Left out of the averages' + (why.trim() ? ' (' + why.trim() + ')' : '')); }
+  else if (act === 'leaveout') { const why = (prompt('Leave this row out of the averages.\nWhy? (optional - e.g. training run, outlier, broke down)') ?? null); if (why !== null) dbChangeCycle(id, c => { c.leftOut = { at: new Date().toISOString(), why: why.trim() }; }, 'Left out of the averages' + (why.trim() ? ' (' + why.trim() + ')' : '')); }
+  else if (act === 'countin') dbChangeCycle(id, c => { delete c.leftOut; }, 'Counted in the averages again');
   else if (act === 'restore') dbRestore(id);
   else if (act === 'showrm') { dbShowRm = !dbShowRm; renderDbAll(); }
-  else if (act === 'goto') { dbOpenRows.add(id); renderDbAll(); const tr = document.querySelector(`#sh-table tr.cyc[data-id="${CSS.escape(id)}"]`); if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('new'); } }
+  else if (act === 'none') {}
+  if (!($('dbEd') && $('dbEd').open) && dropFresh()) renderDbAll();   // cancelled before anything was saved
+  if (act === 'goto') { dbOpenRows.add(id); renderDbAll(); const tr = document.querySelector(`#sh-table tr.cyc[data-id="${CSS.escape(id)}"]`); if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('new'); } }
 });
 
 /* ---- End & export / Save to the Database: camera cycles go straight into the database file ---- */
