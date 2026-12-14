@@ -213,6 +213,34 @@ table.db tr.cyc{cursor:pointer}table.db tr.cyc:hover td{background:rgba(255,213,
 table.db tr.cyc.open td{background:rgba(255,213,79,.14)}
 table.db .more{color:var(--gold2);font-family:"Segoe UI",sans-serif;font-weight:700;margin-left:6px}
 table.db tr.detail td{background:var(--panel)}
+/* ---- fixing a row (Chase 12/14): edit, swap, remove, undo, put back ---- */
+.cact{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:4px 4px 10px}
+.cact .btn{padding:8px 14px;font-size:.95rem}
+.cact .btn.danger{color:var(--bad);border-color:var(--bad)}
+.cwhen{margin:2px 4px 6px;font-weight:700}
+.cflag{display:inline-block;margin:2px 0 0 6px;padding:2px 9px;border-radius:9px;font-size:.76rem;font-weight:800;background:var(--gold);color:#0d2b5c;cursor:pointer;white-space:nowrap;border:0;font-family:inherit}
+.cflag.ov{background:var(--red);color:#fff}
+.cwarn{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin:4px 4px 8px;padding:8px 12px;border-radius:10px;border:2px solid var(--red);font-size:.92rem}
+.cwarn.flip{border-color:var(--gold)}
+.cwarn .btn{padding:6px 12px;font-size:.9rem}
+.cedits{margin:2px 4px 8px;font-size:.86rem;color:var(--muted)}
+.cwhen,.cwarn,.cact,.cedits{position:sticky;left:4px;max-width:min(820px,calc(100vw - 80px));box-sizing:border-box}
+.rmbox{margin:0 0 10px;padding:10px 12px;border:2px solid var(--line);border-radius:10px;background:var(--panel)}
+.rmrow{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+.rmrow:last-child{border-bottom:0}
+.rmrow .btn{padding:6px 12px;font-size:.9rem}
+.toast .tundo{margin-left:12px;background:var(--navy);color:#fff;border:0;border-radius:8px;padding:6px 12px;font-weight:800;cursor:pointer;font-family:inherit}
+dialog#dbEd{border:2px solid var(--gold);border-radius:14px;background:var(--deep);color:var(--text);padding:18px 20px;width:min(560px,calc(100% - 30px));box-shadow:0 10px 40px rgba(0,0,0,.35)}
+dialog#dbEd::backdrop{background:rgba(0,0,0,.45)}
+html:has(dialog#dbEd[open]){overflow:hidden}
+.dbed h3{margin:0 0 2px;color:var(--gold2)}
+.dbedg{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin:14px 0}
+.dbedg label{display:flex;flex-direction:column;gap:4px;font-weight:700;font-size:.9rem}
+.dbedg label.wide{grid-column:1/-1}
+.dbedg input,.dbedg select{font:inherit;font-size:1.02rem;padding:9px 10px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--text)}
+.dbedg input:focus,.dbedg select:focus{outline:none;border-color:var(--gold)}
+.dbswap{grid-column:1/-1;justify-self:start;margin-top:-4px}
+.dbedf{display:flex;gap:10px;justify-content:flex-end}
 table.click tbody tr{cursor:pointer}table.click tbody tr:hover td{background:rgba(255,213,79,.12)}
 .dashgrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:16px;margin-top:12px}
 @media(max-width:1100px){.dashgrid{grid-template-columns:1fr}}
@@ -634,7 +662,8 @@ function records(){
   const cut = dt === 'aug1' ? (window.__hitRuleTs ? window.__hitRuleTs() : new Date(2026, 7, 1).getTime()) : dt ? Date.now() - Number(dt) * 864e5 : 0;
   const saved = DBF.data ? DBF.data.cycles : [];
   const savedIds = new Set(saved.map(c => c.id)), savedFps = new Set(saved.map(fpOf));
-  const notSaved = b => !(b.cycleId && savedIds.has(b.cycleId)) && !savedFps.has(fpOf(b));
+  const gone = rmGone();
+  const notSaved = b => !isRemoved(b, gone) && !(b.cycleId && savedIds.has(b.cycleId)) && !savedFps.has(fpOf(b));
   const live = a.state.buckets.filter(b => b.sealed && !b.isDraft && notSaved(b)).concat(extraBuckets, saved.map(c => Object.assign({ _id: c.id, _src: c.src }, c))).map(b => {
     let row = null; try { row = a.buildExportRow(b); } catch (e) {}
     const process = (b.header && b.header.process) || '', stream = a.bucketStream(b) || b.stream || '';
@@ -668,10 +697,18 @@ const HIST_KEYS = ['excelHistory', 'excelHistoryRemoved', 'leftOut', 'importGuar
 // Save: first fold in anything another laptop saved since we read the file (nothing is ever dropped), then write it all.
 async function writeDbFile(){
   if (!DBF.handle || !DBF.data) return false;
-  try { const disk = await readDbFile(DBF.handle); if (disk) { const have = new Set(DBF.data.cycles.map(c => c.id)); disk.cycles.forEach(c => { if (!have.has(c.id)) DBF.data.cycles.push(c); });
+  try { const disk = await readDbFile(DBF.handle); if (disk) {
+      // Removed rows (Chase 12/14): per row the newest action wins - removed, or put back.
+      const rm = new Map((DBF.data.removed || []).map(x => [x.id, x]));
+      (disk.removed || []).forEach(x => { const m = rm.get(x.id); if (!m || (x.at || '') > (m.at || '')) rm.set(x.id, x); });
+      if (rm.size) DBF.data.removed = [...rm.values()];
+      // Same cycle in both: the copy fixed most recently on the Database tab wins.
+      const have = new Map(DBF.data.cycles.map((c, i) => [c.id, i]));
+      disk.cycles.forEach(c => { const i = have.get(c.id); if (i == null) DBF.data.cycles.push(c); else if ((c.editedAt || '') > (DBF.data.cycles[i].editedAt || '')) DBF.data.cycles[i] = c; });
       // The Excel history (rebuilt rows, removed duplicates, what was left out on purpose, the import guard) is only ever changed
       // outside the app, so the newer copy on disk always wins over the one held in memory.
       if ((disk.historyRev || 0) >= (DBF.data.historyRev || 0)) HIST_KEYS.forEach(k => { if (disk[k] !== undefined) DBF.data[k] = disk[k]; }); } } catch (e) {}
+  { const g = rmGone(); if (g.size) DBF.data.cycles = DBF.data.cycles.filter(c => !g.has('id:' + c.id)); }   // a removed row never goes back in
   DBF.data.updated = new Date().toISOString();
   const w = await DBF.handle.createWritable(); await w.write(JSON.stringify(DBF.data)); await w.close();
   DBF.savedAt = Date.now(); histCache = null;
@@ -750,13 +787,13 @@ function storeCycle(b, src, from){
 // Cycles finished on THIS laptop's Time Study tab go into the file by themselves.
 async function saveLiveToDb(){
   const a = app(); if (!a || !a.state || !DBF.data || DBF.busy) return;
-  const ids = new Set(DBF.data.cycles.map(c => c.id)), fps = new Set(DBF.data.cycles.map(fpOf));
+  const ids = new Set(DBF.data.cycles.map(c => c.id)), fps = new Set(DBF.data.cycles.map(fpOf)), gone = rmGone();
   let named = false, added = 0;
   a.state.buckets.filter(b => b.sealed && !b.isDraft && b.header && b.header.process && (b.elements || []).length).forEach(b => {
     if (typeof a.w.ensureCycleId === 'function' && a.w.ensureCycleId(b)) named = true;
-    if (!b.cycleId) return;
+    if (!b.cycleId || isRemoved(b, gone)) return;
     const k = DBF.data.cycles.findIndex(c => c.id === b.cycleId);
-    if (k >= 0) { if (DBF.data.cycles[k].src === 'ts' && contentOf(DBF.data.cycles[k]) !== contentOf(b)) { DBF.data.cycles[k] = Object.assign(storeCycle(b, 'ts', 'Time Study tab on this computer'), { stream: a.bucketStream(b) || b.stream || '', updatedAt: new Date().toISOString() }); added++; } return; }
+    if (k >= 0) { if (DBF.data.cycles[k].src === 'ts' && !DBF.data.cycles[k].editedAt && contentOf(DBF.data.cycles[k]) !== contentOf(b)) { DBF.data.cycles[k] = Object.assign(storeCycle(b, 'ts', 'Time Study tab on this computer'), { stream: a.bucketStream(b) || b.stream || '', updatedAt: new Date().toISOString() }); added++; } return; }
     if (fps.has(fpOf({ plant: b.plant, header: b.header, startTs: b.startTs }))) return;
     const st = a.bucketStream(b) || b.stream || '';
     DBF.data.cycles.push(Object.assign(storeCycle(b, 'ts', 'Time Study tab on this computer'), { stream: st })); ids.add(b.cycleId); added++;
@@ -867,9 +904,10 @@ async function importFiles(files){
       list.forEach(b => {
         if (b.bad) { res.problems.push(`${f.name}: ${b.bad}`); return; }
         if (!b.stream || !b.header.process) { res.noStream++; res.problems.push(`${f.name}: a cycle with process "${b.header.process}" didn't match any department, so it was skipped`); return; }
+        if (isRemoved(b)) { res.leftOut++; return; }   // removed on the Database tab: put it back from "Removed rows" if wanted
         const k = DBF.data.cycles.findIndex(c => c.id === b.cycleId || fpOf(c) === fpOf(b));
         if (k >= 0) {
-          if (contentOf(DBF.data.cycles[k]) === contentOf(b)) { res.have++; return; }
+          if (DBF.data.cycles[k].editedAt || contentOf(DBF.data.cycles[k]) === contentOf(b)) { res.have++; return; }
           const keepId = DBF.data.cycles[k].id; DBF.data.cycles[k] = Object.assign(storeCycle(b, b.src, f.name), { id: keepId, updatedAt: new Date().toISOString() }); res.updated++; return;
         }
         const gd = (DBF.data.importGuard || {})[fpOf(b)];   // already in as a rebuilt Excel row, or left out on purpose (test, piece, timed twice)
@@ -970,10 +1008,16 @@ function renderSheet(rows, proc, plant, stream, a){
   let cols = []; try { cols = a.getColumnsForProcess(procForTab(proc, stream, a), plant, stream); } catch (e) {}
   rows = rows.slice().sort((x, y) => y.ts - x.ts);
   const q = pendingSearch; pendingSearch = '';
-  return `<div class="toolbar" style="margin:10px 0"><input id="sh-q" class="search" type="search" placeholder="Search this tab: part #, frame, operator, notes…" value="${esc(q)}"><span class="note" id="sh-n"></span></div>
+  const ov = overlapMap(rows), rmHere = rmList().filter(x => x.gone && x.cycle && x.cycle.plant === plant && (a.bucketStream(x.cycle) || x.cycle.stream) === stream && tabOf((x.cycle.header || {}).process || '', stream, a) === proc);
+  const flags = r => (looksFlipped(r, a) ? `<button class="cflag" type="button" data-act="swap" data-id="${esc(r.id)}" title="Frame # and Width look swapped - tap to swap them">⚠ Flipped? ⇄</button>` : '') +
+    (ov.has(r.id) ? `<span class="cflag ov" title="Covers the same time as another cycle - probably saved twice">⚠ Saved twice?</span>` : '');
+  return `<div class="toolbar" style="margin:10px 0"><input id="sh-q" class="search" type="search" placeholder="Search this tab: part #, frame, operator, notes…" value="${esc(q)}"><span class="note" id="sh-n"></span>` +
+    (rmHere.length ? ` <button class="linkbtn" type="button" data-act="showrm">🗑 Removed rows (${rmHere.length})</button>` : '') + `</div>` +
+    (rmHere.length && dbShowRm ? `<div class="rmbox"><div class="note" style="margin-bottom:4px">Rows removed from this tab. Put one back if it was removed by mistake.</div>` + rmHere.map(x => { const c = x.cycle, h = c.header || {};
+      return `<div class="rmrow"><b>${esc(fmtWhen(c.startTs))}</b><span>${esc([h.partNumber, h.frameNumber, h.frameWidth].filter(v => String(v || '').trim()).join(' · ') || '—')}</span><span>${esc(h.operator || '')}</span><span class="note">removed ${esc(fmtWhen(Date.parse(x.at)))}</span><button class="btn ghost" type="button" data-act="restore" data-id="${esc(x.id)}">↶ Put back</button></div>`; }).join('') + `</div>` : '') + `
     <div class="dbwrap tall"><table class="db" id="sh-table"><thead><tr>${cols.map(c => `<th>${esc(c[0])}</th>`).join('')}<th>Cycle ID</th></tr></thead><tbody>` +
-    rows.map(r => `<tr class="cyc" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}">${cols.map(c => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? 'EXCEL' : 'TS'}</span> ${esc(r.id)} <span class="more">▸ elements</span></td></tr>` +
-      `<tr class="detail" data-for="${esc(r.id)}" style="display:none"><td colspan="${cols.length + 1}">${cycleDetail(r)}</td></tr>`).join('') +
+    rows.map(r => `<tr class="cyc${dbOpenRows.has(r.id) ? ' open' : ''}" data-id="${esc(r.id)}" data-s="${esc((r.key + ' ' + r.operator + ' ' + (r.row && r.row.notes || '') + ' ' + r.id).toLowerCase())}">${cols.map((c, ci) => { let v = ''; try { v = c[1](r.row); } catch (e) {} return `<td>${cellFmt(c[0], v)}${ci === 0 ? flags(r) : ''}</td>`; }).join('')}<td class="cid"><span class="src ${r.src}">${r.src === 'cam' ? 'CAM' : r.src === 'xl' ? 'EXCEL' : 'TS'}</span> ${esc(r.id)} <span class="more">▸ elements</span></td></tr>` +
+      `<tr class="detail" data-for="${esc(r.id)}" style="display:${dbOpenRows.has(r.id) ? '' : 'none'}"><td colspan="${cols.length + 1}">${cycleActions(r, ov.get(r.id))}${cycleDetail(r)}</td></tr>`).join('') +
     `</tbody></table></div>` + (rows.length ? '' : `<p class="note">No cycles on this tab yet. Time ${esc(proc)} on the Time Study tab and it lands here.</p>`);
 }
 // From the app's Log: the element-by-element breakdown of one cycle (what the Excel row can't show).
@@ -1021,9 +1065,11 @@ function wireSheet(){
   const run = () => { const v = q.value.trim().toLowerCase(); let n = 0;
     $('sh-table').querySelectorAll('tbody tr.cyc').forEach(tr => { const ok = !v || tr.dataset.s.includes(v); tr.style.display = ok ? '' : 'none';
       const d = tr.nextElementSibling; if (!ok && d) d.style.display = 'none'; if (ok) n++; });
-    $('sh-n').textContent = `${n} row${n !== 1 ? 's' : ''} · click a row to see its elements`; };
+    $('sh-n').textContent = `${n} row${n !== 1 ? 's' : ''} · click a row to see its elements or fix it`; };
   q.oninput = run; run();
-  $('sh-table').querySelectorAll('tbody tr.cyc').forEach(tr => tr.onclick = () => { const d = tr.nextElementSibling; const open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open); });
+  $('sh-table').querySelectorAll('tbody tr.cyc').forEach(tr => tr.onclick = ev => { if (ev.target.closest('[data-act]')) return;
+    const d = tr.nextElementSibling; const open = d.style.display === 'none'; d.style.display = open ? '' : 'none'; tr.classList.toggle('open', open);
+    if (open) dbOpenRows.add(tr.dataset.id); else dbOpenRows.delete(tr.dataset.id); });
 }
 // From the app's NVA Pareto: where the non-value-added time goes across every tab of this database.
 function paretoHtml(rows, a){
@@ -1441,6 +1487,158 @@ function vrCloseSession(){
   $('vr-review').hidden = true; $('vr-hub').hidden = false; vrRender();
 }
 
+/* ================= FIXING A ROW (Chase 12/14) =================
+   Open a row on a Database tab: ✎ Edit details, ⇄ Swap Frame # / Width, 🗑 Remove (↶ Undo right after, "Removed rows" to put
+   one back any time). Rows that look flipped, or that cover the same time as another cycle (saved twice), get a flag.
+   Every fix is stamped on the cycle (editedAt + edits[]) and wins over older copies - the laptop that timed it, another open
+   copy of the app, re-importing the same file - and a removed row stays out (DBF.data.removed). */
+const dbOpenRows = new Set();
+let dbShowRm = false, dbUndo = null, dbEditId = null;
+function rmList(){ if (!DBF.data) return []; if (!Array.isArray(DBF.data.removed)) DBF.data.removed = []; return DBF.data.removed; }
+function rmGone(){ const g = new Set(); rmList().forEach(x => { if (x.gone) { g.add('id:' + x.id); if (x.fp) g.add('fp:' + x.fp); } }); return g; }
+function isRemoved(c, g){ g = g || rmGone(); if (!g.size) return false; const id = c.cycleId || c._id || c.id; return (id && g.has('id:' + id)) || g.has('fp:' + fpOf(c)); }
+const dbCycle = id => DBF.data ? DBF.data.cycles.find(c => c.id === id) : null;
+const fmtWhen = ms => ms ? new Date(ms).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+const fmtTime = ms => ms ? new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '';
+const HDR_LABEL = { partNumber: 'Part #', frameNumber: 'Frame #', frameWidth: 'Width', operator: 'Operator', numObservations: '# of Obs', toothType: 'Tooth Type',
+  numTeeth: '# of Teeth', earType: 'Ear Type', quantity: 'Quantity', notes: 'Notes', process: 'Process' };
+function cycRange(b){ const els = b.elements || [], s = b.startTs || 0; let e = Math.max(s, ...els.map(x => x.endTs || 0));
+  if (e <= s) e = s + els.reduce((t, x) => t + (x.durationSec || 0), 0) * 1000; return [s, e]; }
+// Two timed cycles on the same tab covering mostly the same stretch of the day = the same bucket saved twice.
+function overlapMap(rows){
+  const m = new Map(), t = rows.filter(r => r.src !== 'xl').map(r => ({ r, g: cycRange(r.b) }));
+  for (let i = 0; i < t.length; i++) for (let j = i + 1; j < t.length; j++) {
+    const [a0, a1] = t[i].g, [b0, b1] = t[j].g, o = Math.min(a1, b1) - Math.max(a0, b0), shorter = Math.min(a1 - a0, b1 - b0);
+    if (shorter > 0 && o > shorter * 0.5) { [[i, j], [j, i]].forEach(([x, y]) => { if (!m.has(t[x].r.id)) m.set(t[x].r.id, []); m.get(t[x].r.id).push(t[y].r); }); }
+  }
+  return m;
+}
+// Frame # is a plain number and the Width has letters in it (36 / 120X2 instead of 120X2 / 36).
+function looksFlipped(r, a){
+  if (r.src === 'xl' || a.isPart(r.stream) || a.isQty(r.stream)) return false;
+  const h = r.b.header || {}, f = String(h.frameNumber || '').trim(), w = String(h.frameWidth || '').trim();
+  return /^\d+(\.\d+)?$/.test(f) && /\d/.test(w) && /[A-Za-z]/.test(w.replace(/(in|inch|inches)$/i, ''));
+}
+function cycleActions(r, ov){
+  const [s, e] = cycRange(r.b);
+  const when = r.src === 'xl' ? '' : `<div class="cwhen">🕒 ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>`;
+  if (r.src === 'xl') return `<div class="cact note">From the Excel history (${esc(r.xl.file)}, tab "${esc(r.xl.tab)}") — fix this row in that workbook.</div>`;
+  const c = dbCycle(r.id);
+  if (!c) return when + `<div class="cact note">${DBF.data ? 'This cycle is not in the database file yet (it goes in by itself in a few seconds).' : 'Connect the database file (top of this tab) to edit or remove rows.'}</div>`;
+  const a = app(), h = c.header || {}, frameKeyed = !a.isPart(r.stream) && !a.isQty(r.stream);
+  let x = when;
+  if (looksFlipped(r, a)) x += `<div class="cwarn flip">⚠ <span><b>Frame # and Width look flipped</b> — Frame # is <b>${esc(h.frameNumber)}</b>, Width is <b>${esc(h.frameWidth)}</b>.</span><button class="btn" type="button" data-act="swap" data-id="${esc(r.id)}">⇄ Swap them</button></div>`;
+  (ov || []).forEach(o => { const [os, oe] = cycRange(o.b);
+    x += `<div class="cwarn">⚠ <span><b>Covers the same time as another cycle</b> (${esc(fmtWhen(os))} → ${esc(fmtTime(oe))}${o.cycle != null ? ', ' + o.cycle.toFixed(2) + ' min' : ''}) — probably the same bucket saved twice. Remove the one you don't want.</span><button class="linkbtn" type="button" data-act="goto" data-id="${esc(o.id)}">show that one</button></div>`; });
+  x += `<div class="cact"><button class="btn" type="button" data-act="edit" data-id="${esc(r.id)}">✎ Edit details</button>` +
+    (frameKeyed ? `<button class="btn ghost" type="button" data-act="swap" data-id="${esc(r.id)}">⇄ Swap Frame # and Width</button>` : '') +
+    `<button class="btn ghost danger" type="button" data-act="remove" data-id="${esc(r.id)}">🗑 Remove from the Database</button></div>`;
+  if ((c.edits || []).length) x += `<div class="cedits">✎ Fixed here: ` + c.edits.slice(-4).map(ed => `${esc(fmtWhen(Date.parse(ed.at)))} — ${esc(ed.what)}`).join(' · ') + `</div>`;
+  return x;
+}
+let ttU;
+function toastUndo(msg){
+  const t = $('toast'); t.innerHTML = esc(msg) + (dbUndo ? ' <button type="button" class="tundo">↶ Undo</button>' : '');
+  t.classList.add('show'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('show'), dbUndo ? 9000 : 3400);
+  const u = t.querySelector('.tundo'); if (u) u.onclick = ev => { ev.stopPropagation(); t.classList.remove('show'); runDbUndo(); };
+}
+async function dbCommit(msg){
+  DBF.busy = true;
+  try { await writeDbFile(); } catch (e) { toast('Saving the database file failed: ' + e.message); return false; } finally { DBF.busy = false; }
+  renderDbFile(); renderDbAll(); toastUndo(msg); return true;
+}
+function stampEdit(c, what){ const at = new Date().toISOString(); c.editedAt = at; c.updatedAt = at; (c.edits = c.edits || []).push({ at, what }); }
+// A cycle timed on this laptop: its Time Study copy gets the same fix, so both say the same thing.
+function syncLocalHeader(id, header){ const a = app(); if (!a || !a.state) return; const b = a.state.buckets.find(x => x.cycleId === id); if (!b) return;
+  b.header = JSON.parse(JSON.stringify(header)); try { a.w.saveState(); } catch (e) {} }
+function dbSetHeader(id, changes, why){
+  const c = dbCycle(id); if (!c) return;
+  const before = JSON.parse(JSON.stringify(c)), h = c.header = c.header || {}, diffs = [];
+  Object.entries(changes).forEach(([k, v]) => { v = String(v ?? '').trim(); const old = String(h[k] ?? '').trim();
+    if (v !== old) { diffs.push(`${HDR_LABEL[k] || k} ${old || '(blank)'} → ${v || '(blank)'}`); h[k] = v; } });
+  if (!diffs.length) { toast('Nothing changed.'); return; }
+  stampEdit(c, why || diffs.join(', '));
+  dbUndo = { kind: 'edit', id, before };
+  syncLocalHeader(id, h);
+  dbCommit('Saved: ' + (why || diffs.join(', ')) + '.');
+}
+function dbSwap(id){ const c = dbCycle(id); if (!c) return; const h = c.header || {};
+  dbSetHeader(id, { frameNumber: h.frameWidth, frameWidth: h.frameNumber }, `Swapped Frame # and Width (now ${String(h.frameWidth || '').trim() || '(blank)'} / ${String(h.frameNumber || '').trim() || '(blank)'})`); }
+function dbRemove(id){
+  const k = DBF.data ? DBF.data.cycles.findIndex(c => c.id === id) : -1; if (k < 0) return;
+  const c = DBF.data.cycles[k], list = rmList(), old = list.findIndex(x => x.id === id);
+  DBF.data.cycles.splice(k, 1);
+  if (old >= 0) list.splice(old, 1);
+  list.push({ id, fp: fpOf(c), at: new Date().toISOString(), gone: true, cycle: c });
+  dbUndo = { kind: 'remove', id }; dbOpenRows.delete(id);
+  dbCommit('Removed from the Database.');
+}
+function dbRestore(id){
+  const x = rmList().find(r => r.id === id); if (!x) return;
+  x.gone = false; x.at = new Date().toISOString();
+  if (!dbCycle(id) && x.cycle) DBF.data.cycles.push(x.cycle);
+  dbUndo = null; dbOpenRows.add(id);
+  dbCommit('Put back in the Database.');
+}
+function runDbUndo(){
+  const u = dbUndo; dbUndo = null; if (!u || !DBF.data) return;
+  if (u.kind === 'remove') return dbRestore(u.id);
+  const k = DBF.data.cycles.findIndex(c => c.id === u.id); if (k < 0) return;
+  const back = u.before; stampEdit(back, 'Undid the last change');   // newest wins, so the undo sticks everywhere too
+  DBF.data.cycles[k] = back; syncLocalHeader(u.id, back.header || {});
+  dbCommit('Undone.');
+}
+// ✎ Edit details: only the boxes this department's database has, already filled in. Enter saves.
+function openDbEdit(id){
+  const c = dbCycle(id), a = app(); if (!c || !a) return;
+  const stream = a.bucketStream(c) || c.stream || '', h = c.header || {}, tab = tabOf(h.process || '', stream, a);
+  let cols = []; try { cols = a.getColumnsForProcess(procForTab(tab, stream, a), c.plant, stream).map(x => x[0]); } catch (e) {}
+  const has = re => cols.some(n => re.test(n));
+  const f = [];
+  const box = (k, label, wide) => f.push(`<label${wide ? ' class="wide"' : ''}>${esc(label)}<input name="${k}" value="${esc(h[k] ?? '')}" autocomplete="off"></label>`);
+  if (a.isPart(stream) || a.isDual(stream) || a.isQty(stream)) box('partNumber', 'Part #', !(a.isDual(stream)));
+  if (!a.isPart(stream) && !a.isQty(stream)) { box('frameNumber', 'Frame #'); box('frameWidth', 'Frame Width');
+    f.push(`<button type="button" class="btn ghost dbswap" id="dbEdSwap">⇄ Swap Frame # and Width</button>`); }
+  if (a.isQty(stream)) box('quantity', 'Quantity');
+  box('operator', 'Operator');
+  if (has(/obs/i)) box('numObservations', '# of Obs');
+  if (has(/tooth type/i)) box('toothType', 'Tooth Type');
+  if (has(/# of teeth/i)) box('numTeeth', '# of Teeth');
+  if (has(/ear type/i)) box('earType', 'Ear Type');
+  const tabs = tabsFor(stream, a);
+  if (tabs.length > 1) f.push(`<label class="wide">Tab (process)<select name="__tab">${tabs.map(t => `<option${t === tab ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>`);
+  box('notes', 'Notes', true);
+  let d = $('dbEd');
+  if (!d) { d = document.createElement('dialog'); d.id = 'dbEd'; document.body.appendChild(d); }
+  const [s, e] = cycRange(c);
+  d.innerHTML = `<form method="dialog" class="dbed"><h3>✎ Edit details</h3><div class="note">${esc(c.plant)} · ${esc(stream)} · ${esc(tab)} · ${esc(fmtWhen(s))} → ${esc(fmtTime(e))}</div>
+    <div class="dbedg">${f.join('')}</div>
+    <div class="dbedf"><button type="button" class="btn ghost" id="dbEdNo">Cancel</button><button type="submit" class="btn" value="ok">Save</button></div></form>`;
+  dbEditId = id;
+  $('dbEdNo').onclick = () => d.close('');
+  const sw = $('dbEdSwap'); if (sw) sw.onclick = () => { const fn = d.querySelector('[name=frameNumber]'), fw = d.querySelector('[name=frameWidth]'); [fn.value, fw.value] = [fw.value, fn.value]; fn.focus(); };
+  d.onclose = () => { if (d.returnValue !== 'ok' || dbEditId !== id) return; d.returnValue = '';
+    const ch = {}; d.querySelectorAll('input[name]').forEach(i => ch[i.name] = i.value);
+    const ts = d.querySelector('select[name=__tab]'); if (ts && ts.value !== tab) ch.process = procForTab(ts.value, stream, a);
+    dbSetHeader(id, ch);
+    if (ch.process) { tabSel = ts.value; dbOpenRows.add(id); renderDbAll(); }
+  };
+  d.returnValue = ''; d.showModal();
+  const first = d.querySelector('input'); if (first) { first.focus(); first.select(); }
+}
+// One listener for every fix button on the Database tab (the tab redraws every few seconds).
+document.addEventListener('click', ev => {
+  const b = ev.target.closest('#v-db [data-act]'); if (!b) return;
+  ev.stopPropagation();
+  const id = b.dataset.id, act = b.dataset.act;
+  if (act === 'swap') dbSwap(id);
+  else if (act === 'remove') dbRemove(id);
+  else if (act === 'edit') openDbEdit(id);
+  else if (act === 'restore') dbRestore(id);
+  else if (act === 'showrm') { dbShowRm = !dbShowRm; renderDbAll(); }
+  else if (act === 'goto') { dbOpenRows.add(id); renderDbAll(); const tr = document.querySelector(`#sh-table tr.cyc[data-id="${CSS.escape(id)}"]`); if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('new'); } }
+});
+
 /* ---- End & export / Save to the Database: camera cycles go straight into the database file ---- */
 function vrSaveBuckets(bs, meta){
   if (!DBF.data) return { ok: false, msg: 'Connect the database file on the Database tab first, then save again.' };
@@ -1452,6 +1650,7 @@ function vrSaveBuckets(bs, meta){
     const els = (b.elements || []).map(e => { const s = e.ms != null ? e.ms : (e.t != null ? meta.base + e.t * 1000 : t);
       const o = { name: e.name, tier: e.tier, startTs: s, endTs: s + e.durationSec * 1000, durationSec: e.durationSec, note: e.note || '' }; t = o.endTs; return o; });
     const rec = storeCycle({ cycleId: id, plant: b.plant, stream: b.stream, header: b.header, startTs: b.startTs, observerName: b.observerName, elements: els }, 'cam', 'Video Review: ' + meta.sessionId);
+    rmList().forEach(x => { if (x.id === id && x.gone) { x.gone = false; x.at = new Date().toISOString(); } });
     const fp = fpOf(rec);
     DBF.data.cycles = DBF.data.cycles.filter(c => c.id === id || !(c.src === 'cam' && fpOf(c) === fp));   // the same bucket imported earlier from a camera export file
     const k = DBF.data.cycles.findIndex(c => c.id === id);
