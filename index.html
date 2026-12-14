@@ -977,7 +977,7 @@ function deptPath(stream, a){ // Custom Fab › Wheel Loader › GP Bucket
 function openDb(plant, stream, tab = 'dash', search = ''){
   dbSel = { plant, stream }; tabSel = tab; lookKey = ''; pendingSearch = search;
   const a = app(); if (a) { openFolders.add(plant); deptPath(stream, a).slice(0, -1).reduce((acc, f) => { const k = acc + '|' + f; openFolders.add(k); return k; }, plant); }
-  renderDbAll(); $('v-db').scrollTop = 0;
+  renderDbAll(); $('v-db').scrollTop = 0; $('tree').scrollTop = $('tree').scrollTop; document.querySelectorAll('#dbmain .dbwrap').forEach(w => { w.scrollTop = 0; });
 }
 let pendingSearch = '';
 
@@ -1211,19 +1211,34 @@ function hitHtml(recs, a){
 }
 
 /* ---- render + live refresh ---- */
+// A redraw must never throw you back to the top: remember every scroll box (page, sidebar, tables) and put them back after.
+function snapScroll(){
+  const boxes = [$('v-db'), $('tree'), ...document.querySelectorAll('#dbmain .dbwrap')].filter(Boolean);
+  const snap = boxes.map(el => [el, el.scrollTop, el.scrollLeft]);
+  const win = [window.scrollX, window.scrollY], idx = [...document.querySelectorAll('#dbmain .dbwrap')].map(el => [el.scrollTop, el.scrollLeft]);
+  return () => { [$('v-db'), $('tree')].forEach((el, i) => { if (el) { el.scrollTop = snap[i][1]; el.scrollLeft = snap[i][2]; } });
+    document.querySelectorAll('#dbmain .dbwrap').forEach((el, i) => { if (idx[i]) { el.scrollTop = idx[i][0]; el.scrollLeft = idx[i][1]; } });
+    if (window.scrollY !== win[1]) window.scrollTo(win[0], win[1]); };
+}
 function renderDbAll(){
   const a = app();
   if (!a || !a.state) { $('dbmain').innerHTML = '<div class="card"><p>The Time Study tab is still loading. Open it once, then come back.</p></div>'; return; }
   try { if (a.w.renderHome) a.w.renderHome(); } catch (e) {}   // the Time Study home's Hit List tile counts what the database holds
+  const restore = snapScroll();
   const recs = records();
   const ids = new Set(recs.map(r => r.id));
   const fresh = lastIds.size ? [...ids].filter(i => !lastIds.has(i)) : [];
   lastIds = ids;
   renderTree(recs, a);
   if (dbSel) renderDbView(recs, a); else renderLanding(recs, a);
+  restore();
   if (fresh.length && fresh.length < 20) toast(`${fresh.length} new cycle${fresh.length > 1 ? 's' : ''} from the Time Study tab, now in the database.`);
 }
-function refreshDb(){ const ae = document.activeElement; if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && $('v-db').contains(ae)) return; renderDbAll(); }   // never redraw under an open LOOK UP list or a box being typed in
+let lastDbSig = '';
+function dbSig(){ const a = app(); if (!a || !a.state) return ''; let recs; try { recs = records(); } catch (e) { return ''; }
+  return [recs.length, DBF.status, $('g-date').value, $('g-src').value, recs.map(r => r.id + '|' + r.cycle + '|' + r.key + '|' + r.operator + '|' + (r.b && r.b.leftOut ? 1 : 0)).join(';')].join('#'); }
+function refreshDb(){ const sg = dbSig(); if (sg && sg === lastDbSig) return; lastDbSig = sg;   // nothing changed: leave the screen alone (no redraw under your scrolling)
+  const ae = document.activeElement; if (ae && /^(INPUT|SELECT|TEXTAREA)$/.test(ae.tagName) && $('v-db').contains(ae)) return; renderDbAll(); }   // never redraw under an open LOOK UP list or a box being typed in
 ['g-date', 'g-src'].forEach(id => $(id).addEventListener('change', renderDbAll));
 
 /* ---- Import / Download (demo) ---- */
