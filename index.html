@@ -1544,6 +1544,17 @@ async function vrOpenSession(id){
   }
   window.__vrLast = { id, foot: VR.foot && VR.foot.name, footStatus: VR.footStatus, clipsFound, nClips: Object.keys(clips).length };
 }
+/* Is this session's review saved in the Database? (the review page asks for the last part of a linked pair) */
+function vrInDb(id){ const s = DBF.data && DBF.data.review && DBF.data.review.status && DBF.data.review.status[id]; return !!(s && s.inDb === true); }
+function vrDbCell(s){
+  const id = s.reviewKey || s.id, st = (DBF.data && DBF.data.review && DBF.data.review.status) || {}, x = st[id], p = vrProgress(s);
+  const when = t => new Date(t).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
+  if (x && x.inDb === true) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">${when(x.dbAt)}${x.dbN ? ' · ' + x.dbN + ' cycle' + (x.dbN !== 1 ? 's' : '') : ''}</span>`;
+  if (x && x.inDb === 'stale') return `<span style="color:var(--warn,#e6b020);font-weight:700">⚠ Changed since saved</span> <span class="note">${when(x.dbAt)}</span>`;
+  let g = null; try { g = (JSON.parse(localStorage.getItem('tag_gap_links') || '[]') || []).find(gr => gr.some(m => m.id === id)); } catch (e) {}
+  if (g && g[g.length - 1].id !== id && vrInDb(g[g.length - 1].id)) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">with ${esc(g[g.length - 1].label)}</span>`;
+  return p.saved ? `${p.saved} bucket${p.saved !== 1 ? 's' : ''} saved` : '<span class="note">not saved</span>';
+}
 function vrCloseSession(){
   vrReviewStatus();
   vrLocalToFile();
@@ -2006,10 +2017,10 @@ function vrRender(){
   gapS.forEach(s => { const k = s.plant + ' › ' + [...(s.groups || []), s.stream].join(' › '); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
   let list = '';
   [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0])).forEach(([k, ss]) => {
-    list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th style="text-align:right">Answered</th><th style="text-align:right">Buckets saved</th><th></th></tr></thead><tbody>` +
+    list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th style="text-align:right">Answered</th><th>In the Database</th><th></th></tr></thead><tbody>` +
       ss.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(s => { const p = vrProgress(s), full = p.total && p.done >= p.total;
         return `<tr data-open="${esc(s.id)}"><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc(s.process || '')}</td><td>${esc(s.duration || '')}</td>` +
-          `<td style="text-align:right;color:${full ? 'var(--good)' : 'inherit'};font-weight:700">${p.done} / ${p.total}</td><td style="text-align:right">${p.saved}</td><td style="text-align:right"><button class="btn" type="button">Open</button></td></tr>`; }).join('') +
+          `<td style="text-align:right;color:${full ? 'var(--good)' : 'inherit'};font-weight:700">${p.done} / ${p.total}</td><td>${vrDbCell(s)}</td><td style="text-align:right"><button class="btn" type="button">Open</button></td></tr>`; }).join('') +
       `</tbody></table></div></div>`;
   });
   if (!gapS.length) list = '<p class="note">No camera sessions found in that folder yet.</p>';
@@ -2031,10 +2042,12 @@ function vrReviewStatus(){
     const open = w.eval("cardList().filter(c => { const st = state[c.i] || {}; return !(st.verdict || (st.parts || []).length); }).length");
     const unsaved = w.eval("buildBuckets().filter(b => !b._deleted && !b._skip && !b._done && !b._carriedOut).length");
     const saved = w.eval("Object.keys(doneMap()).length");
+    const si = w.eval("(function(){ var s = savedInfo(); return s ? {at: s.at, same: s.same, n: s.n} : null; })()");
+    const inDb = si ? (si.same ? true : 'stale') : null, dbAt = si ? si.at : null, dbN = si ? si.n : 0;
     const r = vrReviewStore(); if (!r) return;
     const st = r.status = r.status || {}, old = st[VR.openId] || {};
-    if (old.open === open && old.unsaved === unsaved && old.saved === saved) return;
-    st[VR.openId] = { open, unsaved, saved, at: new Date().toISOString() };
+    if (old.open === open && old.unsaved === unsaved && old.saved === saved && old.inDb === inDb && old.dbAt === dbAt) return;
+    st[VR.openId] = { open, unsaved: inDb === true ? 0 : unsaved, saved, inDb, dbAt, dbN, at: new Date().toISOString() };
     clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(() => {}), 1500);
   } catch (e) {}
 }

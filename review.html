@@ -446,6 +446,8 @@ body:not(.show-gx) .gap.gx{display:none}
 .obsband.end{background:#ffd54f;color:#091d44}
 .gap.obs-start{border-left:6px solid #1f7a4d}
 .gap.obs-end{border-left:6px solid #e6b020}
+.savedban{margin-top:12px;padding:10px 14px;border:2px solid #2fae6e;border-radius:10px;background:rgba(47,174,110,.14);font-size:14px;line-height:1.6}
+.savedban.stale{border-color:#e6b020;background:rgba(230,176,32,.14)}
 .lstrip{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:0 0 8px}
 .lstrip .lspart{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:2px solid #5b6b8c;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;min-width:170px}
 .lstrip .lspart.me{border-color:#ffd54f;background:rgba(255,213,79,.16)}.lstrip .lspart:not(.me):hover{background:rgba(120,160,255,.15)}
@@ -1684,7 +1686,45 @@ function goTo(i){
   el.scrollIntoView({block:'start'});
 }
 
-function refresh(){
+/* "Is this in the Database?" (Chase 12/15): remembered when the cycles are saved, compared with what the cycles look like now. */
+function dbSig(){
+  const t = JSON.stringify(buildBuckets().filter(b=>!b._skip).map(b=>[Math.round(b._from), b.header, b.elements.map(e=>e.name + '|' + e.durationSec)]));
+  let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h);
+}
+function savedInfo(){
+  const x = exportPrefs().exported; if (!x) return null;
+  if (!x.full){   /* saved before this check existed (a full save, not End & export): trust it as it stands now */
+    if (Object.keys(doneMap()).length) return null;
+    x.full = true; x.n = (x.keys || []).length; x.sig = dbSig(); store();
+  }
+  return {at: x.at, n: x.n, same: x.sig === dbSig()};
+}
+let savedT = null;
+function drawSavedBan(){
+  clearTimeout(savedT); savedT = setTimeout(()=>{
+    const hero = document.querySelector('.hero'); if (!hero) return;
+    hero.querySelectorAll('.savedban').forEach(x=>x.remove());
+    const si = savedInfo(), when = si ? new Date(si.at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
+    let h = '', cls = 'savedban';
+    if (si && si.same) h = '\u2713 <b>In the Database</b> \u2014 ' + si.n + ' cycle' + (si.n === 1 ? '' : 's') + ' saved ' + when + '. Nothing has changed since.';
+    else if (si){ cls += ' stale'; h = '\u26a0 <b>Saved ' + when + ', but this review has changed since.</b> <button class="btn" onclick="openExport()">Save again to update the Database</button>'; }
+    else if (LINK && LINK.next && window.parent.vrInDb && window.parent.vrInDb(LINK.next.id)) h = '\u2713 <b>In the Database</b> \u2014 saved together with ' + LINK.next.label + ' (the last part).';
+    if (!h) return;
+    const d = document.createElement('div'); d.className = cls; d.innerHTML = h; hero.insertBefore(d, hero.querySelector('.linkban') || null);
+  }, 350);
+}
+function savedDialog(n, list){
+  let dlg = document.getElementById('savedDlg');
+  if (!dlg){ dlg = document.createElement('dialog'); dlg.id = 'savedDlg'; document.body.appendChild(dlg); }
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  dlg.innerHTML = '<div class="dlg"><h3 style="color:var(--low)">\u2713 Saved to the Database</h3><p class="sub"><b>' + n + ' cycle' + (n === 1 ? '' : 's') + '</b> went in:</p>' +
+    list.map(x=>'<div class="xnums" style="margin:3px 0">\u2022 ' + esc(x) + '</div>').join('') +
+    '<p class="sub" style="margin-top:10px">This page now shows a green \u201cIn the Database\u201d bar, and the session list marks it too. If you change anything here later, the bar turns amber and tells you to save again.</p>' +
+    '<div class="dlg-foot"><button class="btn ghost" onclick="document.getElementById(\'savedDlg\').close()">Keep reviewing</button> ' +
+    '<button class="btn" onclick="window.parent.vrCloseSession()">\u2190 Back to all sessions</button></div></div>';
+  dlg.showModal();
+}
+function refresh(){ drawSavedBan();
   if (typeof foldExported === 'function') foldExported();
   if (typeof markLast === 'function') markLast();
   let reviewed = 0;
@@ -3326,7 +3366,7 @@ function seedNotes(){
   state._notesSeeded = true;
   store();
 }
-window.addEventListener('load', ()=>{ seedNotes(); adoptHead(); writeCarry(); drawLinkBanner();
+window.addEventListener('load', ()=>{ seedNotes(); adoptHead(); writeCarry(); drawLinkBanner(); drawSavedBan();
   const o = document.getElementById('opTop'); if (o) o.value = exportPrefs().operator || ''; });
 
 
@@ -3731,6 +3771,7 @@ function runExport(){
   const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0)});
   if (!saved || !saved.ok){ exMsg((saved && saved.msg) || 'The cycles could not be saved.'); return; }
   exportPrefs().exported = {at: Date.now(), keys: keep.map(b=>Math.round(b._from))};
+  if (!only){ const x = exportPrefs().exported; x.full = true; x.n = keep.length; x.sig = dbSig(); }
   if (only){
     doneMap()[EX_ONLY] = {at: Date.now(), to: only.to};
     const f = exportPrefs().cycles[EX_ONLY];
@@ -3739,6 +3780,8 @@ function runExport(){
   store();
   EX_ONLY = null;
   document.getElementById('expDlg').close();
+  drawSavedBan();
+  if (!only) savedDialog(keep.length, keep.map(b=>[b.header.partNumber || b.header.frameNumber || 'no part #', b.header.frameWidth && b.header.frameNumber ? b.header.frameWidth + '\u2033 ' + b.header.frameNumber : '', fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)), fmtDur(b.elements.filter(e=>e.name !== STUDY_PAUSE).reduce((s, e)=>s + e.durationSec, 0))].filter(Boolean).join(' \u00b7 ')));
   if (only){
     refresh(); setTimeout(jumpNextUnreviewed, 60);
     if (typeof tagGap !== 'undefined' && tagGap && document.getElementById('vidDlg').open) tagDraw();   // show the locked, exported part right away
