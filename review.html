@@ -2916,7 +2916,11 @@ function xStatus(k){
 function exportPrefs(){ const x = state._export = state._export || {}; x.reviewer = x.reviewer || ''; x.cycles = x.cycles || {}; return x; }
 // Operator for the whole video, typed at the top. A bucket's own Operator box in Export wins over it.
 function setOperator(v){ exportPrefs().operator = v; store(); writeCarry(); }
-function opOf(f){ return String((f && f.op) || exportPrefs().operator || '').trim(); }
+function opOf(f){
+  const top = exportPrefs().operator;
+  if (f && f.adopted && !f.opSet && top) return String(top).trim();   /* copied from the earlier part's page: the name typed at the top wins (Chase 12/15) */
+  return String((f && f.op) || top || '').trim();
+}
 
 function buildBuckets(){
   const prefs = exportPrefs(), segs = cycleSegments(), els = timelineElements();
@@ -3046,7 +3050,8 @@ function adoptHead(){
   if (!live.length) return;
   const p = exportPrefs(), k = Math.round(live[0]._from), f = p.cycles[k] = p.cycles[k] || {};
   if (f.adopted === c.saved) return;
-  HEAD.forEach(x=>{ if (c.head[x] && !String(f[x] || '').trim()) f[x] = c.head[x]; });
+  HEAD.forEach(x=>{ if (x !== 'op' && c.head[x] && !String(f[x] || '').trim()) f[x] = c.head[x]; });
+  if (c.head.op && !String(p.operator || '').trim()) p.operator = c.head.op;   /* the operator is the video's, set once at the top */
   f.adopted = c.saved;
   store();
 }
@@ -3257,7 +3262,22 @@ function openDetails(i){
   const seg = segs.find(s=>mid >= s.from - 0.01 && mid < s.to) || segs[0];
   bdOpen(Math.round(seg.from));
 }
-function bdOpen(k){ bdK = k; bdDraw(); const d = document.getElementById('bdDlg'); if (!d.open) d.showModal(); }
+function bdOpen(k, pick){
+  bdK = k; bdDraw(); const d = document.getElementById('bdDlg');
+  if (!d._wired){ d._wired = true; d.addEventListener('close', ()=>{ if (document.getElementById('expDlg').open) openExport(); }); }   /* back on the Save screen: show what was filled */
+  if (!d.open) d.showModal(); if (pick) bdTogglePick();
+}
+/* One part on the day's list and the bucket has no Part # / Frame # yet: fill it in (the 60 330 on 11/24-25) and say so. */
+function dayAutoFill(k){
+  const f = (exportPrefs().cycles[k] = exportPrefs().cycles[k] || {});
+  if (hasKey(f) || f.nokey || f.autoDay || f.pn || f.fn) return;
+  const c = bdCandidates().filter(o=>o.src.has('from the camera data') && !o.guess);
+  if (c.length !== 1 || !c[0].pn) return;
+  const layout = tsLayout(), o = c[0]; f.pn = o.pn.toUpperCase();
+  if (layout === 'dual' || layout === 'frame'){ if (o.frame) f.fn = o.frame.toUpperCase(); if (o.width) f.fw = String(o.width); }
+  if ((layout === 'frame' || layout === 'dual') && !o.unconf){ if (o.teeth) f.nt = String(o.teeth); if (o.tooth) f.tt = String(o.tooth).toUpperCase(); }
+  f.autoDay = true; store();
+}
 function bdStep(n){ const segs = bdSegs(), at = segs.findIndex(s=>Math.round(s.from) === bdK), to = segs[Math.max(0, Math.min(segs.length - 1, at + n))]; if (to) bdOpen(Math.round(to.from)); }
 function bdSet(f, v, up){ if (up) v = v.toUpperCase(); setPref(bdK, f, v); bdStatus(); }
 function bdStatus(){
@@ -3282,7 +3302,7 @@ function bdDraw(){
       (hasTeeth ? fld('tt', 'Tooth Type', f.tt, true) + fld('nt', '# of Teeth', f.nt) : '') +
       (/ear/i.test(proc) && layout === 'frame' ? fld('et', 'Ear Type', f.et) : '') +
       (layout === 'qty' ? fld('qty', 'Quantity', f.qty) : '') +
-      fld('op', 'Operator', f.op || exportPrefs().operator) + '</div>' +
+      fld('op', 'Operator', opOf(f)) + '</div>' +
     '<div class="bdstat" id="bdStat"></div>';
   bdStatus();
 }
@@ -3291,7 +3311,8 @@ function bdDraw(){
 function bdCandidates(){
   const out = [], M = SESSION_META, seen = new Map();
   const add = (o, src, guess) => {
-    const dc = decodePN(o.pn); o = Object.assign({}, o); if (!o.frame && dc.frame) o.frame = dc.frame; if (!o.width && dc.width) o.width = dc.width;
+    const dc = decodePN(o.pn); o = Object.assign({}, o); if (!o.frame && dc.frame) o.frame = dc.frame;
+    if (o.teeth && dc.teeth === String(o.teeth) && !/work order|paperwork|photo|counted/i.test(String(o.note || ''))) o.unconf = true;   /* read off the part #, not counted */ if (!o.width && dc.width) o.width = dc.width;
     if (!o.teeth && dc.teeth) o.teeth = dc.teeth; if (!o.tooth && dc.tooth) o.tooth = dc.tooth;
     const key = o.pn ? 'p:' + String(o.pn).toUpperCase().replace(/[^A-Z0-9]/g, '') : 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
     if (!o.pn && !o.frame) return; const fk = 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
@@ -3300,7 +3321,7 @@ function bdCandidates(){
     o.src = new Set([src]); o.guess = guess === true; seen.set(key, o); out.push(o);
   };
   const det = D.details && ((D.details.day_part_numbers_detail && D.details.day_part_numbers_detail.length ? D.details.day_part_numbers_detail : null) || D.details.day_part_numbers || D.details.part_numbers) || [];
-  det.forEach(x=>add(typeof x === 'string' ? {pn: x} : {pn: x.pn || x.part || '', frame: x.frame, width: x.width, teeth: x.teeth || x.numTeeth, tooth: x.tooth || x.toothType, note: x.note || x.source}, 'from the camera data', typeof x === 'object' ? x.guess === true : undefined));
+  det.forEach(x=>add(typeof x === 'string' ? {pn: x} : {pn: x.pn || x.part || '', frame: x.frame, width: x.width, teeth: x.teeth || x.numTeeth, tooth: x.tooth || x.toothType, note: x.note || x.source, unconf: !!(x.numTeeth_decoded_not_confirmed || x.toothType_decoded_not_confirmed)}, 'from the camera data', typeof x === 'object' ? x.guess === true : undefined));
   try { const HL = TSW.eval('HIT_LIST'); ((HL || {})[M.plant] || []).filter(x=>x.home === M.stream).forEach(x=>add({pn: x.partNumber || x.pn, frame: x.frame, width: x.width}, 'hit list')); } catch (e) {}
   try { const db = window.parent.DBF && window.parent.DBF.data; if (db) db.cycles.filter(c=>c.plant === M.plant && (c.stream === M.stream || window.parent.app && window.parent.app().bucketStream(c) === M.stream)).forEach(c=>{
       const h = c.header || {}; add({pn: h.partNumber, frame: h.frameNumber, width: h.frameWidth, teeth: h.numTeeth, tooth: h.toothType}, 'in the Database'); }); } catch (e) {}
@@ -3316,21 +3337,21 @@ function bdTogglePick(){
   bdList = bdCandidates(); const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
   box.innerHTML = '<h5>Pick one \u2014 it fills this bucket\u2019s boxes</h5>' + (bdList.length ? bdList.map((o, n)=>
     '<button onclick="bdPick(' + n + ')"><b>' + esc(o.pn || (o.width ? o.width + '\u2033 ' : '') + o.frame) + '</b><span>' +
-    [o.width && o.frame ? o.width + '\u2033 \u00b7 ' + o.frame : '', o.teeth ? o.teeth + ' teeth' + (o.tooth ? ' ' + o.tooth : '') : '', o.note && String(o.note).length > 70 ? String(o.note).slice(0, 68) + '\u2026' : o.note].filter(Boolean).map(esc).join(' \u00b7 ') + '</span>' +
+    [o.width && o.frame ? o.width + '\u2033 \u00b7 ' + o.frame : '', o.teeth ? o.teeth + ' teeth' + (o.tooth ? ' ' + o.tooth : '') + (o.unconf ? ' (from the part #, not confirmed)' : '') : '', o.note && String(o.note).length > 70 ? String(o.note).slice(0, 68) + '\u2026' : o.note].filter(Boolean).map(esc).join(' \u00b7 ') + '</span>' +
     [...o.src].map(s=>'<em>' + esc(s) + '</em>').join('') + (o.guess ? '<em style="background:#ffe9b0;color:#6a4500">best guess \u2014 check</em>' : '') + '</button>').join('') : '<div class="hint">No part numbers listed for this day yet. Type one in the boxes below \u2014 it will show up here next time.</div>');
   box.style.display = '';
 }
 function bdPick(n){
   const o = bdList[n]; if (!o) return; const set = (f, v)=>{ if (v != null && v !== '') setPref(bdK, f, String(v).toUpperCase()); };
   const layout = tsLayout(); set('pn', o.pn); if (layout === 'dual' || layout === 'frame'){ set('fn', o.frame); set('fw', o.width); }
-  if (layout === 'frame' || layout === 'dual'){ set('nt', o.teeth); set('tt', o.tooth); }
+  if ((layout === 'frame' || layout === 'dual') && !o.unconf){ set('nt', o.teeth); set('tt', o.tooth); }   /* teeth read off a part number aren't paperwork: leave them to Chase */
   bdDraw();
 }
 
 function setPref(k, field, v){
   const prefs = exportPrefs();
   if (k === null) prefs.reviewer = v;
-  else (prefs.cycles[k] = prefs.cycles[k] || {})[field] = v;
+  else { const f = prefs.cycles[k] = prefs.cycles[k] || {}; f[field] = v; if (field === 'op') f.opSet = true; }
   store();
 }
 function openExport(){
@@ -3358,7 +3379,9 @@ function openExport(){
   else h += '<p class="sub" style="margin-top:-6px">' + (buckets.length > 1 ? 'Each <b>\u25A0 End cycle</b> mark starts a new cycle. ' : 'One cycle \u2014 press <b>\u25A0 End cycle here</b> on a gap to split it. ') +
     'Cycles left without a <b>Part # or Frame #</b> stay out of the file unless you tick \u201cno part #\u201d.</p>';
   buckets.forEach((b, n)=>{
-    const k = Math.round(b._from), f = prefs.cycles[k] || {};
+    const k = Math.round(b._from);
+    if (!b._discard && !b._done && !b._carriedOut) dayAutoFill(k);
+    const f = prefs.cycles[k] || {};
     n = all.filter(x=>!x._discard).indexOf(b);
     if (b._discard){
       if (!only) h += '<div class="xcyc" style="opacity:.6"><h4>Not a bucket<span>' + fmtClock(b._from) + ' → ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
@@ -3379,13 +3402,16 @@ function openExport(){
     const sum = t => b.elements.filter(e=>e.tier === t && e.name !== STUDY_PAUSE).reduce((s, e)=>s + e.durationSec, 0);
     const va = sum('green'), nec = sum('amber') + sum('red');   // One App: cycle = VA + NVA
     h += '<div class="xcyc"><h4><span id="xs' + k + '" style="float:right;font-size:12.5px;font-weight:700"></span>' +
-      'Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4><div class="xgrid">' +
+      'Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
+      ((Math.min(b._to, SESSION_SPAN) - b._from) < 300 ? '<div class="xnums" style="color:var(--high)">\u26a0 Only ' + fmtDur(Math.min(b._to, SESSION_SPAN) - b._from) + ' long \u2014 if this isn\u2019t its own bucket, press \u201c\u2702 Not a bucket\u201d below (your answers stay as they are).</div>' : '') +
+      '<button class="btn ghost" style="margin:0 0 8px" onclick="bdOpen(' + k + ',true)">&#128269; Possible part numbers\u2026</button>' +
+      '<div class="xgrid">' +
       field(k, 'pn', 'Part Number', f.pn) +
       ((layout === 'dual' || layout === 'frame') ? field(k, 'fn', 'Frame #', f.fn, true) + field(k, 'fw', 'Frame Width', f.fw, true) : '') +
       (/teeth/i.test(f.proc || defaultProc()) || SESSION_META.stream === 'Large Bucket' ? field(k, 'tt', 'Tooth Type', f.tt, true) + field(k, 'nt', '# of Teeth', f.nt) : '') +
       (/ear/i.test(f.proc || defaultProc()) && layout === 'frame' ? field(k, 'et', 'Ear Type', f.et) : '') +
       (layout === 'qty' ? field(k, 'qty', 'Quantity', f.qty) : '') +
-      field(k, 'op', 'Operator', f.op || exportPrefs().operator) +
+      field(k, 'op', 'Operator', opOf(f)) +
       '<label>Step<select onchange="setPref(' + k + ',\'proc\',this.value);openExport()"><option value="">' + (SESSION_META.process && !defaultProc() ? esc(SESSION_META.process) + ' (old step) — pick the new step' : '(pick the step)') + '</option>' +
         stepOptions().map(o=>'<option value="' + esc(o.proc) + '"' + (o.proc === (f.proc || defaultProc()) ? ' selected' : '') + '>' + esc(o.label) + '</option>').join('') + '</select></label>' +
       '</div>' +
@@ -3395,9 +3421,13 @@ function openExport(){
         ' onchange="setPref(' + k + ',\'nokey\',this.checked);xStatus(' + k + ')"> No part # \u2014 export anyway (counts only in the all-times lead time)</label>' +
       '<div class="xnums">Cycle time ' + fmtDur(va + nec) + ' \u00b7 VA ' + fmtDur(va) + ' \u00b7 NVA ' + fmtDur(nec) +
       ' \u00b7 ' + b.elements.length + ' element rows</div>' +
+      (f.autoDay ? '<div class="xfill">\u21BA Filled in from this day\u2019s part list (only one part was listed) \u2014 change it if this bucket was something else.</div>' : '') +
       (f.prefilled ? '<div class="xfill">↺ Filled in from the last bucket — make sure these are right for this one.</div>' : '') +
       (b._carriedIn ? carriedNote(b, f, esc) : '') + '</div>';
   });
+  const left = buildBuckets().filter(b=>b._deleted && !b._discard);
+  if (left.length && !only) h += '<div class="xnums" style="margin:0 0 8px">\u2702 Left out of this file: ' + left.map(b=>fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) +
+    ' <a class="xleave" onclick="setPref(' + Math.round(b._from) + ',\'deleted\',false);openExport()">bring back</a>').join(' &nbsp;\u00b7&nbsp; ') + '</div>';
   h += '<div class="xgrid" style="margin-top:4px"><label>Your name (\u201cTimed by\u201d)<input value="' + esc(prefs.reviewer) + '" oninput="setPref(null,null,this.value)"></label></div>';
   body.innerHTML = h;
   buckets.forEach(b=>{ if (!b._carriedOut && !b._discard && !(b._done && !only)) xStatus(Math.round(b._from)); });
