@@ -446,6 +446,11 @@ body:not(.show-gx) .gap.gx{display:none}
 .obsband.end{background:#ffd54f;color:#091d44}
 .gap.obs-start{border-left:6px solid #1f7a4d}
 .gap.obs-end{border-left:6px solid #e6b020}
+.lstrip{display:flex;flex-wrap:wrap;align-items:stretch;gap:6px;margin:0 0 8px}
+.lstrip .lspart{display:flex;flex-direction:column;gap:2px;padding:6px 10px;border:2px solid #5b6b8c;border-radius:8px;text-decoration:none;color:inherit;font-size:13px;min-width:170px}
+.lstrip .lspart.me{border-color:#ffd54f;background:rgba(255,213,79,.16)}.lstrip .lspart:not(.me):hover{background:rgba(120,160,255,.15)}
+.lstrip .lsst{font-size:12px;opacity:.85}.lstrip .lsst.ok{color:#2fae6e;font-weight:700;opacity:1}
+.lstrip .lsgap{align-self:center;padding:2px 8px;border-radius:6px;background:repeating-linear-gradient(135deg,rgba(150,150,150,.35) 0 5px,rgba(90,90,90,.35) 5px 10px);font-size:12px}
 .tl .cutx{position:absolute;top:0;bottom:0;z-index:2;background:repeating-linear-gradient(135deg,rgba(150,150,150,.88) 0 5px,rgba(90,90,90,.88) 5px 10px);border:1px dashed #ddd;pointer-events:none}
 .tl .nb{position:absolute;top:-3px;bottom:-3px;width:3px;background:#e6b020;z-index:3}
 #expDlg .dlg{max-width:760px}
@@ -3102,6 +3107,38 @@ function relink(){
   const x = document.getElementById('expDlg');
   if (x && x.open){ x.close(); openExport(); }
 }
+/* The likeliest other recording for this one (same department and step, within 16 h, not overlapping, not already linked): offered as one tap. */
+const NOLINK_KEY = 'tag_gap_nolink';
+function linkSuggest(){
+  if (!MY_SPAN || !isFinite(MY_SPAN.a)) return null;
+  let no = []; try { no = JSON.parse(localStorage.getItem(NOLINK_KEY) || '[]'); } catch(e){}
+  const gs = readLinks(); let best = null;
+  sessCache().forEach(s=>{
+    const id = sKey(s); if (id === SESSION_ID || s.mode === 'sampling' || s.plant !== SESSION_META.plant || s.stream !== SESSION_META.stream || s.process !== SESSION_META.process) return;
+    if (gs.some(g=>g.some(m=>m.id === id)) || no.includes(SESSION_ID + '|' + id) || no.includes(id + '|' + SESSION_ID)) return;
+    const sp = spanOf(id); if (!sp) return;
+    let order = null, gap = 0;
+    if (sp.a >= MY_SPAN.b){ order = 'after'; gap = sp.a - MY_SPAN.b; } else if (sp.b <= MY_SPAN.a){ order = 'before'; gap = MY_SPAN.a - sp.b; } else return;
+    if (gap > 16 * 3600e3) return;
+    if (!best || gap < best.gap) best = {id, s, sp, order, gap};
+  });
+  return best;
+}
+function linkNo(id){ let no = []; try { no = JSON.parse(localStorage.getItem(NOLINK_KEY) || '[]'); } catch(e){} no.push(SESSION_ID + '|' + id); localStorage.setItem(NOLINK_KEY, JSON.stringify(no)); drawLinkBanner(); }
+/* The linked parts laid out in order: which comes first, the time between (Study Pause), where you are, and what's still open. */
+function linkStrip(){
+  if (!LINK) return '';
+  const open = cardList().filter(c=>!(state[c.i] || {}).verdict).length;
+  let h = '<div class="lstrip">';
+  LINK.g.forEach((m, k)=>{
+    const me = m.id === SESSION_ID, sp = spanOf(m.id), c = me ? null : readCarry(m.id), n = me ? open : (c ? c.open : null);
+    if (k){ const a = spanOf(LINK.g[k - 1].id); h += '<span class="lsgap">' + (a && sp && sp.a > a.b ? '\u22ee ' + fmtDur((sp.a - a.b) / 1000) + ' between \u2014 Study Pause, not counted' : '\u22ee') + '</span>'; }
+    const st = n == null ? 'open it once' : n ? n + ' gap' + (n > 1 ? 's' : '') + ' to answer' : '\u2713 all answered';
+    h += '<a class="lspart' + (me ? ' me' : '') + '"' + (me ? '' : ' href="' + encodeURI(m.file) + '"') + '><b>Part ' + (k + 1) + (k === 0 ? ' \u00b7 first' : k === LINK.n - 1 ? ' \u00b7 last' : '') + '</b> ' +
+      m.label + (sp ? ' \u00b7 ' + clockOf(sp.a) + ' \u2013 ' + clockOf(sp.b) : '') + '<span class="lsst' + (n === 0 ? ' ok' : '') + '">' + (me ? 'you are here \u00b7 ' : '') + st + '</span></a>';
+  });
+  return h + '</div>';
+}
 const linkA = x => '<a href="' + encodeURI(x.file) + '">' + x.label + '</a>';
 const clockOf = ms => new Date(ms).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'});
 function sessCache(){ try { return JSON.parse(localStorage.getItem(SESS_KEY) || '[]') || []; } catch(e){ return []; } }
@@ -3120,7 +3157,13 @@ function drawLinkBanner(){
   const d = document.createElement('div');
   d.className = 'linkban' + (LINK ? '' : ' off');
   if (!LINK){
-    d.innerHTML = '<button class="btn ghost" onclick="openLinkDlg()">\u{1F517} Link to another recording</button> ' +
+    const sg = linkSuggest();
+    if (sg){
+      d.className = 'linkban';
+      d.innerHTML = '\u{1F517} <b>Same part as ' + sg.s.dateLabel + '?</b> That recording (' + clockOf(sg.sp.a) + ' \u2013 ' + clockOf(sg.sp.b) + ') is ' + (sg.order === 'after' ? 'the next one, starting ' + fmtDur((sg.sp.a - MY_SPAN.b) / 1000) + ' after this ends' : 'the one before, ended ' + fmtDur((MY_SPAN.a - sg.sp.b) / 1000) + ' before this starts') + '. ' +
+        '<button class="btn" onclick="doLink(\'' + sg.id + '\',' + (sg.order === 'before') + ')">Yes \u2014 link it as the ' + (sg.order === 'after' ? 'next' : 'earlier') + ' part</button> ' +
+        '<button class="btn ghost" onclick="linkNo(\'' + sg.id + '\')">Not the same part</button> <button class="btn ghost" onclick="openLinkDlg()">Pick another\u2026</button>';
+    } else d.innerHTML = '<button class="btn ghost" onclick="openLinkDlg()">\u{1F517} Link to another recording</button> ' +
       'Same part filmed in more than one spot? Link it any time — your answers stay put.';
     hero.appendChild(d);
     return;
@@ -3134,7 +3177,7 @@ function drawLinkBanner(){
   h += LINK.next ? 'It continues in ' + linkA(LINK.next) + ', so the last bucket here goes in the file from that report. ' +
       '<a class="btn" href="' + encodeURI(LINK.next.file) + '" style="text-decoration:none;color:#091d44;background:#ffd54f;border-color:#ffd54f;padding:3px 12px;font-size:13px">Next part \u2192</a>'
     : '<b>Export from this report</b> — the file gets one cycle covering every part.';
-  d.innerHTML = h + ' <button class="btn ghost" onclick="openLinkDlg()">Change</button>';
+  d.innerHTML = linkStrip() + h + ' <button class="btn ghost" onclick="openLinkDlg()">Change</button>';
   hero.appendChild(d);
   drawBarNext();
 }
