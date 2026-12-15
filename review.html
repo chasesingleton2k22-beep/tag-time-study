@@ -238,6 +238,21 @@ dialog{overscroll-behavior:contain}
 #barLast a{margin-right:12px;font-weight:800;cursor:pointer;text-decoration:underline;white-space:nowrap;color:#ffd54f}
 html[data-theme="light"] #barLast a{color:#0b3d7a}
 .dlg{padding:20px 22px;max-width:640px;width:92vw}
+.dtbtn{background:#eef3ff;border-color:#2a5fc4;color:#16306b}
+.bdhead{display:flex;align-items:center;gap:8px;margin:0 0 10px;flex-wrap:wrap}
+.bdhead b{font-size:15px}.bdhead .when{color:var(--muted);font-size:13px;flex:1}
+.bdhead button{padding:4px 10px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font-weight:700}
+.bdstat{font-size:12.5px;font-weight:700;margin:8px 0 0}
+.bdpick{margin:12px 0 0;border:1px solid var(--line);border-radius:12px;padding:8px;background:var(--panel2);max-height:300px;overflow:auto}
+.bdpick h5{margin:0 0 6px;font-size:13px}
+.bdpick button{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;width:100%;text-align:left;margin:0 0 6px;padding:9px 11px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink);cursor:pointer;font:inherit}
+.bdpick button:hover{border-color:#2a5fc4;background:#eef3ff;color:#16306b}
+.bdpick button b{font-size:14px}.bdpick button span{font-size:12.5px;color:var(--muted)}
+.bdpick button:hover span{color:#3a4a73}
+.bdpick button em{font-style:normal;font-size:11px;font-weight:700;padding:1px 7px;border-radius:99px;background:#dfe7fb;color:#16306b}
+#bdDlg .dlg{max-width:620px}
+#bdDlg .xgrid label{color:var(--ink)}
+
 .dlg h3{margin:0 0 4px;font-size:19px}
 .dlg .sub{color:var(--muted);font-size:13.5px;margin:0 0 14px}
 .dlg-x{float:right;background:none;border:0;font-size:24px;line-height:1;color:var(--muted);cursor:pointer;padding:0 4px}
@@ -889,6 +904,7 @@ function gapCard(g){
     <div class="cyclerow"><button class="opt nbbtn" onclick="newBucket('${i}')" title="The finished bucket came off and the next one went on in this gap: marks it Changeover and ends the bucket here, in one press.">&#128260; New bucket here<kbd>B</kbd></button>
       <button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
       <button class="opt exbtn" onclick="endAndExport('${i}')">&#9632;&#11015; End &amp; export</button>
+      <button class="opt dtbtn" onclick="openDetails('${i}')" title="Part #, frame, width, teeth and operator for this bucket, with the day's possible part numbers to pick from.">&#128203; Bucket details<kbd>D</kbd></button>
       <span class="endhint"><b>New bucket here</b> = bucket swap: Changeover + ends the bucket, one press. (<kbd>B</kbd>) &middot; <b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
     <div class="parts-sum"></div>
     <textarea class="note" rows="1" placeholder="Add a note (optional)" oninput="setNote('${i}', this.value)"></textarea>
@@ -1055,6 +1071,12 @@ function camCard(k, c){
   </div>
   <div id="tagBox"></div>
 </dialog>
+<dialog id="bdDlg"><div class="dlg">
+  <button class="dlg-x" onclick="document.getElementById('bdDlg').close()">&times;</button>
+  <h3>&#128203; Bucket details</h3>
+  <div id="bdBody"></div>
+  <div class="dlg-foot"><button class="btn" onclick="document.getElementById('bdDlg').close()">Done</button></div>
+</div></dialog>
 <dialog id="expDlg"><div class="dlg">
   <button class="dlg-x" onclick="document.getElementById('expDlg').close()">&times;</button>
   <h3>Save to the cycle time database</h3>
@@ -1872,7 +1894,8 @@ function drawZoomAnswers(){
     '<button class="opt t-more" onclick="openMore(\'' + i + '\')">More choices\u2026</button>' +
     '<button class="opt nbbtn' + (isNewBucket(state[i]) ? ' sel' : '') + '" onclick="zNewBucket()">\u{1F504} New bucket here<kbd>B</kbd></button>' +
     '<button class="opt endbtn' + (endsCycle(state[i]) && !isNewBucket(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
-    '<button class="opt exbtn" onclick="endAndExport(\'' + i + '\')">\u25A0\u2B07 End &amp; export<kbd>X</kbd></button></div>' +
+    '<button class="opt exbtn" onclick="endAndExport(\'' + i + '\')">\u25A0\u2B07 End &amp; export<kbd>X</kbd></button>' +
+    '<button class="opt dtbtn" onclick="openDetails(\'' + i + '\')">\u{1F4CB} Bucket details<kbd>D</kbd></button></div>' +
     '<label class="zadv"><input type="checkbox"' + (zAdvance ? ' checked' : '') + ' onchange="setZAdvance(this.checked)"> After answering, go to the next unanswered gap</label>';
   if (!cardList().some(c=>!(state[c.i] || {}).verdict))
     h += '<div class="zdone">\u2713 Everything here is answered.' + (typeof nextPartHtml === 'function' ? nextPartHtml() : '') + '</div>';
@@ -1937,6 +1960,7 @@ document.addEventListener('keydown', e=>{
   else if (e.key === 'e' || e.key === 'E'){ toggleCycleEnd(stripCard); drawZoomAnswers(); e.preventDefault(); }
   else if (e.key === 'b' || e.key === 'B'){ zNewBucket(); e.preventDefault(); }
   else if (e.key === 'x' || e.key === 'X'){ endAndExport(stripCard); e.preventDefault(); }
+  else if (e.key === 'd' || e.key === 'D'){ openDetails(stripCard); e.preventDefault(); }
   else if (e.key === 'p' || e.key === 'P'){ zAnswer('study_pause'); e.preventDefault(); }
   else if ((e.key === 's' || e.key === 'S') && lastAnswer && EL[lastAnswer]){ zAnswer(lastAnswer); e.preventDefault(); }
   else if (e.key === 'ArrowDown' || e.key === 'PageDown'){ zoomGap(1); e.preventDefault(); }
@@ -3218,6 +3242,91 @@ function seedNotes(){
 window.addEventListener('load', ()=>{ seedNotes(); adoptHead(); writeCarry(); drawLinkBanner();
   const o = document.getElementById('opTop'); if (o) o.value = exportPrefs().operator || ''; });
 
+
+/* ===== Bucket details (Chase 12/15): fill a bucket's Part # / Frame / Width / Teeth / Operator any time while reviewing, and pick from the
+   day's possible part numbers. Same boxes and same saved values as the Save screen (prefs.cycles[k]). ===== */
+let bdK = null;
+function bdSegs(){ return cycleSegments().filter(s=>!s.discard); }
+function decodePN(pn){   /* Epicor part #: 36120X2-4130-NY05B8..., 2 digits after NY/NN = teeth, next 2 = tooth type */
+  const m = /^(\d{2})([A-Z0-9]+?)-[0-9A-Z]+-N[NY](\d{2})([A-Z0-9]{2})/.exec(String(pn || '').toUpperCase().trim());
+  return m ? {width: String(Number(m[1])), frame: m[2], teeth: String(Number(m[3])), tooth: m[4]} : {};
+}
+function openDetails(i){
+  const el = card(i), segs = bdSegs(); if (!el || !segs.length) return;
+  const mid = (Number(el.dataset.s) + Number(el.dataset.e)) / 2;
+  const seg = segs.find(s=>mid >= s.from - 0.01 && mid < s.to) || segs[0];
+  bdOpen(Math.round(seg.from));
+}
+function bdOpen(k){ bdK = k; bdDraw(); const d = document.getElementById('bdDlg'); if (!d.open) d.showModal(); }
+function bdStep(n){ const segs = bdSegs(), at = segs.findIndex(s=>Math.round(s.from) === bdK), to = segs[Math.max(0, Math.min(segs.length - 1, at + n))]; if (to) bdOpen(Math.round(to.from)); }
+function bdSet(f, v, up){ if (up) v = v.toUpperCase(); setPref(bdK, f, v); bdStatus(); }
+function bdStatus(){
+  const el = document.getElementById('bdStat'); if (!el) return; const f = exportPrefs().cycles[bdK] || {};
+  el.textContent = hasKey(f) ? '\u2713 Has a Part # / Frame # \u2014 it will go in the file.' : f.nokey ? '\u2713 Goes in the file with no part #.' : 'Needs a Part # or Frame # to go in the file.';
+  el.style.color = included(f) ? 'var(--low)' : 'var(--muted)';
+}
+function bdDraw(){
+  const segs = bdSegs(), at = segs.findIndex(s=>Math.round(s.from) === bdK), seg = segs[at]; if (!seg) return;
+  const f = exportPrefs().cycles[bdK] || {}, layout = tsLayout(), proc = f.proc || defaultProc() || '';
+  const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  const fld = (k, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '" id="bd_' + k + '" oninput="bdSet(\'' + k + '\',this.value,' + (up ? 'true' : 'false') + ')"></label>';
+  const hasTeeth = layout === 'frame' || layout === 'dual';
+  document.getElementById('bdBody').innerHTML =
+    '<div class="bdhead"><button onclick="bdStep(-1)" ' + (at <= 0 ? 'disabled' : '') + ' title="Previous bucket">&#9664;</button><b>Bucket ' + (at + 1) + ' of ' + segs.length + '</b>' +
+    '<span class="when">' + fmtClock(seg.from) + ' &rarr; ' + fmtClock(Math.min(seg.to, SESSION_SPAN)) + '</span>' +
+    '<button onclick="bdStep(1)" ' + (at >= segs.length - 1 ? 'disabled' : '') + ' title="Next bucket">&#9654;</button></div>' +
+    '<button class="btn" style="width:100%;margin:0 0 12px" onclick="bdTogglePick()">&#128269; Possible part numbers\u2026</button>' +
+    '<div id="bdPick" class="bdpick" style="display:none"></div>' +
+    '<div class="xgrid">' + fld('pn', 'Part Number', f.pn, true) +
+      ((layout === 'dual' || layout === 'frame') ? fld('fn', 'Frame #', f.fn, true) + fld('fw', 'Frame Width', f.fw, true) : '') +
+      (hasTeeth ? fld('tt', 'Tooth Type', f.tt, true) + fld('nt', '# of Teeth', f.nt) : '') +
+      (/ear/i.test(proc) && layout === 'frame' ? fld('et', 'Ear Type', f.et) : '') +
+      (layout === 'qty' ? fld('qty', 'Quantity', f.qty) : '') +
+      fld('op', 'Operator', f.op || exportPrefs().operator) + '</div>' +
+    '<div class="bdstat" id="bdStat"></div>';
+  bdStatus();
+}
+/* The day's possible part numbers: the list the camera data came with, the hit list, what the Database already holds for this
+   department, and what's been typed in this video. Each one fills Part # / Frame / Width / Teeth for the bucket. */
+function bdCandidates(){
+  const out = [], M = SESSION_META, seen = new Map();
+  const add = (o, src, guess) => {
+    const dc = decodePN(o.pn); o = Object.assign({}, o); if (!o.frame && dc.frame) o.frame = dc.frame; if (!o.width && dc.width) o.width = dc.width;
+    if (!o.teeth && dc.teeth) o.teeth = dc.teeth; if (!o.tooth && dc.tooth) o.tooth = dc.tooth;
+    const key = o.pn ? 'p:' + String(o.pn).toUpperCase().replace(/[^A-Z0-9]/g, '') : 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
+    if (!o.pn && !o.frame) return; const fk = 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
+    const prev = seen.get(key) || (!o.pn ? null : null);
+    if (prev){ prev.src.add(src); if (guess === false) prev.guess = false; return; }
+    o.src = new Set([src]); o.guess = guess === true; seen.set(key, o); out.push(o);
+  };
+  const det = D.details && ((D.details.day_part_numbers_detail && D.details.day_part_numbers_detail.length ? D.details.day_part_numbers_detail : null) || D.details.day_part_numbers || D.details.part_numbers) || [];
+  det.forEach(x=>add(typeof x === 'string' ? {pn: x} : {pn: x.pn || x.part || '', frame: x.frame, width: x.width, teeth: x.teeth || x.numTeeth, tooth: x.tooth || x.toothType, note: x.note || x.source}, 'from the camera data', typeof x === 'object' ? x.guess === true : undefined));
+  try { const HL = TSW.eval('HIT_LIST'); ((HL || {})[M.plant] || []).filter(x=>x.home === M.stream).forEach(x=>add({pn: x.partNumber || x.pn, frame: x.frame, width: x.width}, 'hit list')); } catch (e) {}
+  try { const db = window.parent.DBF && window.parent.DBF.data; if (db) db.cycles.filter(c=>c.plant === M.plant && (c.stream === M.stream || window.parent.app && window.parent.app().bucketStream(c) === M.stream)).forEach(c=>{
+      const h = c.header || {}; add({pn: h.partNumber, frame: h.frameNumber, width: h.frameWidth, teeth: h.numTeeth, tooth: h.toothType}, 'in the Database'); }); } catch (e) {}
+  Object.values(exportPrefs().cycles || {}).forEach(f=>{ if (f.pn || f.fn) add({pn: f.pn, frame: f.fn, width: f.fw, teeth: f.nt, tooth: f.tt}, 'this video'); });
+  /* a frame+width line is redundant once a full part # for the same frame+width is listed */
+  const full = new Set(out.filter(o=>o.pn).map(o=>String(o.frame || '').toUpperCase() + '|' + String(o.width || '')));
+  const rank = o=>o.src.has('from the camera data') ? 0 : o.src.has('hit list') ? 1 : o.src.has('this video') ? 2 : 3;
+  return out.filter(o=>o.pn || !full.has(String(o.frame || '').toUpperCase() + '|' + String(o.width || ''))).sort((a, b)=>rank(a) - rank(b));
+}
+let bdList = [];
+function bdTogglePick(){
+  const box = document.getElementById('bdPick'); if (box.style.display !== 'none'){ box.style.display = 'none'; return; }
+  bdList = bdCandidates(); const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  box.innerHTML = '<h5>Pick one \u2014 it fills this bucket\u2019s boxes</h5>' + (bdList.length ? bdList.map((o, n)=>
+    '<button onclick="bdPick(' + n + ')"><b>' + esc(o.pn || (o.width ? o.width + '\u2033 ' : '') + o.frame) + '</b><span>' +
+    [o.width && o.frame ? o.width + '\u2033 \u00b7 ' + o.frame : '', o.teeth ? o.teeth + ' teeth' + (o.tooth ? ' ' + o.tooth : '') : '', o.note && String(o.note).length > 70 ? String(o.note).slice(0, 68) + '\u2026' : o.note].filter(Boolean).map(esc).join(' \u00b7 ') + '</span>' +
+    [...o.src].map(s=>'<em>' + esc(s) + '</em>').join('') + (o.guess ? '<em style="background:#ffe9b0;color:#6a4500">best guess \u2014 check</em>' : '') + '</button>').join('') : '<div class="hint">No part numbers listed for this day yet. Type one in the boxes below \u2014 it will show up here next time.</div>');
+  box.style.display = '';
+}
+function bdPick(n){
+  const o = bdList[n]; if (!o) return; const set = (f, v)=>{ if (v != null && v !== '') setPref(bdK, f, String(v).toUpperCase()); };
+  const layout = tsLayout(); set('pn', o.pn); if (layout === 'dual' || layout === 'frame'){ set('fn', o.frame); set('fw', o.width); }
+  if (layout === 'frame' || layout === 'dual'){ set('nt', o.teeth); set('tt', o.tooth); }
+  bdDraw();
+}
+
 function setPref(k, field, v){
   const prefs = exportPrefs();
   if (k === null) prefs.reviewer = v;
@@ -3273,7 +3382,7 @@ function openExport(){
       'Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4><div class="xgrid">' +
       field(k, 'pn', 'Part Number', f.pn) +
       ((layout === 'dual' || layout === 'frame') ? field(k, 'fn', 'Frame #', f.fn, true) + field(k, 'fw', 'Frame Width', f.fw, true) : '') +
-      (/teeth/i.test(f.proc || defaultProc()) ? field(k, 'tt', 'Tooth Type', f.tt) + field(k, 'nt', '# of Teeth', f.nt) : '') +
+      (/teeth/i.test(f.proc || defaultProc()) || SESSION_META.stream === 'Large Bucket' ? field(k, 'tt', 'Tooth Type', f.tt, true) + field(k, 'nt', '# of Teeth', f.nt) : '') +
       (/ear/i.test(f.proc || defaultProc()) && layout === 'frame' ? field(k, 'et', 'Ear Type', f.et) : '') +
       (layout === 'qty' ? field(k, 'qty', 'Quantity', f.qty) : '') +
       field(k, 'op', 'Operator', f.op || exportPrefs().operator) +

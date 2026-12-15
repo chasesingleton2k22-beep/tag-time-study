@@ -1528,10 +1528,11 @@ async function vrOpenSession(id){
   const cdir = await vrClipDir(rep.report.video_dir, rep.report.chunks || [], (rep.report.session_meta || {}).date);
   if (cdir) for (const c of rep.report.chunks) { try { const dir = cdir.multi ? cdir.multi[c.name] : cdir; const u = URL.createObjectURL(await (await dir.getFileHandle(c.name)).getFile()); clips[c.name] = u; VR.urls.push(u); clipsFound = true; } catch (e) {} }
   const preset = await vrJson('preset_answers/' + id + '.json');
+  const sdet = await vrJson('session_details.json');   // optional, from the camera chat: the day's possible part numbers + bucket details
   const quickNames = (typeof SETS !== 'undefined' && SETS.vr && Array.isArray(SETS.vr.quick) && SETS.vr.quick.length === 6) ? SETS.vr.quick : QUICK;
   window.VR_CURRENT = { id, file: s.file, data: rep, photos, clips, clipsFound, preset, quick: quickNames.map(vrKey),
     reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])),
-    jumpTs: VR.pendingJump || null };
+    details: (sdet && sdet[id]) || null, jumpTs: VR.pendingJump || null };
   VR.openId = id;
   $('vr-hub').hidden = true; $('vr-review').hidden = false; $('vr-loading').hidden = true;
   $('vr-frame').src = 'review.html?s=' + encodeURIComponent(id) + '&t=' + Date.now();
