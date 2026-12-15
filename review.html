@@ -446,6 +446,7 @@ body:not(.show-gx) .gap.gx{display:none}
 .obsband.end{background:#ffd54f;color:#091d44}
 .gap.obs-start{border-left:6px solid #1f7a4d}
 .gap.obs-end{border-left:6px solid #e6b020}
+.tl .cutx{position:absolute;top:0;bottom:0;z-index:2;background:repeating-linear-gradient(135deg,rgba(150,150,150,.88) 0 5px,rgba(90,90,90,.88) 5px 10px);border:1px dashed #ddd;pointer-events:none}
 .tl .nb{position:absolute;top:-3px;bottom:-3px;width:3px;background:#e6b020;z-index:3}
 #expDlg .dlg{max-width:760px}
 .linkban{margin-top:12px;padding:10px 14px;border:2px solid #e6b020;border-radius:10px;background:rgba(230,176,32,.12);font-size:14px;line-height:1.6}
@@ -993,6 +994,7 @@ function camCard(k, c){
     <div class="menu-pop">
       <button onclick="openLog()">&#128202; Log &mdash; cycles and Pareto</button>
       <button onclick="openExport()">&#128203; Save cycles to the Database</button>
+      <button onclick="openCut()">&#9986; Cut time out (whole video)</button>
       <button onclick="openLinkDlg()">&#128279; Link to another recording</button>
       <button onclick="exportCsv()">&#128202; Gap list for Excel (.csv)</button>
       <hr>
@@ -1071,6 +1073,12 @@ function camCard(k, c){
   </div>
   <div id="tagBox"></div>
 </dialog>
+<dialog id="cutDlg"><div class="dlg" style="max-width:860px">
+  <button class="dlg-x" onclick="document.getElementById('cutDlg').close()">&times;</button>
+  <h3>&#9986; Whole video &mdash; cut time out</h3>
+  <div id="cutBody"></div>
+  <div class="dlg-foot"><button class="btn" onclick="document.getElementById('cutDlg').close()">Done</button></div>
+</div></dialog>
 <dialog id="bdDlg"><div class="dlg">
   <button class="dlg-x" onclick="document.getElementById('bdDlg').close()">&times;</button>
   <h3>&#128203; Bucket details</h3>
@@ -1335,6 +1343,7 @@ function drawBucketLine(){
     h += '<div class="bl-warn">&#9888; This is all one bucket (' + fmtDur(L[0]) + '). If he built more than one, press <b>&#128260; New bucket here</b> on each gap where a finished bucket comes off and the next goes on.</div>';
   else if (segs.some((x, n)=>segs.length >= 3 && L[n] > 1.4 * med && L[n] > 900))
     h += '<div class="bl-warn">&#9888; A gold bucket is much longer than the others \u2014 check it for a bucket swap that wasn\u2019t marked.</div>';
+  h += '<button class="bl" style="border-color:#9aa0ad;background:rgba(150,150,150,.15)" onclick="openCut()" title="Pick a start and end time and cut it out of this bucket\u2019s time">\u2702 Cut time out\u2026' + (cutList().length ? ' (' + cutList().length + ')' : '') + '</button>';
   box.innerHTML = h;
 }
 // The changeover chip at the top steps through the gaps the camera spotted as bucket swaps.
@@ -1639,6 +1648,7 @@ function renderTimeline(){
     if (isCam(el) && st.verdict === 'cam_changed') h += '<div class="nb" title="New cycle (part changed while camera off)" style="left:' + L(+el.dataset.e) + '"></div>';
     if (!isCam(el) && startsObs(st)) h += '<div class="nb nbs" title="Observation starts" style="left:' + L(obsStartAt(+el.dataset.s, st)) + '"></div>';
   });
+  cutList().forEach(k=>{ h += '<div class="seg cutx" title="Cut out ' + clockRange(k.a, k.b) + ' (not counted)" style="left:' + L(k.a) + ';width:' + L(k.b - k.a) + '"></div>'; });
   tl.innerHTML = h;
   const ticks = document.getElementById('tlTicks');
   if (ticks && !ticks.dataset.done){
@@ -2777,7 +2787,7 @@ function syncDiscard(){
   const segs = cycleSegments().filter(s=>s.discard);
   cardList().forEach(c=>{
     if (c.cam) return;
-    const inD = segs.some(s=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5);
+    const inD = segs.some(s=>c.s >= s.from - 0.01 && c.e <= s.to + 0.5) || cutList().some(k=>c.s >= k.a - 0.5 && c.e <= k.b + 0.5);
     const st = state[c.i];
     // A half-done split stays saved (tagStarts/tagDraft are only read while the gap is unanswered), so it comes
     // back if this film becomes part of a bucket again (Chase 12/9: splits were getting lost).
@@ -2863,7 +2873,36 @@ function timelineElements(){
     cur = Math.max(cur, c.e);
   });
   work(cur, SESSION_SPAN);
-  return out;
+  return applyCuts(out);
+}
+// Cut-out time (Chase 12/15): a clock range he picks. Everything in it is Study Pause (not counted), whatever
+// it was; the bucket stays one bucket. state._cuts = [{a, b}] in seconds on the video's clock.
+function cutList(){ return Array.isArray(state._cuts) ? state._cuts.filter(c=>c && c.b - c.a >= 1) : []; }
+function applyCuts(els){
+  const cuts = cutList(); if (!cuts.length) return els;
+  const bounds = cycleSegments().map(x=>x.from).filter(x=>x > 0), res = [];
+  els.forEach(e=>{
+    let parts = [[e.t, e.t + e.durationSec]];
+    cuts.forEach(c=>{
+      const next = [];
+      parts.forEach(([x, y])=>{
+        if (y <= c.a || x >= c.b){ next.push([x, y]); return; }
+        if (x < c.a) next.push([x, c.a]);
+        if (y > c.b) next.push([c.b, y]);
+      });
+      parts = next;
+    });
+    if (e.name === '__CAMOFF__' && parts.length !== 1) return;
+    parts.forEach(([x, y])=>{ if (Math.round(y - x) >= 1) res.push(Object.assign({}, e, {t: x, durationSec: Math.round(y - x), s: e.s != null ? x : undefined})); });
+  });
+  cuts.forEach(c=>{
+    const pts = [c.a].concat(bounds.filter(x=>x > c.a && x < c.b), [c.b]);
+    for (let k = 0; k < pts.length - 1; k++){
+      const d = Math.round(Math.min(pts[k + 1], SESSION_SPAN) - pts[k]);
+      if (d >= 1) res.push({t: pts[k], name: STUDY_PAUSE, tier: 'red', durationSec: d, note: 'Cut out (not counted)'});
+    }
+  });
+  return res.sort((p, q)=>p.t - q.t);
 }
 // Anything that would make the export wrong or impossible.
 function exportProblems(){
@@ -3251,6 +3290,103 @@ window.addEventListener('load', ()=>{ seedNotes(); adoptHead(); writeCarry(); dr
 /* ===== Bucket details (Chase 12/15): fill a bucket's Part # / Frame / Width / Teeth / Operator any time while reviewing, and pick from the
    day's possible part numbers. Same boxes and same saved values as the Save screen (prefs.cycles[k]). ===== */
 let bdK = null;
+/* ---- Cut time out (Chase 12/15) ---- */
+const CUT_CSS = '#cutDlg .cbar{position:relative;height:64px;border-radius:8px;overflow:hidden;background:#2a3550;cursor:crosshair;touch-action:none;user-select:none}' +
+  '#cutDlg .cbar div{position:absolute;top:0;bottom:0}#cutDlg .cb-b{background:#1e88e5;opacity:.85;border-right:2px solid #0b2a52}' +
+  '#cutDlg .cb-d{background:repeating-linear-gradient(135deg,#777 0 5px,#555 5px 10px)}' +
+  '#cutDlg .cb-g{top:auto!important;height:14px;opacity:.95}#cutDlg .cb-cut{background:repeating-linear-gradient(135deg,rgba(160,160,160,.92) 0 5px,rgba(95,95,95,.92) 5px 10px);border:1px dashed #fff}' +
+  '#cutDlg .cb-sel{background:rgba(255,213,79,.55);border:2px solid #ffd54f}' +
+  '#cutDlg .cb-t{top:auto!important;bottom:auto!important;font-size:11px;font-weight:700;color:#fff;padding:2px 4px;white-space:nowrap;pointer-events:none}' +
+  '#cutDlg .cticks{position:relative;height:18px;font-size:11px;color:var(--muted)}#cutDlg .cticks span{position:absolute;transform:translateX(-50%)}' +
+  '#cutDlg .cchip{display:inline-block;margin:2px 4px 2px 0;padding:4px 10px;border:2px solid #9aa0ad;border-radius:8px;cursor:pointer;font-size:13px;font-weight:700;background:rgba(150,150,150,.12);color:var(--ink)}' +
+  '#cutDlg .cchip:hover{background:rgba(255,213,79,.3)}#cutDlg .crow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;margin:10px 0}' +
+  '#cutDlg label{font-weight:700;font-size:13px;color:var(--ink);display:flex;flex-direction:column;gap:3px}#cutDlg input{font-size:16px;padding:6px 8px;border-radius:6px}';
+let cutSel = null;
+function hms(sec){
+  if (!CLOCK_START) return fmtDurSec(sec);
+  const d = new Date(new Date(CLOCK_START).getTime() + Math.round(sec) * 1000), p = n=>String(n).padStart(2, '0');
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+function fmtDurSec(x){ x = Math.round(x); const p = n=>String(n).padStart(2, '0'); return Math.floor(x / 3600) + ':' + p(Math.floor(x % 3600 / 60)) + ':' + p(x % 60); }
+function parseT(v, afterSec){
+  v = String(v || '').trim(); if (!v) return null;
+  const m = v.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([ap]m?)?$/i); if (!m) return null;
+  let h = +m[1], mi = +m[2], se = +(m[3] || 0); const ap = m[4] ? m[4][0].toLowerCase() : '';
+  if (!CLOCK_START) return h * 3600 + mi * 60 + se;
+  if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
+  const t0 = new Date(CLOCK_START), d = new Date(t0); d.setHours(h, mi, se, 0);
+  let sec = (d - t0) / 1000;
+  if (sec < 0 || (afterSec != null && sec < afterSec)) sec += 86400;   // past midnight
+  return sec;
+}
+function openCut(){
+  if (!document.getElementById('cutCss')){ const st = document.createElement('style'); st.id = 'cutCss'; st.textContent = CUT_CSS; document.head.appendChild(st); }
+  cutSel = null; cutDraw(); const d = document.getElementById('cutDlg'); if (!d.open) d.showModal();
+}
+function cutDraw(msg){
+  const box = document.getElementById('cutBody'), L = x=>(100 * Math.max(0, Math.min(SESSION_SPAN, x)) / SESSION_SPAN) + '%';
+  const W = x=>(100 * Math.max(0, x) / SESSION_SPAN) + '%';
+  let bar = '';
+  cycleSegments().forEach(sg=>{
+    const to = Math.min(sg.to, SESSION_SPAN), n = sg.discard ? 0 : cycleSegments().filter(z=>!z.discard).findIndex(z=>Math.abs(z.from - sg.from) < 0.01) + 1;
+    bar += '<div class="' + (sg.discard ? 'cb-d' : 'cb-b') + '" style="left:' + L(sg.from) + ';width:' + W(to - sg.from) + '" title="' + (sg.discard ? 'Not a bucket' : 'Bucket ' + n) + ' ' + clockRange(sg.from, to) + '"></div>' +
+      (sg.discard ? '' : '<div class="cb-t" style="left:' + L(sg.from) + ';top:3px!important">B' + n + '</div>');
+  });
+  cardList().forEach(c=>{
+    const v = (state[c.i] || {}).verdict;
+    bar += '<div class="cb-g" style="left:' + L(c.s) + ';width:' + W(c.e - c.s) + ';background:' + (v ? '#2fae6e' : '#e6b020') + '" title="' + (c.cam ? 'Camera off' : 'Gap ' + c.i) + ' ' + clockRange(c.s, c.e) + (v ? '' : ' \u2014 not answered') + '"></div>';
+  });
+  cutList().forEach(k=>{ bar += '<div class="cb-cut" style="left:' + L(k.a) + ';width:' + W(k.b - k.a) + '" title="Cut out ' + clockRange(k.a, k.b) + '"></div>'; });
+  if (cutSel) bar += '<div class="cb-sel" style="left:' + L(Math.min(cutSel.a, cutSel.b)) + ';width:' + W(Math.abs(cutSel.b - cutSel.a)) + '"></div>';
+  let ticks = '';
+  if (CLOCK_START){
+    const t0 = new Date(CLOCK_START), first = new Date(t0); first.setMinutes(0, 0, 0); first.setHours(first.getHours() + 1);
+    for (let d = first; (d - t0) / 1000 < SESSION_SPAN; d = new Date(d.getTime() + 3600e3))
+      ticks += '<span style="left:' + L((d - t0) / 1000) + '">' + d.toLocaleTimeString([], {hour: 'numeric'}) + '</span>';
+  }
+  const gaps = cardList().filter(c=>!c.cam).sort((x, y)=>(y.e - y.s) - (x.e - x.s)).slice(0, 6).sort((x, y)=>x.s - y.s);
+  const chips = gaps.map(c=>'<span class="cchip" onclick="cutPick(' + c.s + ',' + c.e + ')" title="Gap ' + c.i + '">Gap ' + c.i + ' \u00b7 ' + clockRange(c.s, c.e) + ' \u00b7 ' + fmtDur(c.e - c.s) + '</span>').join('');
+  const a = cutSel ? Math.min(cutSel.a, cutSel.b) : null, b = cutSel ? Math.max(cutSel.a, cutSel.b) : null;
+  const nG = a == null ? 0 : cardList().filter(c=>c.s < b - 0.5 && c.e > a + 0.5).length;
+  const cl = cutList().map((k, n)=>'<div class="xnums" style="margin:3px 0">\u2702 <b>' + clockRange(k.a, k.b) + '</b> \u00b7 ' + fmtDur(k.b - k.a) + ' cut out <a class="xleave" onclick="cutBack(' + n + ')">put it back</a></div>').join('');
+  box.innerHTML = (msg ? '<div class="xnums" style="color:var(--high);margin-bottom:8px">' + msg + '</div>' : '') +
+    '<div class="xnums" style="margin-bottom:6px">The whole video, start to end. <b style="color:#1e88e5">Blue</b> = buckets, <b style="color:#e6b020">gold</b> = gaps not answered, <b style="color:#2fae6e">green</b> = answered, <b>grey</b> = cut out. <b>Drag across the bar</b> to pick the time to cut, or type it below.</div>' +
+    '<div class="cbar" id="cutBar">' + bar + '</div><div class="cticks">' + ticks + '</div>' +
+    (chips ? '<div class="xnums" style="margin:6px 0 2px">Or tap a long gap:</div>' + chips : '') +
+    '<div class="crow"><label>From<input id="cutA" ' + (CLOCK_START ? 'type="time" step="1"' : 'type="text" placeholder="h:mm:ss"') + ' value="' + (a != null ? hms(a) : '') + '" onchange="cutType()"></label>' +
+    '<label>To<input id="cutB" ' + (CLOCK_START ? 'type="time" step="1"' : 'type="text" placeholder="h:mm:ss"') + ' value="' + (b != null ? hms(b) : '') + '" onchange="cutType()"></label>' +
+    '<button class="btn" id="cutGo" onclick="cutGo()"' + (a == null || b - a < 1 ? ' disabled style="opacity:.45"' : '') + '>\u2702 Cut this out</button>' +
+    '<span class="xnums">' + (a != null && b - a >= 1 ? fmtDur(b - a) + ' \u00b7 ' + nG + ' gap' + (nG === 1 ? '' : 's') + ' touched' : '') + '</span></div>' +
+    '<div class="xnums">Cut time is <b>not counted</b> (Study Pause) and the bucket stays one bucket. Your answers are never changed \u2014 put it back any time.</div>' +
+    (cl ? '<h4 style="margin:12px 0 4px">Cut out so far</h4>' + cl : '');
+  const el = document.getElementById('cutBar'), tOf = ev=>{ const r = el.getBoundingClientRect(); return Math.max(0, Math.min(SESSION_SPAN, Math.round((ev.clientX - r.left) / r.width * SESSION_SPAN))); };
+  let down = false;
+  el.onpointerdown = ev=>{ down = true; el.setPointerCapture(ev.pointerId); const t = tOf(ev); cutSel = {a: t, b: t}; };
+  el.onpointermove = ev=>{ if (!down) return; cutSel.b = tOf(ev); const x = el.querySelector('.cb-sel') || el.appendChild(Object.assign(document.createElement('div'), {className: 'cb-sel'}));
+    x.style.left = L(Math.min(cutSel.a, cutSel.b)); x.style.width = W(Math.abs(cutSel.b - cutSel.a)); };
+  el.onpointerup = ev=>{ if (!down) return; down = false; cutSel.b = tOf(ev); if (Math.abs(cutSel.b - cutSel.a) < 5) cutSel = null; cutDraw(); };
+}
+function cutPick(a, b){ cutSel = {a: Math.round(a), b: Math.round(b)}; cutDraw(); }
+function cutType(){
+  const a = parseT(document.getElementById('cutA').value), b = parseT(document.getElementById('cutB').value, a);
+  if (a == null || b == null){ cutDraw('Type both times like 10:53 or 10:53:20.'); return; }
+  cutSel = {a: Math.max(0, Math.round(a)), b: Math.min(SESSION_SPAN, Math.round(b))}; cutDraw();
+}
+function cutGo(){
+  if (!cutSel) return;
+  const a = Math.min(cutSel.a, cutSel.b), b = Math.max(cutSel.a, cutSel.b);
+  if (b - a < 1){ cutDraw('That\u2019s less than a second.'); return; }
+  const list = cutList();
+  if (list.some(k=>a < k.b && b > k.a)){ cutDraw('That overlaps time already cut out. Put that one back first, or pick a different range.'); return; }
+  if (!Array.isArray(state._cuts)) state._cuts = [];
+  state._cuts.push({a, b, at: Date.now()}); state._cuts.sort((x, y)=>x.a - y.a);
+  cutSel = null; save(); cutDraw('<span style="color:var(--low)">\u2713 Cut out ' + clockRange(a, b) + ' (' + fmtDur(b - a) + ').</span>');
+}
+function cutBack(n){
+  const k = cutList()[n]; if (!k) return;
+  state._cuts = state._cuts.filter(x=>x !== k && !(x.a === k.a && x.b === k.b));
+  save(); cutDraw('Put back ' + clockRange(k.a, k.b) + '.');
+}
 function bdSegs(){ return cycleSegments().filter(s=>!s.discard); }
 function decodePN(pn){   /* Epicor part #: 36120X2-4130-NY05B8..., 2 digits after NY/NN = teeth, next 2 = tooth type */
   const m = /^(\d{2})([A-Z0-9]+?)-[0-9A-Z]+-N[NY](\d{2})([A-Z0-9]{2})/.exec(String(pn || '').toUpperCase().trim());
@@ -3289,7 +3425,9 @@ function bdDraw(){
   const segs = bdSegs(), at = segs.findIndex(s=>Math.round(s.from) === bdK), seg = segs[at]; if (!seg) return;
   const f = exportPrefs().cycles[bdK] || {}, layout = tsLayout(), proc = f.proc || defaultProc() || '';
   const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const fld = (k, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '" id="bd_' + k + '" oninput="bdSet(\'' + k + '\',this.value,' + (up ? 'true' : 'false') + ')"></label>';
+  const fld = (k, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '" id="bd_' + k + '"' + (k === 'pn' ? ' list="pnList" placeholder="tap to pick, or type"' : k === 'fn' ? ' list="fnList" placeholder="tap to pick"' : '') +
+    ' oninput="bdSet(\'' + k + '\',this.value,' + (up ? 'true' : 'false') + ')' + (k === 'pn' || k === 'fn' ? ';pnPicked(bdK,\'' + k + '\',this.value,true)' : '') + '"></label>';
+  knownLists();
   const hasTeeth = layout === 'frame' || layout === 'dual';
   document.getElementById('bdBody').innerHTML =
     '<div class="bdhead"><button onclick="bdStep(-1)" ' + (at <= 0 ? 'disabled' : '') + ' title="Previous bucket">&#9664;</button><b>Bucket ' + (at + 1) + ' of ' + segs.length + '</b>' +
@@ -3313,7 +3451,7 @@ function bdCandidates(){
   const add = (o, src, guess) => {
     const dc = decodePN(o.pn); o = Object.assign({}, o); if (!o.frame && dc.frame) o.frame = dc.frame;
     if (o.teeth && dc.teeth === String(o.teeth) && !/work order|paperwork|photo|counted/i.test(String(o.note || ''))) o.unconf = true;   /* read off the part #, not counted */ if (!o.width && dc.width) o.width = dc.width;
-    if (!o.teeth && dc.teeth) o.teeth = dc.teeth; if (!o.tooth && dc.tooth) o.tooth = dc.tooth;
+    if (!o.teeth && dc.teeth){ o.teeth = dc.teeth; o.unconf = true; } if (!o.tooth && dc.tooth) o.tooth = dc.tooth;
     const key = o.pn ? 'p:' + String(o.pn).toUpperCase().replace(/[^A-Z0-9]/g, '') : 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
     if (!o.pn && !o.frame) return; const fk = 'f:' + String(o.frame || '').toUpperCase() + '|' + String(o.width || '');
     const prev = seen.get(key) || (!o.pn ? null : null);
@@ -3330,6 +3468,55 @@ function bdCandidates(){
   const full = new Set(out.filter(o=>o.pn).map(o=>String(o.frame || '').toUpperCase() + '|' + String(o.width || '')));
   const rank = o=>o.src.has('from the camera data') ? 0 : o.src.has('hit list') ? 1 : o.src.has('this video') ? 2 : 3;
   return out.filter(o=>o.pn || !full.has(String(o.frame || '').toUpperCase() + '|' + String(o.width || ''))).sort((a, b)=>rank(a) - rank(b));
+}
+/* Every part # / frame + width we know of, for the drop-downs on the Part Number and Frame # boxes (Chase 12/15). */
+function knownAll(){
+  const map = new Map(), put = (o, src)=>{
+    const dc = decodePN(o.pn); o = {pn: String(o.pn || '').toUpperCase().trim(), frame: String(o.frame || dc.frame || '').toUpperCase().trim(), width: String(o.width || dc.width || '').trim(), teeth: o.teeth || dc.teeth || '', tooth: o.tooth || dc.tooth || '', unconf: !!o.unconf || !o.teeth, src};
+    if (!o.pn && !o.frame) return; const key = o.pn || (o.width + '|' + o.frame); if (!map.has(key)) map.set(key, o);
+  };
+  try { bdCandidates().forEach(o=>put(Object.assign({}, o), [...o.src][0])); } catch (e) {}
+  try { const HL = TSW.eval('HIT_LIST'); Object.values(HL || {}).forEach(a=>(a || []).forEach(x=>put({pn: x.partNumber || x.pn, frame: x.frame, width: x.width}, 'hit list'))); } catch (e) {}
+  try { const db = window.parent.DBF && window.parent.DBF.data; if (db) db.cycles.forEach(c=>{ const h = c.header || {};
+    put({pn: h.partNumber, frame: h.frameNumber, width: h.frameWidth, teeth: h.numTeeth, tooth: h.toothType}, 'Database'); }); } catch (e) {}
+  return [...map.values()].sort((a, b)=>(a.pn ? 0 : 1) - (b.pn ? 0 : 1) || (parseInt(a.width) || 0) - (parseInt(b.width) || 0) || a.frame.localeCompare(b.frame) || a.pn.localeCompare(b.pn));
+}
+let knownCache = [];
+function knownLists(){
+  knownCache = knownAll();
+  let pl = document.getElementById('pnList'), fl = document.getElementById('fnList');
+  if (!pl){ pl = document.createElement('datalist'); pl.id = 'pnList'; document.body.appendChild(pl); }
+  if (!fl){ fl = document.createElement('datalist'); fl.id = 'fnList'; document.body.appendChild(fl); }
+  const e = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  pl.innerHTML = knownCache.filter(o=>o.pn).map(o=>'<option value="' + e(o.pn) + '" label="' + e((o.width ? o.width + '\u2033 ' : '') + o.frame + ' \u00b7 ' + o.src) + '"></option>').join('');
+  const seen = new Set(), fr = [];
+  knownCache.forEach(o=>{ if (!o.frame) return; const k = o.width + '|' + o.frame; if (seen.has(k)) return; seen.add(k); fr.push(o); });
+  fl.innerHTML = fr.map(o=>'<option value="' + e(o.frame) + '" label="' + e((o.width ? o.width + '\u2033 ' : '') + o.frame) + '"></option>').join('');
+}
+/* A Part # that matches one we know (or reads like a full Epicor #) fills Frame # and Width; a Frame # with one known width fills the width. */
+function pnPicked(k, field, v, inBd){
+  v = String(v || '').toUpperCase().trim(); if (!v) return;
+  const layout = tsLayout(), f = (exportPrefs().cycles[k] = exportPrefs().cycles[k] || {}); let changed = false;
+  const touched = [], set = (x, val)=>{ val = String(val || '').toUpperCase(); if (val && f[x] !== val){ f[x] = val; changed = true; touched.push(x); } };
+  if (field === 'pn'){
+    const o = knownCache.find(x=>x.pn === v), dc = decodePN(v);
+    if (!o && !dc.frame) return;
+    if (layout === 'dual' || layout === 'frame'){
+      const fr = (o && o.frame) || dc.frame, wd = (o && o.width) || dc.width;
+      if (o) { set('fn', fr); set('fw', wd); } else { if (!f.fn) set('fn', fr); if (!f.fw) set('fw', wd); }
+      if (o && !o.unconf){ set('nt', o.teeth); set('tt', o.tooth); }   /* counted / paperwork teeth only */
+    }
+  } else if (field === 'fn' && !f.fw && (layout === 'dual' || layout === 'frame')){
+    const ws = [...new Set(knownCache.filter(x=>x.frame === v && x.width).map(x=>x.width))];
+    if (ws.length === 1) set('fw', ws[0]);
+  }
+  if (!changed) return;
+  store();
+  touched.forEach(x=>{   /* update the boxes in place so typing isn't interrupted */
+    const el = inBd ? document.getElementById('bd_' + x) : document.querySelector('#expBody input[oninput*="setPref(' + k + ',\'' + x + '\'"]');
+    if (el) el.value = f[x];
+  });
+  if (!inBd) xStatus(k);
 }
 let bdList = [];
 function bdTogglePick(){
@@ -3372,7 +3559,9 @@ function openExport(){
   const prefs = exportPrefs(), layout = tsLayout(), all = buildBuckets().filter(b=>!b._deleted);
   const buckets = only ? all.filter(b=>Math.round(b._from) === EX_ONLY) : all;
   const esc = v => String(v || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  const field = (k, f, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '" oninput="' + (up ? 'this.value=this.value.toUpperCase();' : '') + 'setPref(' + k + ',\'' + f + '\',this.value);xStatus(' + k + ')"></label>';
+  const field = (k, f, label, val, up) => '<label>' + label + '<input value="' + esc(val) + '"' + (f === 'pn' ? ' list="pnList" placeholder="tap to pick, or type"' : f === 'fn' ? ' list="fnList" placeholder="tap to pick"' : '') +
+    ' oninput="' + (up || f === 'pn' ? 'this.value=this.value.toUpperCase();' : '') + 'setPref(' + k + ',\'' + f + '\',this.value);xStatus(' + k + ');' + (f === 'pn' || f === 'fn' ? 'pnPicked(' + k + ',\'' + f + '\',this.value,false)' : '') + '"></label>';
+  knownLists();
   let h = '';
   if (only) h += '<div class="xonly"><b>End &amp; export</b> — just this bucket. Check its details, then export. ' +
     'Its gaps fold away and you keep reviewing; the next <b>End &amp; export</b> takes everything from here to there.</div>';
@@ -3406,7 +3595,7 @@ function openExport(){
       ((Math.min(b._to, SESSION_SPAN) - b._from) < 300 ? '<div class="xnums" style="color:var(--high)">\u26a0 Only ' + fmtDur(Math.min(b._to, SESSION_SPAN) - b._from) + ' long \u2014 if this isn\u2019t its own bucket, press \u201c\u2702 Not a bucket\u201d below (your answers stay as they are).</div>' : '') +
       '<button class="btn ghost" style="margin:0 0 8px" onclick="bdOpen(' + k + ',true)">&#128269; Possible part numbers\u2026</button>' +
       '<div class="xgrid">' +
-      field(k, 'pn', 'Part Number', f.pn) +
+      field(k, 'pn', 'Part Number', f.pn, true) +
       ((layout === 'dual' || layout === 'frame') ? field(k, 'fn', 'Frame #', f.fn, true) + field(k, 'fw', 'Frame Width', f.fw, true) : '') +
       (/teeth/i.test(f.proc || defaultProc()) || SESSION_META.stream === 'Large Bucket' ? field(k, 'tt', 'Tooth Type', f.tt, true) + field(k, 'nt', '# of Teeth', f.nt) : '') +
       (/ear/i.test(f.proc || defaultProc()) && layout === 'frame' ? field(k, 'et', 'Ear Type', f.et) : '') +
