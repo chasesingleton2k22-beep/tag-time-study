@@ -2893,7 +2893,7 @@ function applyCuts(els){
       parts = next;
     });
     if (e.name === '__CAMOFF__' && parts.length !== 1) return;
-    parts.forEach(([x, y])=>{ if (Math.round(y - x) >= 1) res.push(Object.assign({}, e, {t: x, durationSec: Math.round(y - x), s: e.s != null ? x : undefined})); });
+    parts.forEach(([x, y])=>{ if (Math.round(y - x) >= 1) { const n = Object.assign({}, e, {t: x, durationSec: Math.round(y - x)}); if (e.s != null){ n.s = x; n.e = y; } res.push(n); } });
   });
   cuts.forEach(c=>{
     const pts = [c.a].concat(bounds.filter(x=>x > c.a && x < c.b), [c.b]);
@@ -3316,8 +3316,8 @@ function parseT(v, afterSec){
   if (ap === 'p' && h < 12) h += 12; if (ap === 'a' && h === 12) h = 0;
   const t0 = new Date(CLOCK_START), d = new Date(t0); d.setHours(h, mi, se, 0);
   let sec = (d - t0) / 1000;
-  if (sec < 0 || (afterSec != null && sec < afterSec)) sec += 86400;   // past midnight
-  return sec;
+  if (afterSec != null && sec < afterSec) sec += 86400;   // past midnight
+  return Math.max(0, sec);
 }
 function openCut(){
   if (!document.getElementById('cutCss')){ const st = document.createElement('style'); st.id = 'cutCss'; st.textContent = CUT_CSS; document.head.appendChild(st); }
@@ -3364,6 +3364,7 @@ function cutDraw(msg){
   el.onpointerdown = ev=>{ down = true; el.setPointerCapture(ev.pointerId); const t = tOf(ev); cutSel = {a: t, b: t}; };
   el.onpointermove = ev=>{ if (!down) return; cutSel.b = tOf(ev); const x = el.querySelector('.cb-sel') || el.appendChild(Object.assign(document.createElement('div'), {className: 'cb-sel'}));
     x.style.left = L(Math.min(cutSel.a, cutSel.b)); x.style.width = W(Math.abs(cutSel.b - cutSel.a)); };
+  el.onpointercancel = ()=>{ down = false; cutSel = null; cutDraw(); };
   el.onpointerup = ev=>{ if (!down) return; down = false; cutSel.b = tOf(ev); if (Math.abs(cutSel.b - cutSel.a) < 5) cutSel = null; cutDraw(); };
 }
 function cutPick(a, b){ cutSel = {a: Math.round(a), b: Math.round(b)}; cutDraw(); }
@@ -3403,6 +3404,35 @@ function bdOpen(k, pick){
   if (!d._wired){ d._wired = true; d.addEventListener('close', ()=>{ if (document.getElementById('expDlg').open) openExport(); }); }   /* back on the Save screen: show what was filled */
   if (!d.open) d.showModal(); if (pick) bdTogglePick();
 }
+/* Camera notes (Chase 12/15): the video side logs each bucket of the day in session_details.json (start clock, part, frame,
+   width, teeth, operator). A bucket here that starts near one of those times can take its details in one tap. */
+function noteClock(sec){ const d = new Date(new Date(CLOCK_START).getTime() + sec * 1000); return d.getHours() * 60 + d.getMinutes(); }
+function noteMatches(){
+  const nb = (D.details && Array.isArray(D.details.buckets) ? D.details.buckets : []).map(b=>{
+    const m = /^(\d{1,2}):(\d{2})/.exec(String(b.startClock || '')); return m ? {b, min: +m[1] * 60 + +m[2]} : null; }).filter(Boolean);
+  const segs = CLOCK_START ? bdSegs() : [], res = new Map();
+  if (!nb.length || !segs.length) return res;
+  if (nb.length === 1 && segs.length === 1){ res.set(Math.round(segs[0].from), nb[0].b); return res; }
+  const pairs = []; segs.forEach(sg=>nb.forEach(n=>{ const dd = Math.abs(noteClock(sg.from) - n.min); if (dd <= 20) pairs.push({k: Math.round(sg.from), n, dd}); }));
+  pairs.sort((x, y)=>x.dd - y.dd); const usedN = new Set();
+  pairs.forEach(p=>{ if (!res.has(p.k) && !usedN.has(p.n)){ res.set(p.k, p.n.b); usedN.add(p.n); } });
+  return res;
+}
+function noteText(n){
+  const x = v => String(v || '').trim(), t = [x(n.width) && x(n.frame) ? x(n.width) + '\u2033 \u00b7 ' + x(n.frame) : x(n.frame), x(n.numTeeth) ? x(n.numTeeth) + ' teeth' + (x(n.toothType) ? ' ' + x(n.toothType) : '') : '', x(n.part), x(n.operator), x(n.wo) ? 'WO ' + x(n.wo) : ''].filter(Boolean);
+  return t.join(' \u00b7 ') || 'no details';
+}
+function noteFill(k, force){
+  const n = noteMatches().get(k); if (!n) return false;
+  const f = (exportPrefs().cycles[k] = exportPrefs().cycles[k] || {});
+  if (!force && (hasKey(f) || f.nokey || f.autoNote || f.pn || f.fn)) return false;
+  const set = (fld, v, unc)=>{ v = String(v == null ? '' : v).trim(); if (v && !unc) f[fld] = v.toUpperCase(); };
+  set('pn', n.part); set('fn', n.frame); set('fw', n.width);
+  set('tt', n.toothType, n.toothType_decoded_not_confirmed); set('nt', n.numTeeth, n.numTeeth_decoded_not_confirmed); set('et', n.ear);
+  if (String(n.operator || '').trim()){ f.op = String(n.operator).trim(); f.opSet = true; }
+  f.autoNote = true; store(); return true;
+}
+function noteUse(k){ noteFill(k, true); bdDraw(); }
 /* One part on the day's list and the bucket has no Part # / Frame # yet: fill it in (the 60 330 on 11/24-25) and say so. */
 function dayAutoFill(k){
   const f = (exportPrefs().cycles[k] = exportPrefs().cycles[k] || {});
@@ -3435,6 +3465,8 @@ function bdDraw(){
     '<button onclick="bdStep(1)" ' + (at >= segs.length - 1 ? 'disabled' : '') + ' title="Next bucket">&#9654;</button></div>' +
     '<button class="btn" style="width:100%;margin:0 0 12px" onclick="bdTogglePick()">&#128269; Possible part numbers\u2026</button>' +
     '<div id="bdPick" class="bdpick" style="display:none"></div>' +
+    (noteMatches().get(bdK) ? '<div class="xfill" style="margin:0 0 10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">\u{1F4DD} <span><b>Camera notes for this bucket:</b> ' + esc(noteText(noteMatches().get(bdK))) + '</span>' +
+      '<button class="btn" onclick="noteUse(' + bdK + ')">' + (f.autoNote ? '\u2713 Used \u2014 use again' : 'Use these') + '</button></div>' : '') +
     '<div class="xgrid">' + fld('pn', 'Part Number', f.pn, true) +
       ((layout === 'dual' || layout === 'frame') ? fld('fn', 'Frame #', f.fn, true) + fld('fw', 'Frame Width', f.fw, true) : '') +
       (hasTeeth ? fld('tt', 'Tooth Type', f.tt, true) + fld('nt', '# of Teeth', f.nt) : '') +
@@ -3569,7 +3601,7 @@ function openExport(){
     'Cycles left without a <b>Part # or Frame #</b> stay out of the file unless you tick \u201cno part #\u201d.</p>';
   buckets.forEach((b, n)=>{
     const k = Math.round(b._from);
-    if (!b._discard && !b._done && !b._carriedOut) dayAutoFill(k);
+    if (!b._discard && !b._done && !b._carriedOut){ if (!noteFill(k)) dayAutoFill(k); }
     const f = prefs.cycles[k] || {};
     n = all.filter(x=>!x._discard).indexOf(b);
     if (b._discard){
@@ -3610,6 +3642,7 @@ function openExport(){
         ' onchange="setPref(' + k + ',\'nokey\',this.checked);xStatus(' + k + ')"> No part # \u2014 export anyway (counts only in the all-times lead time)</label>' +
       '<div class="xnums">Cycle time ' + fmtDur(va + nec) + ' \u00b7 VA ' + fmtDur(va) + ' \u00b7 NVA ' + fmtDur(nec) +
       ' \u00b7 ' + b.elements.length + ' element rows</div>' +
+      (f.autoNote && noteMatches().get(k) ? '<div class="xfill">\u{1F4DD} Filled in from the camera notes (' + esc(noteText(noteMatches().get(k))) + ') \u2014 change anything that\u2019s wrong.</div>' : '') +
       (f.autoDay ? '<div class="xfill">\u21BA Filled in from this day\u2019s part list (only one part was listed) \u2014 change it if this bucket was something else.</div>' : '') +
       (f.prefilled ? '<div class="xfill">↺ Filled in from the last bucket — make sure these are right for this one.</div>' : '') +
       (b._carriedIn ? carriedNote(b, f, esc) : '') + '</div>';
