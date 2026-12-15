@@ -262,7 +262,12 @@ html[data-theme="light"] #barLast a{color:#0b3d7a}
 .ebtn{border:1.5px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:99px;
   padding:7px 13px;font-size:13.5px;font-weight:600;cursor:pointer}
 .ebtn:hover{border-color:currentColor}
-.prow{display:grid;grid-template-columns:1fr 120px 32px;gap:8px;align-items:center;margin-bottom:8px}
+.prow{display:grid;grid-template-columns:1fr 120px 32px 34px;gap:8px;align-items:center;margin-bottom:8px}
+.prow .endb{background:none;border:1.5px solid #e6a100;color:#e6a100;border-radius:8px;font-size:13px;cursor:pointer;padding:3px 0}
+.sdiv{margin:2px 0 10px;padding:7px 10px;border:2px dashed #e6a100;border-radius:9px;font-size:13px;font-weight:700;background:rgba(230,161,0,.10)}
+.sdiv a{cursor:pointer;text-decoration:underline;font-weight:600;margin-left:6px}
+.sdiv.hint{border-style:solid;border-color:var(--line);font-weight:500;background:none;color:var(--muted)}
+html[data-theme="light"] .prow .endb{color:#8a5a00;border-color:#8a5a00}
 .prow select,.prow input{width:100%;padding:8px 10px;border-radius:9px;border:1px solid var(--line);
   background:var(--panel2);color:var(--ink);font-size:14px;font-family:inherit}
 .phead{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin-bottom:2px}
@@ -418,6 +423,9 @@ html[data-theme="light"] .opt.nbbtn{color:#0c4f9e;border-color:#0c4f9e}
 html[data-theme="light"] .opt.nbbtn.sel{background:#0c4f9e;color:#fff}
 html[data-theme="light"] .opt.nbbtn kbd{background:#0c4f9e;color:#fff}
 .opt.nbbtn.sel kbd,html[data-theme="light"] .opt.nbbtn.sel kbd{background:#0b3d7a;color:#fff}
+.swapnote{display:none;margin-top:8px;padding:9px 12px;border:1.5px solid #e6a100;border-radius:10px;background:rgba(230,161,0,.12);font-size:13.5px;line-height:1.5}
+.swapnote.on{display:block}
+.swapnote .opt{margin:6px 6px 0 0}
 .cyclerow .endhint{font-size:12.5px;opacity:.75}
 .opt.exbtn{font-weight:800;background:#1f7a4d;border-color:#1f7a4d;color:#fff}
 .opt.exbtn:hover{filter:brightness(1.1)}
@@ -909,11 +917,11 @@ function gapCard(g){
   ${frames}
   <div class="verdict">
     <div class="opts" data-quick="${i}"></div>
-    <div class="cyclerow"><button class="opt nbbtn" onclick="newBucket('${i}')" title="The finished bucket came off and the next one went on in this gap: marks it Changeover and ends the bucket here, in one press.">&#128260; New bucket here<kbd>B</kbd></button>
-      <button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
+    <div class="cyclerow"><button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
       <button class="opt exbtn" onclick="endAndExport('${i}')">&#9632;&#11015; End &amp; export</button>
       <button class="opt dtbtn" onclick="openDetails('${i}')" title="Part #, frame, width, teeth and operator for this bucket, with the day's possible part numbers to pick from.">&#128203; Bucket details<kbd>D</kbd></button>
-      <span class="endhint"><b>New bucket here</b> = bucket swap: Changeover + ends the bucket, one press. (<kbd>B</kbd>) &middot; <b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
+      <span class="endhint"><b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; A <b>changeover</b>: press <b>Split into parts</b> (<kbd>B</kbd>), give it Unloading, <b>&#9632; bucket ends</b>, Loading, Computer Work &mdash; the bucket end goes between the parts. &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
+    <div class="swapnote"></div>
     <div class="parts-sum"></div>
     <textarea class="note" rows="1" placeholder="Add a note (optional)" oninput="setNote('${i}', this.value)"></textarea>
   </div>
@@ -979,7 +987,7 @@ function camCard(k, c){
   // Each kind of pre-tag gets its own count (Chase 12/10: changeovers were lumped in with Positioning Operator).
   const autoBy = {}; gaps.forEach(g => { if (g.autotag_key) (autoBy[g.autotag_key] = autoBy[g.autotag_key] || { label: g.autotag || g.autotag_key, n: 0 }).n++; });
   const nCo = (autoBy.changeover || {}).n || 0;
-  if (R.bucket_zone_roi) chips.push(`<span class="chip"${nCo ? ' style="cursor:pointer" onclick="nextChangeover()"' : ''} title="Bucket swaps the camera spotted (the table went empty, then the next part went on). Each one is pre-tagged New bucket here - check it.${nCo ? ' Click to step through them.' : ''}">&#128260; ${nCo} changeover${nCo !== 1 ? 's' : ''} spotted${nCo ? ' &rsaquo;' : ''}</span>`);
+  if (R.bucket_zone_roi) chips.push(`<span class="chip" id="swapChip"${nCo ? ' style="cursor:pointer" onclick="nextChangeover()"' : ''} title="Bucket swaps the camera spotted (the table went empty, then the next part went on). Each one is flagged as a bucket swap (the old bucket ends there) - check it, then split the gap into what happened (Unloading, bucket ends, Loading, Computer Work).${nCo ? ' Click to step through them.' : ''}">&#128260; ${nCo} bucket swap${nCo !== 1 ? 's' : ''}${nCo ? ' &rsaquo;' : ''}</span>`);
   else chips.push(`<span class="chip warn" title="The camera side hasn't looked for bucket swaps in this session yet, so none are pre-tagged. Mark them with New bucket here.">&#128260; Changeovers not checked yet</span>`);
   Object.entries(autoBy).forEach(([k, a]) => { if (k === 'changeover') return;
     chips.push(`<span class="chip" title="${k === 'positioning_operator' ? "Short stops where the part didn't move are pre-answered as Positioning Operator." : 'Pre-answered by the camera side.'} Each one says so on its card - change any that look wrong.">&#129302; ${a.n} pre-tagged ${h(a.label)}</span>`); });
@@ -1147,6 +1155,7 @@ function camCard(k, c){
     <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
     <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> first unanswered.</li>
     <li>Bucket swaps: in the split screen press <kbd>E</kbd> where the old bucket is done. The next observation starts right there (the changeover goes with the new bucket) &mdash; no need to press Start. Once every gap in an observation you ended is answered, it folds into one line, and the card where the next one starts shows a green <b>&#9654; Observation starts</b> band and photo tag. A pre-tagged end folds once you press <b>&#10003; Right, it ends here</b>.</li>
+    <li>The changeover itself is not one answer: many things happen in it. A bucket swap (the camera pre-tags them) is a gap you <b>split into parts</b>: Unloading, the <b>&#9632; bucket ends</b> line, Loading, Computer Work. Press <b>&#9632;</b> on the part after which the old bucket is done. The chip at the top counts the swaps and how many still need splitting. A swap the camera missed: press <b>Split into parts</b> (<kbd>B</kbd>) and place the bucket end.</li>
   </ul>
   <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
 </div></dialog>` + (D.logDlg || '');
@@ -1263,7 +1272,7 @@ function goLast(){
 }
 
 const EL = Object.fromEntries(ELEMENTS.map(e=>[e.k, e]));
-const QUICK_KEYS = QUICK.filter(k=>EL[k]);
+const QUICK_KEYS = QUICK.filter(k=>EL[k] && k !== 'changeover');   /* Chase 12/15: Changeover is too broad for one button; flag the swap, then split the gap */
 const ICON = {positioning_bucket:'\u{1F4E6}', positioning_operator:'\u{1F6B6}', changeover:'\u{1F504}',
               fixing_welder:'\u{1F527}', misc_idle:'\u23F8', break:'\u2615', waiting:'\u23F8', scheduled_break:'\u2615'};
 // Answer buttons are drawn here (not by the page builder) because their names
@@ -1292,7 +1301,10 @@ const startsObs = st => !!st && st.obsStart != null && !(endsCycle(st) && Number
 const obsStartAt = (s, st) => s + Math.max(0, Number(st.obsStart) || 0);
 // "New bucket here" (Chase 12/9): a bucket swap in one press - the gap is Changeover and the bucket
 // ends where the gap starts (the changeover goes with the new bucket). Press again to undo both.
-const isNewBucket = st => !!st && st.verdict === 'changeover' && endsCycle(st) && !(Number(st.cycleEnd) > 0.5);
+/* Chase 12/15: a bucket swap is a FLAG on the gap (st.swap, with the end mark), not an answer. Many things happen in a changeover
+   (unloading, loading, computer work), so the gap is answered by splitting it into those. Old reviews that answered the gap
+   Changeover still count as swaps. st.swap === false = flag taken away on purpose. */
+const isNewBucket = st => !!st && endsCycle(st) && (st.swap === true || st.verdict === 'changeover');
 // The card holding the end of the bucket that ends at sec (null for an end made by a camera move).
 function endCardAt(sec){
   return cardList().find(c=>{ const x = state[c.i]; return !c.cam && endsCycle(x) && Math.abs(cycleEndAt(c.s, x) - sec) < 0.5; }) || null;
@@ -1300,7 +1312,7 @@ function endCardAt(sec){
 // Chase 12/10: an end the video side pre-tagged is a suggestion until he says so (Right / a split / End).
 function confirmEnd(i){
   const st = state[String(i)]; if (!st) return;
-  delete st.autoEnd; if (st.verdict === 'changeover') delete st.auto;
+  delete st.autoEnd; if (st.verdict === 'changeover' || st.swap) delete st.auto;
   save();
 }
 // True when the bucket that ends at this gap has already been saved to the Database (End & export).
@@ -1316,11 +1328,12 @@ function newBucket(i){
   const st = state[i] = state[i] || {};
   if (isNewBucket(st)){
     if (endIsExported(i) && !confirm(EXPORTED_END_MSG)) return;
-    st.verdict = null; delete st.cycleEnd; delete st.autoEnd; delete st.auto; save(); return;
+    if (st.verdict === 'changeover') st.verdict = null;
+    st.swap = false; delete st.cycleEnd; delete st.autoEnd; delete st.auto; save(); return;
   }
-  if (st.verdict === 'split' && st.parts && st.parts.length && !confirm('This gap is split into parts. Replace the split with Changeover (new bucket)?')) return;
-  delete st.parts; delete st.tagDraft; delete st.tagStarts; delete st.out; delete st.auto; delete st.autoEnd; delete st.discardAuto;
-  st.verdict = 'changeover'; st.cycleEnd = 0;
+  if (st.verdict === 'changeover') st.verdict = null;
+  delete st.autoEnd; delete st.auto; delete st.discardAuto;
+  st.swap = true; st.cycleEnd = 0;
   save();
 }
 // The buckets in this session, start to end, for the line at the top (Chase 12/9): one long bucket
@@ -1358,7 +1371,8 @@ function drawBucketLine(){
 // The changeover chip at the top steps through the gaps the camera spotted as bucket swaps.
 let coAt = -1;
 function nextChangeover(){
-  const list = cardList().filter(c=>c.el.dataset.autotag === 'changeover');
+  let list = cardList().filter(c=>!c.cam && needsSplit(state[c.i]));
+  if (!list.length) list = cardList().filter(c=>!c.cam && isNewBucket(state[c.i]));
   if (!list.length) return;
   coAt = (coAt + 1) % list.length;
   const c = list[coAt]; goTo(c.i);
@@ -1371,7 +1385,7 @@ function goBucket(from){
 function toggleCycleEnd(i){
   i = String(i); touchGap = i;
   const st = state[i] = state[i] || {};
-  if (endsCycle(st)){ if (endIsExported(i) && !confirm(EXPORTED_END_MSG)) return; delete st.cycleEnd; delete st.autoEnd; }
+  if (endsCycle(st)){ if (endIsExported(i) && !confirm(EXPORTED_END_MSG)) return; delete st.cycleEnd; delete st.autoEnd; if (st.swap) st.swap = false; }
   else st.cycleEnd = 0;
   save();
 }
@@ -1424,7 +1438,7 @@ function setVerdict(i, v, force){
   delete state[i].parts; delete state[i].tagDraft; delete state[i].tagStarts; delete state[i].out;
   // A pre-labeled break that Chase re-tags is his call now, not the pipeline's.
   delete state[i].auto;
-  if (state[i].autoEnd && state[i].verdict !== 'changeover'){ delete state[i].cycleEnd; }
+  if (state[i].autoEnd && state[i].verdict !== 'changeover' && !state[i].swap){ delete state[i].cycleEnd; }
   delete state[i].autoEnd;
   if (state[i].verdict && EL[state[i].verdict]){
     lastAnswer = state[i].verdict;
@@ -1740,7 +1754,14 @@ function savedDialog(n, list){
     '<button class="btn" onclick="window.parent.vrCloseSession()">\u2190 Back to all sessions</button></div></div>';
   dlg.showModal();
 }
-function refresh(){ drawSavedBan();
+const needsSplit = st => isNewBucket(st) && !(st.parts && st.parts.length) && (!st.verdict || st.verdict === 'changeover');
+function updateSwapChip(){
+  const c = document.getElementById('swapChip'); if (!c) return;
+  const sw = cardList().filter(x=>!x.cam && isNewBucket(state[x.i])), todo = sw.filter(x=>needsSplit(state[x.i]));
+  c.innerHTML = '&#128260; ' + sw.length + ' bucket swap' + (sw.length !== 1 ? 's' : '') + (todo.length ? ' &middot; ' + todo.length + ' to split' : (sw.length ? ' &middot; all split' : '')) + (sw.length ? ' &rsaquo;' : '');
+  c.style.cursor = sw.length ? 'pointer' : ''; c.onclick = sw.length ? nextChangeover : null;
+}
+function refresh(){ drawSavedBan(); updateSwapChip();
   if (typeof foldExported === 'function') foldExported();
   if (typeof markLast === 'function') markLast();
   let reviewed = 0;
@@ -1761,6 +1782,13 @@ function refresh(){ drawSavedBan();
     if (eb) eb.classList.toggle('sel', endsCycle(st) && !isNewBucket(st));
     const nbb = el.querySelector('.nbbtn');
     if (nbb) nbb.classList.toggle('sel', isNewBucket(st));
+    const sn = el.querySelector('.swapnote');
+    if (sn){
+      const need = !isCam(el) && needsSplit(st);
+      sn.classList.toggle('on', need);
+      if (need) sn.innerHTML = '&#128260; <b>Bucket swap.</b> A lot happens in a changeover, so split it into what really happened, with the bucket end between the parts.' +
+        '<br><button class="opt t-gray" onclick="splitSwap(\'' + i + '\')">&#9986; Split: Unloading &middot; &#9632; bucket ends &middot; Loading &middot; Computer Work</button>';
+    }
     const more = el.querySelector('.opt.t-more');
     if (more){
       const picked = v && EL[v] && !QUICK.includes(v);
@@ -1843,40 +1871,93 @@ function optionsHtml(cam, sel){
   if (cam) h += '<optgroup label="Not filmed"><option value="unobserved"' + (sel === 'unobserved' ? ' selected' : '') + '>' + UNOBSERVED.label + '</option></optgroup>';
   return h;
 }
+let splitEnd = null;   /* where the bucket ends in the split: null = nowhere in this gap, -1 = before all of it, j = after part j */
+function swapRows(total){
+  const want = ['Unloading Parts', 'Loading Parts', 'Computer Work'].map(n=>ELEMENTS.find(e=>e.name === n)).filter(Boolean);
+  if (want.length < 2 || total < 60) return null;
+  const each = Math.max(0.1, Math.floor(total / want.length / 6) / 10);
+  return want.map((e, j)=>({k:e.k, min: j < want.length - 1 ? each : null}));
+}
 function openSplit(i){
   splitFor = String(i);
   const el = card(splitFor), cam = isCam(el), total = Number(el.dataset.dur);
   const st = state[splitFor] || {};
-  if (st.parts?.length) splitRows = st.parts.map(p=>({k:p.k, min:+(p.sec / 60).toFixed(1)}));
-  else {
+  splitEnd = null;
+  let swapMode = false;
+  if (st.parts?.length){
+    splitRows = st.parts.map(p=>({k:p.k, min:+(p.sec / 60).toFixed(1), sec:p.sec}));   /* sec = exact seconds, kept while the minutes are left alone */
+    if (!cam && endsCycle(st)){
+      const ce = Number(st.cycleEnd) || 0;
+      if (ce <= 0.5) splitEnd = -1;
+      else {
+        let t = 0;
+        for (let j = 0; j < st.parts.length; j++){
+          const p = st.parts[j];
+          if (Math.abs(t + p.sec - ce) < 1.5 && j < st.parts.length - 1){ splitEnd = j; break; }
+          if (ce > t + 0.5 && ce < t + p.sec - 0.5){   /* the end is inside this part: cut the part in two so the end sits between rows */
+            splitRows.splice(j, 1, {k:p.k, min:+((ce - t) / 60).toFixed(1), sec:Math.round(ce - t)}, {k:p.k, min:+((t + p.sec - ce) / 60).toFixed(1), sec:Math.round(t + p.sec - ce)});
+            splitEnd = j; break;
+          }
+          t += p.sec;
+        }
+      }
+    }
+  } else if (!cam && isNewBucket(st) && swapRows(total)){
+    splitRows = swapRows(total); splitEnd = 0; swapMode = true;
+  } else {
     const first = (!cam && st.verdict && EL[st.verdict]) ? st.verdict : (cam ? 'weld' : 'positioning_bucket');
     splitRows = [{k:first, min:+(total / 120).toFixed(1)}, {k:'waiting', min:null}];
+    if (!cam && endsCycle(st)){   /* a plain End cycle mark keeps its place when the gap is split */
+      const ce = Number(st.cycleEnd) || 0;
+      if (ce <= 0.5) splitEnd = -1;
+      else if (ce < total - 0.5){ splitRows = [{k:first, min:+(ce / 60).toFixed(1), sec:Math.round(ce)}, {k:'waiting', min:null}]; splitEnd = 0; }
+    }
   }
-  document.getElementById('splitTitle').textContent = cam ? 'Fill in the camera-off time' : 'Split Gap ' + splitFor + ' into parts';
+  document.getElementById('splitTitle').textContent = cam ? 'Fill in the camera-off time' : (swapMode ? 'Split the changeover (Gap ' + splitFor + ')' : 'Split Gap ' + splitFor + ' into parts');
   document.getElementById('splitSub').textContent = (cam ? 'What really happened during these ' : 'This gap is ') + fmtDur(total) +
-    (cam ? '? Enter minutes for each part; the last line gets whatever is left.' : '. Enter minutes for each part; the last line gets whatever is left.');
+    (cam ? '? Enter minutes for each part; the last line gets whatever is left.'
+         : (swapMode ? '. Give each thing its minutes (change a name if something else happened). The bucket ends at the amber line: parts above it are the old bucket, parts below it are the new one. Press \u25A0 on another part to move it.'
+                     : '. Enter minutes for each part; the last line gets whatever is left. If a bucket ends in this gap, press \u25A0 on the part after which it is done.'));
   document.getElementById('splitRemove').style.display = st.parts?.length ? '' : 'none';
   drawSplit();
   document.getElementById('splitDlg').showModal();
 }
+function setSplitEnd(v){ readSplit(); splitEnd = v; drawSplit(); }
+function dropSplitRow(j){
+  readSplit(); splitRows.splice(j, 1);
+  if (splitEnd !== null && splitEnd >= j) splitEnd = splitEnd === j ? (j > 0 ? j - 1 : null) : splitEnd - 1;
+  if (splitEnd !== null && splitEnd > splitRows.length - 2) splitEnd = splitRows.length - 2 < 0 ? null : splitRows.length - 2;
+  drawSplit();
+}
+const splitSwap = openSplit;
 function readSplit(){
   document.querySelectorAll('#splitRows .prow:not(.phead)').forEach((r, j)=>{
     splitRows[j].k = r.querySelector('select').value;
     const inp = r.querySelector('input');
-    if (inp) splitRows[j].min = inp.value === '' ? null : Number(inp.value);
+    if (inp){
+      splitRows[j].min = inp.value === '' ? null : Number(inp.value);
+      if (splitRows[j].sec != null && splitRows[j].min !== +(splitRows[j].sec / 60).toFixed(1)) delete splitRows[j].sec;
+    }
   });
 }
 function drawSplit(){
   const el = card(splitFor), cam = isCam(el), total = Number(el.dataset.dur);
   const used = splitRows.slice(0, -1).reduce((a, r)=>a + (r.min || 0) * 60, 0);
-  document.getElementById('splitRows').innerHTML = '<div class="prow phead"><span>What it was</span><span>Minutes</span><span></span></div>' + splitRows.map((r, j)=>{
+  const div = '<div class="sdiv">\u25A0 The bucket ends here <span style="font-weight:500">\u00b7 above = old bucket, below = new bucket</span><a onclick="setSplitEnd(null)">take the end away</a></div>';
+  let h = '<div class="prow phead"><span>What it was</span><span>Minutes</span><span></span><span></span></div>';
+  if (!cam && splitEnd === -1) h += div;
+  splitRows.forEach((r, j)=>{
     const last = j === splitRows.length - 1;
-    return '<div class="prow"><select onchange="readSplit()">' + optionsHtml(cam, r.k) + '</select>' +
+    h += '<div class="prow"><select onchange="readSplit()">' + optionsHtml(cam, r.k) + '</select>' +
       (last ? '<span class="rest">the rest: ' + fmtDur(Math.max(0, total - used)) + '</span>'
             : '<input type="number" min="0.1" step="0.5" value="' + (r.min ?? '') + '" oninput="readSplit();updateRest()" aria-label="minutes"> ') +
-      (splitRows.length > 2 ? '<button class="rm" title="Remove this part" onclick="readSplit();splitRows.splice(' + j + ',1);drawSplit()">&times;</button>' : '<span></span>') +
+      (splitRows.length > 2 ? '<button class="rm" title="Remove this part" onclick="dropSplitRow(' + j + ')">&times;</button>' : '<span></span>') +
+      (!cam && !last && splitEnd !== j ? '<button class="endb" title="The old bucket ends after this part" onclick="setSplitEnd(' + j + ')">\u25A0</button>' : '<span></span>') +
       '</div>';
-  }).join('');
+    if (!cam && splitEnd === j) h += div;
+  });
+  if (!cam && splitEnd === null) h += '<div class="sdiv hint">No bucket ends in this gap. If one does, press \u25A0 on the part after which it is done <a onclick="setSplitEnd(-1)">or: it ends before all of this</a>.</div>';
+  document.getElementById('splitRows').innerHTML = h;
   document.getElementById('splitErr').textContent = '';
 }
 function updateRest(){
@@ -1895,12 +1976,20 @@ function saveSplit(){
   const el = card(splitFor), total = Number(el.dataset.dur);
   const err = document.getElementById('splitErr');
   const head = splitRows.slice(0, -1);
-  if (head.some(r=>!(r.min > 0))){ err.textContent = 'Give every part except the last one a number of minutes.'; return; }
-  const used = head.reduce((a, r)=>a + Math.round(r.min * 60), 0);
+  const secOf = r=>r.sec != null ? r.sec : Math.round((r.min || 0) * 60);
+  if (head.some(r=>!(secOf(r) > 0))){ err.textContent = 'Give every part except the last one a number of minutes.'; return; }
+  const used = head.reduce((a, r)=>a + secOf(r), 0);
   if (used >= total){ err.textContent = 'Those parts add up to ' + fmtDur(used) + ' — more than the ' + fmtDur(total) + ' available. Leave some for the last line.'; return; }
-  const parts = head.map(r=>({k:r.k, sec:Math.round(r.min * 60)}));
+  const parts = head.map(r=>({k:r.k, sec:secOf(r)}));
   parts.push({k:splitRows[splitRows.length - 1].k, sec:total - used});
   const st = state[splitFor] = state[splitFor] || {};
+  if (!isCam(el)){
+    const newEnd = splitEnd === null ? null : (splitEnd < 0 ? 0 : parts.slice(0, splitEnd + 1).reduce((a, p)=>a + p.sec, 0));
+    const oldEnd = endsCycle(st) ? Number(st.cycleEnd) : null;
+    if (endIsExported(splitFor) && oldEnd !== null && (newEnd === null || Math.abs(newEnd - oldEnd) > 0.5) && !confirm(EXPORTED_END_MSG)) return;
+    if (newEnd === null){ if (oldEnd !== null){ delete st.cycleEnd; delete st.autoEnd; st.swap = false; } }
+    else { st.cycleEnd = newEnd; st.swap = true; delete st.autoEnd; }
+  }
   st.verdict = isCam(el) ? 'cam_filled' : 'split';
   st.parts = parts;
   delete st.auto; delete st.tagDraft; delete st.tagStarts; delete st.out;
@@ -1963,8 +2052,7 @@ function drawZoomAnswers(){
   });
   h += '<button class="opt t-pause' + (v === 'study_pause' ? ' sel' : '') + '" onclick="zAnswer(\'study_pause\')">\u{1FA91} Nobody on the part (not timed)<kbd>P</kbd></button>' +
     '<button class="opt t-more" onclick="openMore(\'' + i + '\')">More choices\u2026</button>' +
-    '<button class="opt nbbtn' + (isNewBucket(state[i]) ? ' sel' : '') + '" onclick="zNewBucket()">\u{1F504} New bucket here<kbd>B</kbd></button>' +
-    '<button class="opt endbtn' + (endsCycle(state[i]) && !isNewBucket(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
+        '<button class="opt endbtn' + (endsCycle(state[i]) && !isNewBucket(state[i]) ? ' sel' : '') + '" onclick="toggleCycleEnd(\'' + i + '\');drawZoomAnswers()">\u25A0 End cycle here<kbd>E</kbd></button>' +
     '<button class="opt exbtn" onclick="endAndExport(\'' + i + '\')">\u25A0\u2B07 End &amp; export<kbd>X</kbd></button>' +
     '<button class="opt dtbtn" onclick="openDetails(\'' + i + '\')">\u{1F4CB} Bucket details<kbd>D</kbd></button></div>' +
     '<label class="zadv"><input type="checkbox"' + (zAdvance ? ' checked' : '') + ' onchange="setZAdvance(this.checked)"> After answering, go to the next unanswered gap</label>';
@@ -2029,7 +2117,6 @@ document.addEventListener('keydown', e=>{
   const n = Number(e.key);
   if (n >= 1 && n <= QUICK_KEYS.length){ zAnswer(QUICK_KEYS[n - 1]); e.preventDefault(); }
   else if (e.key === 'e' || e.key === 'E'){ toggleCycleEnd(stripCard); drawZoomAnswers(); e.preventDefault(); }
-  else if (e.key === 'b' || e.key === 'B'){ zNewBucket(); e.preventDefault(); }
   else if (e.key === 'x' || e.key === 'X'){ endAndExport(stripCard); e.preventDefault(); }
   else if (e.key === 'd' || e.key === 'D'){ openDetails(stripCard); e.preventDefault(); }
   else if (e.key === 'p' || e.key === 'P'){ zAnswer('study_pause'); e.preventDefault(); }
@@ -2700,6 +2787,8 @@ function applyScheduledBreaks(){
     const i = el.dataset.i;
     // Chase 12/9: a pre-answer the video side made (flag auto) and Chase never touched follows the video
     // side when it re-runs the session (new break times, a bucket swap or wire change it now spots).
+    /* the camera's bucket-swap pre-tag is a flag now, not a Changeover answer: turn untouched old ones into flags */
+    if (state[i] && state[i].verdict === 'changeover' && state[i].auto && state[i].autoEnd && !(state._export && state._export.exported)){ delete state[i].verdict; state[i].swap = true; changed = true; }   /* not on a session already saved to the Database */
     const cur = state[i], want = el.dataset.scheduledbreak ? 'scheduled_break' : (el.dataset.autotag && EL[el.dataset.autotag] ? el.dataset.autotag : null);
     if (cur && cur.auto && cur.verdict && want && cur.verdict !== want){
       delete cur.verdict; if (cur.autoEnd){ delete cur.cycleEnd; delete cur.autoEnd; } changed = true;
@@ -2711,10 +2800,14 @@ function applyScheduledBreaks(){
     }
     // Short stop, part didn't move: Positioning Operator (pretag.py).
     const at = el.dataset.autotag;
-    if (at && EL[at] && state[i]?.verdict === undefined){
+    if (at === 'changeover'){
+      if (state[i]?.verdict === undefined && state[i]?.swap === undefined && state[i]?.cycleEnd == null){
+        state[i] = state[i] || {};
+        state[i].swap = true; state[i].cycleEnd = 0; state[i].autoEnd = true; state[i].auto = true; changed = true;
+      }
+    } else if (at && EL[at] && state[i]?.verdict === undefined){
       state[i] = state[i] || {};
       state[i].verdict = at; state[i].auto = true; changed = true;
-      if (at === 'changeover' && state[i].cycleEnd == null){ state[i].cycleEnd = 0; state[i].autoEnd = true; }
     }
   });
   if (changed) store();
@@ -2767,7 +2860,7 @@ document.addEventListener('keydown', e=>{
   const hr = hit && hit.offsetParent !== null ? hit.getBoundingClientRect() : null;
   const el = (hr && hr.bottom > 60 && hr.top < window.innerHeight) ? hit : centeredGap();
   if (!el || isCam(el)) return;
-  if (bk) newBucket(el.dataset.i);
+  if (bk) splitSwap(el.dataset.i);
   else if (n === 'P') setVerdict(el.dataset.i, 'study_pause');
   else if (n === 'X') endAndExport(el.dataset.i);
   else if (n === 'E') toggleCycleEnd(el.dataset.i); else if (n === 7) openMore(el.dataset.i); else setVerdict(el.dataset.i, QUICK[n - 1]);
