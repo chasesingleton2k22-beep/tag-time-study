@@ -1367,6 +1367,14 @@ async function vrStartup(){
   if (VR.outStatus === 'on') await vrLoadSessions(); else vrRender();
 }
 async function vrFile(dir, parts){ for (let i = 0; i < parts.length - 1; i++) dir = await dir.getDirectoryHandle(parts[i]); return (await dir.getFileHandle(parts[parts.length - 1])).getFile(); }
+// Turn a photo upright (degrees counterclockwise). The file on disk stays as the camera made it.
+async function vrRotate(file, deg){
+  const bmp = await createImageBitmap(file), w = bmp.width, h = bmp.height, sw = deg % 180 !== 0;
+  const c = document.createElement('canvas'); c.width = sw ? h : w; c.height = sw ? w : h;
+  const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(-deg * Math.PI / 180); x.drawImage(bmp, -w / 2, -h / 2);
+  if (bmp.close) bmp.close();
+  return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.9));
+}
 async function vrJson(rel){ try { return JSON.parse(await (await vrFile(VR.out, rel.split('/'))).text()); } catch (e) { return null; } }
 async function vrLoadSessions(){
   VR.err = '';
@@ -1503,13 +1511,16 @@ async function vrOpenSession(id){
   (rep.report.gaps || []).forEach(g => (g.filmstrip || []).forEach(f => f.path && paths.add(f.path)));
   (rep.report.camera_off || []).forEach(c => ['before_frame', 'after_frame'].forEach(k => c[k] && paths.add(c[k])));
   const photos = {}, dirs = {}; let n = 0;
+  const rot = ((Number(rep.report.rotate_ccw) || 0) % 360 + 360) % 360;   // the camera was aimed by hand: degrees counterclockwise to turn it upright
   for (const p of paths) {
     const rel = vrRel(p); if (!rel) continue;
     const dk = rel.slice(0, -1).join('/');
     try {
       if (!(dk in dirs)) { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); dirs[dk] = d; }
       if (!dirs[dk]) continue;
-      const u = URL.createObjectURL(await (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile()); photos[p] = u; VR.urls.push(u);
+      let pf = await (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile();
+      if (rot) { try { pf = await vrRotate(pf, rot) || pf; } catch (e) {} }
+      const u = URL.createObjectURL(pf); photos[p] = u; VR.urls.push(u);
     } catch (e) { if (!(dk in dirs)) dirs[dk] = null; }
     if (++n % 40 === 0) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… photos ${n} of ${paths.size}`;
   }

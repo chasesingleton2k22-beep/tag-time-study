@@ -154,6 +154,8 @@ body.hide-done .gap.done{display:none}
   overflow:hidden;background:var(--panel2);scroll-snap-align:start}
 .fframe{position:relative}
 .fframe img{width:100%;display:block;cursor:zoom-in;aspect-ratio:16/9;object-fit:cover}
+html.portrait .fframe{width:min(200px,60vw)}
+html.portrait .fframe img{aspect-ratio:9/16}
 .flabel{position:absolute;left:8px;top:8px;max-width:calc(100% - 64px);padding:3px 9px;border-radius:6px;font-size:12.5px;font-weight:800;
   color:#fff;box-shadow:0 1px 5px rgba(0,0,0,.5);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;text-shadow:0 1px 2px rgba(0,0,0,.45)}
 .flabel.todo{background:rgba(9,29,68,.78) !important;border:1px dashed #fff;font-weight:600}
@@ -261,6 +263,12 @@ kbd{background:var(--panel2);border:1px solid var(--line);border-bottom-width:2p
 .watch.ghost{background:transparent;color:var(--accent)}
 #vidDlg{background:#000;color:#fff;width:min(1280px,96vw);max-width:96vw}
 #vidDlg video{display:block;width:100%;max-height:72vh;background:#000}
+#vwrap{position:relative}
+#vidDlg.vrot #vwrap{overflow:hidden;background:#000}
+#vidDlg.vrot video{position:absolute;left:50%;top:50%;width:auto;max-height:none;cursor:pointer;transform-origin:center}
+#vidDlg.fmode #vwrap{display:none}
+#vPlayBtn{display:none}
+#vidDlg.vrot #vPlayBtn{display:inline-block}
 .vhead{display:flex;align-items:center;gap:12px;padding:10px 14px;font-size:14px}
 .vhead b{font-size:15px}
 .vstat{margin-left:auto;font-variant-numeric:tabular-nums;color:#ffd54f;font-weight:700}
@@ -1032,10 +1040,11 @@ function camCard(k, c){
     <span class="vstat" id="vStat"></span>
     <button class="tbtn bwbtn" onclick="toggleBW()" title="Black and white view">&#9680; <span class="lbl">Black &amp; white</span></button>
     <button class="tbtn" onclick="document.getElementById('vidDlg').close()">&times; Close</button></div>
-  <video id="vid" controls preload="metadata" ontimeupdate="vStatus()" onended="vEnded()" onerror="vError()"></video>
+  <div id="vwrap"><video id="vid" controls preload="metadata" ontimeupdate="vStatus()" onended="vEnded()" onerror="vError()" onloadedmetadata="fitRot()"></video></div>
   <div id="fview"><img id="fimg" alt="Photo from the gap"><div id="fcap"></div></div>
   <div class="vmsg" id="vmsg"></div>
   <div class="vbar">
+    <button id="vPlayBtn" onclick="vToggle()" title="Play / Pause (Space)">&#9199; Play / Pause</button>
     <button id="vStartBtn" onclick="vStart()">&#9198; Gap start</button>
     <button onclick="nudge(-10)">&minus;10 s</button><button onclick="nudge(-1)">&minus;1 s</button>
     <button onclick="frameStep(-1)" title="Back one frame (,)">&#9664;| frame</button><button onclick="frameStep(1)" title="Forward one frame (.)">frame |&#9654;</button>
@@ -1947,6 +1956,21 @@ const VIDEO_FALLBACK = 'file:///C:/TimeStudy/demo_video/';
 let vTry = 0, vLocal = 0;
 let vk = -1, vFrom = 0, vTo = 0, vKind = 'gap';
 const vEl = () => document.getElementById('vid');
+/* Camera aimed by hand = sideways footage: the report says how many degrees counterclockwise turn it upright (rotate_ccw). */
+const ROT = ((Number(R.rotate_ccw) || 0) % 360 + 360) % 360;
+function vToggle(){ const v = vEl(); v.paused ? v.play().catch(()=>{}) : v.pause(); }
+function fitRot(){
+  if (!ROT) return; const v = vEl(), w = v.videoWidth, hh = v.videoHeight, wrap = document.getElementById('vwrap'), dlg = document.getElementById('vidDlg');
+  const cw = wrap.clientWidth; if (!w || !hh || !cw) return;
+  const sw = ROT % 180 !== 0, dw = sw ? hh : w, dh = sw ? w : hh, maxH = innerHeight * (dlg.classList.contains('tagging') ? 0.5 : 0.72), k = Math.min(cw / dw, maxH / dh);
+  wrap.style.height = Math.round(dh * k) + 'px'; v.style.width = Math.round(w * k) + 'px'; v.style.height = Math.round(hh * k) + 'px';
+  v.style.transform = 'translate(-50%,-50%) rotate(-' + ROT + 'deg)';
+}
+if (ROT) {
+  if (ROT % 180) document.documentElement.classList.add('portrait');   /* upright photos are tall: don't crop them into 16:9 */
+  document.getElementById('vidDlg').classList.add('vrot'); const v0 = vEl(); v0.removeAttribute('controls'); v0.onclick = vToggle;   // the player's own buttons would turn sideways with it
+  addEventListener('resize', fitRot); new MutationObserver(fitRot).observe(document.getElementById('vidDlg'), { attributes: true, attributeFilter: ['class', 'open'] });
+}
 
 function chunkAt(t){
   for (let k = 0; k < CHUNKS.length; k++){
