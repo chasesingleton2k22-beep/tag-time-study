@@ -3785,6 +3785,31 @@ function setPref(k, field, v){
   else { const f = prefs.cycles[k] = prefs.cycles[k] || {}; f[field] = v; if (field === 'op') f.opSet = true; }
   store();
 }
+/* "Same as the cycle above" (Chase 12/15): copy one cycle's details (part #, frame, width, teeth, operator, step) onto another in one tap.
+   onlyEmpty = fill just the empty boxes (used by the fill-all button); otherwise the whole card is overwritten. */
+const SAME_FIELDS = ['pn', 'fn', 'fw', 'tt', 'nt', 'et', 'qty', 'proc'];
+function copyDetails(fromK, toK, onlyEmpty){
+  const prefs = exportPrefs(), a = prefs.cycles[fromK] || {}, b = prefs.cycles[toK] = prefs.cycles[toK] || {};
+  let n = 0;
+  SAME_FIELDS.forEach(f=>{ if (a[f] && (!onlyEmpty || !b[f])){ b[f] = a[f]; n++; } });
+  const op = opOf(a);
+  if (op && (!onlyEmpty || !opOf(b))){ b.op = op; b.opSet = true; n++; }
+  if (n){ delete b.autoNote; delete b.autoDay; delete b.prefilled; if (a.nokey && !onlyEmpty) b.nokey = a.nokey; }
+  return n;
+}
+function reopenExport(){
+  const body = document.getElementById('expBody'), dlg = document.getElementById('expDlg'), t1 = body.scrollTop, t2 = dlg.scrollTop;
+  openExport(); body.scrollTop = t1; dlg.scrollTop = t2;
+}
+function sameAsPrev(k, prevK){ const n = copyDetails(prevK, k, false); store(); reopenExport(); if (!n) exMsg('The cycle above has no details yet, so there is nothing to copy. Fill it in first.'); }
+function fillFromFirst(){
+  const list = buildBuckets().filter(b=>!b._deleted && !b._discard && !b._done && !b._carriedOut);
+  if (list.length < 2) return;
+  const first = Math.round(list[0]._from); let n = 0;
+  list.slice(1).forEach(b=>{ n += copyDetails(first, Math.round(b._from), true); });
+  store(); reopenExport();
+  exMsg(n ? 'Filled ' + n + ' empty box' + (n === 1 ? '' : 'es') + ' from Cycle 1. Anything you had typed was left alone.' : 'Nothing to fill: the other cycles already have details, or Cycle 1 is empty.');
+}
 function openExport(){
   closeMenu();
   const body = document.getElementById('expBody'), go = document.getElementById('expGo');
@@ -3811,6 +3836,9 @@ function openExport(){
     'Its gaps fold away and you keep reviewing; the next <b>End &amp; export</b> takes everything from here to there.</div>';
   else h += '<p class="sub" style="margin-top:-6px">' + (buckets.length > 1 ? 'Each <b>\u25A0 End cycle</b> mark starts a new cycle. ' : 'One cycle \u2014 press <b>\u25A0 End cycle here</b> on a gap to split it. ') +
     'Cycles left without a <b>Part # or Frame #</b> stay out of the file unless you tick \u201cno part #\u201d.</p>';
+  { const fl = all.filter(x=>!x._deleted && !x._discard && !x._done && !x._carriedOut), f0 = fl.length ? (prefs.cycles[Math.round(fl[0]._from)] || {}) : {};
+    if (!only && fl.length > 1 && (f0.pn || f0.fn)) h += '<button class="btn ghost" style="margin:0 0 10px" onclick="fillFromFirst()">\u21BA Fill every empty box from Cycle 1</button>'; }
+  const prevLive = n => { const p = all.filter(x=>!x._discard)[n - 1]; return p ? Math.round(p._from) : null; };
   buckets.forEach((b, n)=>{
     const k = Math.round(b._from);
     if (!b._discard && !b._done && !b._carriedOut){ if (!noteFill(k)) dayAutoFill(k); }
@@ -3837,7 +3865,8 @@ function openExport(){
     h += '<div class="xcyc"><h4><span id="xs' + k + '" style="float:right;font-size:12.5px;font-weight:700"></span>' +
       'Cycle ' + (n + 1) + '<span>' + fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) + '</span></h4>' +
       ((Math.min(b._to, SESSION_SPAN) - b._from) < 300 ? '<div class="xnums" style="color:var(--high)">\u26a0 Only ' + fmtDur(Math.min(b._to, SESSION_SPAN) - b._from) + ' long \u2014 if this isn\u2019t its own bucket, press \u201c\u2702 Not a bucket\u201d below (your answers stay as they are).</div>' : '') +
-      '<button class="btn ghost" style="margin:0 0 8px" onclick="bdOpen(' + k + ',true)">&#128269; Possible part numbers\u2026</button>' +
+      '<button class="btn ghost" style="margin:0 8px 8px 0" onclick="bdOpen(' + k + ',true)">&#128269; Possible part numbers\u2026</button>' +
+      (n > 0 && !only && prevLive(n) !== null ? '<button class="btn ghost" style="margin:0 0 8px" onclick="sameAsPrev(' + k + ',' + prevLive(n) + ')">\u21BA Same as Cycle ' + n + '</button>' : '') +
       '<div class="xgrid">' +
       field(k, 'pn', 'Part Number', f.pn, true) +
       ((layout === 'dual' || layout === 'frame') ? field(k, 'fn', 'Frame #', f.fn, true) + field(k, 'fw', 'Frame Width', f.fw, true) : '') +
