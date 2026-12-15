@@ -663,8 +663,25 @@ function tabsFor(stream, a){
 }
 function procForTab(tab, stream, a){ return ((a.PROCESSES_BY_STREAM && a.PROCESSES_BY_STREAM[stream]) || []).find(p => tabOf(p, stream, a) === tab) || tab; }
 // Key the dashboards group by: part # or "frame / width". Upper-case like Excel's lookups (330x2 = 330X2).
+/* One frame, one spelling (Chase 12/15): 330 and 330X2 are the same frame, and so are 120/150/450 and their X2, and 200X is 200X2.
+   A bare frame number counts as its X2 frame when that X2 frame exists in the Database (or is one of the known four). Nothing in the data changes. */
+let x2Cache = null, x2Sig = '';
+function x2Set(){
+  const dd = DBF.data, sig = dd ? (dd.cycles || []).length + ':' + (dd.excelHistory || []).length : '0';
+  if (x2Cache && x2Sig === sig) return x2Cache;
+  const set = new Set(['120', '150', '330', '450']), add = f => { const m = /^(\d{2,3})X2$/i.exec(String(f || '').trim()); if (m) set.add(m[1]); };
+  if (dd){ (dd.cycles || []).forEach(c => add(c.header && c.header.frameNumber)); (dd.excelHistory || []).forEach(r => add(r.row && r.row.frameNum)); }
+  x2Cache = set; x2Sig = sig; return set;
+}
+function frameNorm(f){
+  const u = String(f ?? '').trim().toUpperCase();
+  if (/^\d{2,3}X$/.test(u)) return u + '2';
+  if (/^\d{2,3}$/.test(u) && x2Set().has(u)) return u + 'X2';
+  return u;
+}
+window.frameNorm = frameNorm;
 function keyFrom(stream, part, frame, width, a){
-  const fr = String(frame ?? '').trim() ? String(frame).trim().toUpperCase() + (String(width ?? '').trim() ? ' / ' + String(width).trim() : '') : '';
+  const fr = String(frame ?? '').trim() ? frameNorm(frame) + (String(width ?? '').trim() ? ' / ' + String(width).trim() : '') : '';
   const pn = String(part ?? '').trim().toUpperCase();
   if (a.isPart(stream)) return pn;
   if (a.isDual(stream)) return pn || fr;
@@ -2092,7 +2109,6 @@ function vrRender(){
     archRows.sort((a, b) => String(b.s.date).localeCompare(String(a.s.date))).map(({ x, s }) => `<tr><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc([s.plant, ...(s.groups || []), s.stream].join(' › '))}</td><td>${esc(s.process || '')}</td><td>${x.auto ? '<span class="note">in the Database</span>' : new Date(x.at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</td>` +
       `<td style="text-align:right"><button class="btn ghost" type="button" data-unarch="${esc(x.id)}">Put back</button></td></tr>`).join('') + `</tbody></table></div></details>`;
   if (removed.length) list += `<p class="note" style="margin-top:10px">${removed.length} session${removed.length !== 1 ? 's were' : ' was'} removed on the old Gap Review page and ${removed.length !== 1 ? 'are' : 'is'} hidden here too.</p>`;
-  if (sampling.length) list += `<p class="note" style="margin-top:10px">${sampling.length} Fab Tables work-sampling session${sampling.length !== 1 ? 's stay' : ' stays'} on the old Gap Review page for now.</p>`;
   $('vr-list').innerHTML = list + vrFootageHtml();
   $('vr-list').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => vrOpenSession(tr.dataset.open));
   $('vr-list').querySelectorAll('[data-done]').forEach(b => b.onclick = e => { e.stopPropagation(); vrMarkDone(b.dataset.done, true); });
@@ -2271,8 +2287,7 @@ const HOWTO = {
       <li>Drag <b>TAG Time Study Footage</b> from the Seagate onto the app. That lets the clips play.</li>
       <li>Both are remembered. On a new visit, press <b>Reconnect everything</b>.</li></ol>`],
     ['Open a session', `<ul><li>Sessions are listed by plant and department, newest first. Each row has one <b>Status</b>: <i>Not started</i>, <i>12 of 33 answered</i>, <i>Ready to save</i> or <b>✓ In the Database</b>. Sessions that need work are on top, finished ones at the bottom. A finished session has an <b>✕</b> that moves it to the Archive (closed list at the bottom, <b>Put back</b> returns it).</li>
-      <li>Press <b>Open</b>. <b>&larr; All sessions</b> at the top takes you back to the list.</li>
-      <li>Fab Tables work sampling still opens on the old Gap Review page.</li></ul>`],
+      <li>Press <b>Open</b>. <b>&larr; All sessions</b> at the top takes you back to the list.</li></ul>`],
     ['Answer a gap', `<ul><li>Each card is a stretch of 30 seconds or more with no welding.</li>
       <li>Tap what it was. The first six are on keys <b>1&ndash;6</b>; <b>More choices&hellip;</b> (key <b>7</b>) has every element.</li>
       <li><b>Nobody on the part</b> (key <b>P</b>) is Study Pause: kept, but not counted in the cycle.</li>

@@ -3716,7 +3716,7 @@ function bdCandidates(){
 /* Every part # / frame + width we know of, for the drop-downs on the Part Number and Frame # boxes (Chase 12/15). */
 function knownAll(){
   const map = new Map(), put = (o, src)=>{
-    const dc = decodePN(o.pn); o = {pn: String(o.pn || '').toUpperCase().trim(), frame: String(o.frame || dc.frame || '').toUpperCase().trim(), width: String(o.width || dc.width || '').trim(), teeth: o.teeth || dc.teeth || '', tooth: o.tooth || dc.tooth || '', unconf: !!o.unconf || !o.teeth, src};
+    const dc = decodePN(o.pn); o = {pn: String(o.pn || '').toUpperCase().trim(), frame: (w=>w && w.frameNorm ? w.frameNorm(String(o.frame || dc.frame || '')) : String(o.frame || dc.frame || '').toUpperCase().trim())(window.parent), width: String(o.width || dc.width || '').trim(), teeth: o.teeth || dc.teeth || '', tooth: o.tooth || dc.tooth || '', unconf: !!o.unconf || !o.teeth, src};
     if (!o.pn && !o.frame) return; const key = o.pn || (o.width + '|' + o.frame); if (!map.has(key)) map.set(key, o);
   };
   try { bdCandidates().forEach(o=>put(Object.assign({}, o), [...o.src][0])); } catch (e) {}
