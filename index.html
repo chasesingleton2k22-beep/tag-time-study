@@ -1555,6 +1555,16 @@ function vrDbCell(s){
   if (g && g[g.length - 1].id !== id && vrInDb(g[g.length - 1].id)) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">with ${esc(g[g.length - 1].label)}</span>`;
   return p.saved ? `${p.saved} bucket${p.saved !== 1 ? 's' : ''} saved` : '<span class="note">not saved</span>';
 }
+/* Archive (Chase 12/15): a session that's in the Database can be cleared off the list with the X; it waits in the Archive, and Put back returns it. */
+function vrArchived(){ const r = vrReviewStore(); let a = r && Array.isArray(r.archived) ? r.archived : null; if (!a){ try { a = JSON.parse(localStorage.getItem('tag_vr_archived') || '[]') || []; } catch (e) { a = []; } } return a; }
+function vrSetArchived(list){
+  const r = vrReviewStore(); if (r) r.archived = list;
+  try { localStorage.setItem('tag_vr_archived', JSON.stringify(list)); } catch (e) {}
+  if (r){ clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(() => {}), 800); }
+}
+function vrDone(s){ return /In the Database/.test(vrDbCell(s)); }
+function vrArchive(id){ const a = vrArchived().filter(x => x.id !== id); a.push({ id, at: new Date().toISOString() }); vrSetArchived(a); vrRender(); toast('Moved to the Archive. Put it back any time from the Archive at the bottom of the list.'); }
+function vrUnarchive(id){ vrSetArchived(vrArchived().filter(x => x.id !== id)); vrRender(); }
 function vrCloseSession(){
   vrReviewStatus();
   vrLocalToFile();
@@ -2011,7 +2021,8 @@ function vrRender(){
 
   // sessions, by plant and department, newest first
   let removed = []; try { removed = JSON.parse(localStorage.getItem('tag_gap_removed') || '[]') || []; } catch (e) {}
-  const gapS = VR.sessions.filter(s => s.mode !== 'sampling' && !removed.includes(s.reviewKey || s.id)), sampling = VR.sessions.filter(s => s.mode === 'sampling');
+  const arch = vrArchived(), archIds = new Set(arch.map(x => x.id));
+  const gapS = VR.sessions.filter(s => s.mode !== 'sampling' && !removed.includes(s.reviewKey || s.id) && !archIds.has(s.reviewKey || s.id)), sampling = VR.sessions.filter(s => s.mode === 'sampling');
   if (VR.outStatus !== 'on') { $('vr-list').innerHTML = ''; return; }
   const groups = new Map();
   gapS.forEach(s => { const k = s.plant + ' › ' + [...(s.groups || []), s.stream].join(' › '); if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); });
@@ -2020,14 +2031,20 @@ function vrRender(){
     list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th style="text-align:right">Answered</th><th>In the Database</th><th></th></tr></thead><tbody>` +
       ss.slice().sort((a, b) => String(b.date).localeCompare(String(a.date))).map(s => { const p = vrProgress(s), full = p.total && p.done >= p.total;
         return `<tr data-open="${esc(s.id)}"><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc(s.process || '')}</td><td>${esc(s.duration || '')}</td>` +
-          `<td style="text-align:right;color:${full ? 'var(--good)' : 'inherit'};font-weight:700">${p.done} / ${p.total}</td><td>${vrDbCell(s)}</td><td style="text-align:right"><button class="btn" type="button">Open</button></td></tr>`; }).join('') +
+          `<td style="text-align:right;color:${full ? 'var(--good)' : 'inherit'};font-weight:700">${p.done} / ${p.total}</td><td>${vrDbCell(s)}</td><td style="text-align:right;white-space:nowrap"><button class="btn" type="button">Open</button>${vrDone(s) ? ` <button class="btn ghost" type="button" data-arch="${esc(s.reviewKey || s.id)}" title="It's in the Database: clear it off this list (it goes to the Archive)" style="padding:4px 10px;font-weight:800">✕</button>` : ''}</td></tr>`; }).join('') +
       `</tbody></table></div></div>`;
   });
-  if (!gapS.length) list = '<p class="note">No camera sessions found in that folder yet.</p>';
+  if (!gapS.length) list = archIds.size ? '<p class="note">Every session is in the Database and archived. Nothing left to do here.</p>' : '<p class="note">No camera sessions found in that folder yet.</p>';
+  const archRows = arch.map(x => ({ x, s: VR.sessions.find(q => (q.reviewKey || q.id) === x.id) })).filter(o => o.s);
+  if (archRows.length) list += `<details class="card" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">📦 Archive <span class="note">· ${archRows.length} session${archRows.length !== 1 ? 's' : ''} in the Database, cleared off the list</span></summary><div class="dbwrap" style="max-height:none;margin-top:8px"><table class="db"><thead><tr><th>Date</th><th>Where</th><th>Process</th><th>Archived</th><th></th></tr></thead><tbody>` +
+    archRows.sort((a, b) => String(b.s.date).localeCompare(String(a.s.date))).map(({ x, s }) => `<tr><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc([s.plant, ...(s.groups || []), s.stream].join(' › '))}</td><td>${esc(s.process || '')}</td><td>${new Date(x.at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</td>` +
+      `<td style="text-align:right"><button class="btn ghost" type="button" data-unarch="${esc(x.id)}">Put back</button></td></tr>`).join('') + `</tbody></table></div></details>`;
   if (removed.length) list += `<p class="note" style="margin-top:10px">${removed.length} session${removed.length !== 1 ? 's were' : ' was'} removed on the old Gap Review page and ${removed.length !== 1 ? 'are' : 'is'} hidden here too.</p>`;
   if (sampling.length) list += `<p class="note" style="margin-top:10px">${sampling.length} Fab Tables work-sampling session${sampling.length !== 1 ? 's stay' : ' stays'} on the old Gap Review page for now.</p>`;
   $('vr-list').innerHTML = list + vrFootageHtml();
   $('vr-list').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => vrOpenSession(tr.dataset.open));
+  $('vr-list').querySelectorAll('[data-arch]').forEach(b => b.onclick = e => { e.stopPropagation(); vrArchive(b.dataset.arch); });
+  $('vr-list').querySelectorAll('[data-unarch]').forEach(b => b.onclick = () => vrUnarchive(b.dataset.unarch));
 }
 vrStartup();
 
@@ -2110,10 +2127,7 @@ function vrFootageHtml(){
   const head = d
     ? `<b>${free.toLocaleString()} GB free</b> of ${Number(d.total_gb).toLocaleString()} GB <span class="note">(as of ${new Date(d.at).toLocaleString([], { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })})</span> · about <b>${shifts} more full shifts</b> with the Vivitar (~180 GB a shift)${free < 200 ? ' · <b style="color:var(--bad)">Getting full: delete the oldest day marked safe.</b>' : ''}`
     : `<span class="note">Free space isn't known yet (it's written to the drive each time footage is copied).</span>`;
-  return `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 6px">Footage on the drive</h2><p style="margin:0 0 10px">${head} · footage uses ${gb(used)}</p>
-    ${summary}
-    <div class="dbwrap" style="max-height:none"><table class="db"><thead><tr><th>Day folder</th><th style="text-align:right">Size</th><th>What’s reviewed and exported</th><th>Can it be deleted?</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="note">No footage folders found.</td></tr>'}</tbody></table></div>
-    <p class="note" style="margin:8px 0 0">A day is <b>safe to delete</b> only when <b>every</b> session filmed in it is fully <b>reviewed</b> (every gap answered) and <b>exported</b> (every bucket saved to the Database). Deleted days still open with the photos. The app never deletes anything itself: delete the folder in File Explorer.</p></div>`;
+  return `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 6px">Footage on the drive</h2><p style="margin:0">${head} · footage uses ${gb(used)}</p></div>`;
 }
 
 /* ---- Reconnect everything: one click on a new visit (Edge asks again for files and folders once per visit) ---- */
