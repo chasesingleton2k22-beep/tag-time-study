@@ -1661,8 +1661,8 @@ html[data-theme="light"] .vr-stage,html.theme-light .vr-stage{--st-word:#0d2b5c;
 .st-pop{animation:stPop .5s ease-out}
 @keyframes stPop{0%{transform:scale(1)}40%{transform:scale(1.14) translateY(-6px)}100%{transform:none}}
 .vr-cam svg,.st-watch svg,.st-weld svg,.st-seat svg{display:block;width:100%;height:auto}
-.st-ts .st-seat{width:clamp(120px,min(calc((100vh - 580px) * 1.1),20vw),280px)}.st-ts .st-watch.shoulder{position:absolute;z-index:2}@media (max-width:700px){.st-ts .st-seat{display:none}}
-@media (min-width:1300px){#screen-plant-select .hm-body{max-width:none}#screen-plant-select .hm-body>:not(.st-ts){width:100%;max-width:1248px;margin-left:auto;margin-right:auto}.st-ts .st-seat{width:clamp(120px,calc((100vh - 560px) * 1.15),360px)}}
+.st-ts .st-seat{width:clamp(160px,min(calc((100vh - 572px) * 1.55),27vw),380px)}.st-ts .st-watch.shoulder{position:absolute;z-index:2}@media (max-width:700px){.st-ts .st-seat{display:none}}
+@media (min-width:1300px){#screen-plant-select .hm-body{max-width:none}#screen-plant-select .hm-body>:not(.st-ts){width:100%;max-width:1248px;margin-left:auto;margin-right:auto}.st-ts .st-seat{width:clamp(160px,calc((100vh - 560px) * 1.4),420px)}}
 .st-vr .vr-rail-l{flex-direction:column;align-items:flex-start;gap:0}.st-vr .st-weld{width:240px;align-self:flex-end}.st-vr .vr-cam{width:180px;margin-top:-14px}
 .wd-arc{animation:wdFlick .13s steps(2) infinite}.wd-glow{animation:wdFlick .21s steps(3) infinite}
 @keyframes wdFlick{0%{opacity:1}50%{opacity:.55}}
@@ -1898,7 +1898,7 @@ const STAGE_ART = { cam: `<svg viewBox="0 0 270 230" aria-hidden="true">
   <g class="sw-hand"><line x1="100" y1="148" x2="100" y2="64" stroke="#ff3b30" stroke-width="2.4" stroke-linecap="round"/><circle cx="100" cy="64" r="2.6" fill="#ff3b30"/><rect x="97.5" y="132" width="5" height="18" rx="2" fill="#ff3b30"/></g>
   <circle cx="100" cy="132" r="6" fill="#ff3b30" stroke="#7a1010"/><circle cx="100" cy="132" r="2.2" fill="#fff"/>
   <g clip-path="url(#swFaceClip)"><path d="M30 60 L120 40 L60 150 Z" fill="url(#swGlass)"/><rect class="sw-glint" x="20" y="40" width="14" height="190" fill="#fff" opacity=".0" transform="rotate(28 100 132)"/></g>
-</svg>`, seat: `<svg viewBox="0 0 268 214" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+</svg>`, seat: `<svg viewBox="0 40 268 174" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
   <defs>
     <linearGradient id="w2Steel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d3d9e2"/><stop offset=".6" stop-color="#9aa4b3"/><stop offset="1" stop-color="#6b7484"/></linearGradient>
     <linearGradient id="w2Floor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a414e"/><stop offset="1" stop-color="#5f6776"/></linearGradient>
@@ -2033,7 +2033,7 @@ function mountStage(root, kind, frameEl, getStats){
       t.setAttribute('x', x.toFixed(1)); t.setAttribute('y', y); t.setAttribute('class', 'st-l' + (c === '.' ? ' dot' : '')); t.textContent = c;
       wordsG.appendChild(t); letters.push({ t, cx: x + cw / 2, cy: y - FS * .36 }); x += cw + 2; }); wordsRight = Math.max(wordsRight, x); });
   /* Lay the scene out around the words: the bucket digs where the dirt on the words slopes down, the pile behind sits where it dumps after swinging round. */
-  const P0 = [236, 142], T = [-130, -58], S = [1, 82], SX = 264, OFF = Math.round(wordsRight - 40), W = OFF + 602;
+  const P0 = [236, 142], T = [-130, -58], S = [1, 82], SX = 264, OFF = Math.round(wordsRight - 40), W = OFF + 584;
   q('#exc-svg').setAttribute('viewBox', `0 0 ${W} 218`); q('#st-sky').setAttribute('transform', `translate(${W - 34} 24)`); q('#st-mach').setAttribute('transform', `translate(${OFF} 0)`); q('.st-ground').setAttribute('width', W);
   /* Chattanooga in the background: Lookout Mountain, the river, the Walnut Street walking bridge, the Aquarium's glass peaks and downtown */
   (function city(){
@@ -2111,7 +2111,7 @@ function mountStage(root, kind, frameEl, getStats){
   const PROF = {
     /* scoop the dirt off the words, swing round, dump it in the truck */
     dig: { arm: [[0, REST], [1.3, REACH], [2.3, DIG], [3.6, SCOOP], [4.6, TLIFT], [5.8, TCARRY], [6.6, TDUMP], [7.3, TDUMP], [8.1, TCARRY], [8.8, REST]],
-           sw: [[0, 1], [4.7, 1], [5.7, -1], [7.4, -1], [8.4, 1], [8.8, 1]], carry: [3.0, 6.5], drop: 6.45, ev: [[0, 'truckIn'], [3.0, 'mound-'], [6.8, 'load+'], [7.6, 'truckDone']] },
+           sw: [[0, 1], [4.7, 1], [5.7, -1], [7.4, -1], [8.4, 1], [8.8, 1]], carry: [3.0, 6.5], drop: 6.45, ev: [[3.0, 'mound-'], [6.8, 'rear+']] },
     /* a cycle was just saved: words out, a spin and a bucket wave */
     cheer: { arm: [[0, REST], [0.9, [40, -10, -30]], [1.25, [40, -10, 12]], [1.6, [40, -10, -30]], [1.95, [40, -10, 12]], [2.3, [40, -10, -30]], [2.65, [40, -10, 12]], [3.4, [38, -12, -20]], [6.4, [38, -12, -20]], [8.8, REST]],
              sw: [[0, 1], [3.6, 1], [4.4, -1], [5.2, 1], [8.8, 1]], ev: [] },
@@ -2124,17 +2124,18 @@ function mountStage(root, kind, frameEl, getStats){
     throw: { arm: [[0, REST], [1.0, REST], [1.9, REACH], [2.6, DIG], [3.6, SCOOP], [4.6, LIFT], [5.6, CARRY], [6.4, DUMP], [7.3, DUMP], [8.8, REST]],
              sw: [[0, 1], [0.2, 1], [1.1, -1], [4.6, -1], [5.5, 1], [8.8, 1]], carry: [3.0, 6.2], ev: [[6.15, 'throw']] },
     hold: { arm: [[0, REST], [4.4, IDLE], [8.8, REST]], sw: [[0, 1], [8.8, 1]], ev: [] },
-    /* Time Study: swing round, scoop the pile the truck dropped behind, load it straight back into the truck */
+    /* Time Study: swing round, scoop off the pile behind, lift it high and drop it back on top */
     haul: { arm: [[0, REST], [1.0, REST], [1.9, REACH], [2.6, DIG], [3.6, SCOOP], [4.6, TLIFT], [5.8, TCARRY], [6.6, TDUMP], [7.3, TDUMP], [8.1, TCARRY], [8.8, REST]],
-            sw: [[0, 1], [0.2, 1], [1.1, -1], [8.0, -1], [8.7, 1], [8.8, 1]], carry: [3.0, 6.5], drop: 6.45, ev: [[0, 'truckIn'], [3.0, 'rear-'], [6.8, 'load+'], [7.6, 'truckDone']] }
+            sw: [[0, 1], [0.2, 1], [1.1, -1], [8.0, -1], [8.7, 1], [8.8, 1]], carry: [3.0, 6.5], drop: 6.45, ev: [[3.0, 'rear-'], [6.8, 'rear+']] }
   };
   /* Video Review: throw the words out, read, bury them, dig the pile back down. Time Study: start buried, dig them out, read, bury them. */
-  const PLAN = kind === 'ts' ? ['dig', 'dig', 'hold', 'deliver', 'haul', 'haul', 'haul'] : ['throw', 'hold', 'bury', 'bury', 'bury', 'dig', 'dig', 'dig', 'deliver'];
+  const PLAN = kind === 'ts' ? ['dig', 'dig', 'hold', 'haul', 'hold', 'haul'] : ['throw', 'hold', 'bury', 'bury', 'bury', 'dig', 'dig', 'dig'];
   const LOOP0 = kind === 'ts' ? 2 : 0;   /* Time Study digs the words out once at the start, then never buries them again */
   const still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const animated = !still && !!Element.prototype.animate;
   if (still) root.querySelectorAll('svg').forEach(v => { try { v.pauseAnimations(); } catch (e) {} });
   let mound = 0, moundT = 0, rear = 3, rearT = 3, heap = 1, bed = 0, bedT = 0, nowS = 0;   /* rear = the pile the truck tipped behind the excavator, bed = the load in the truck */
+  q('#st-truck').style.display = 'none';   /* no truck: the excavator piles the dirt behind itself */
   const truck = q('#st-truck'), trBed = q('#tr-bed'), trLoads = [q('#tr-load'), q('#tr-load2')], spokes = [...root.querySelectorAll('.tr-spoke')];
   const LOADX = OFF + 478, DUMPX = OFF + 500, AWAY = W + 90;
   const tw = { x: { from: AWAY, to: AWAY, s: 0, d: 1 }, tip: { from: 0, to: 0, s: 0, d: 1 } };
@@ -2167,6 +2168,7 @@ function mountStage(root, kind, frameEl, getStats){
     else if (what === 'tipUp') { tween('tip', 44, 1.5); setTimeout(() => { bedT = 0; rearT = 3; }, 450); }
     else if (what === 'tipDown') tween('tip', 0, 1.1);
     else if (what === 'rear-') rearT = Math.max(0, rearT - 1);
+    else if (what === 'rear+') { rearT = Math.min(3, rearT + heap); heap = 1; }
     else if (what === 'throw') throwWords(wBktScene([16, 34]));
   }
   /* ── Real work: the truck sign, the stopwatch and a celebration when a cycle (or a review) is saved ── */
@@ -2190,7 +2192,7 @@ function mountStage(root, kind, frameEl, getStats){
     if (!animated) return;
     banner(text);
     const b = wBktNow([0, 30]); burst(b[0], b[1], 40, ['#ffd54f', '#e6b020', '#ffffff', '#2f5ca8'], 170);
-    if (moundT > 0 || mound > .02) { for (let k = 0; k < 6; k++) burst(30 + k * (wordsRight - 30) / 5, 40 + mound * 20, 5, ['#8f6b45'], 120); moundT = 0; fast = 3; }
+    if (moundT > 0 || mound > .02) { for (let k = 0; k < 6; k++) burst(30 + k * (wordsRight - 30) / 5, 40 + mound * 20, 5, ['#8f6b45'], 120); moundT = 0; rearT = 3; fast = 3; }
     letters.forEach(({ t }) => { t.getAnimations().forEach(a => a.cancel()); t.classList.remove('off', 'dirt'); });
     setTimeout(popWords, 250);
     if (tw.x.to < AWAY && tw.x.to !== AWAY) tween('x', AWAY, 2.6);
@@ -2222,7 +2224,7 @@ function mountStage(root, kind, frameEl, getStats){
     if (el - lastPoll > (kind === 'vr' ? 4 : 1.5)) { lastPoll = el; poll(); }
     if (kind === 'vr' && el - lastFit > .6) { lastFit = el; fitSky(); }
     if (el - cycStart >= LOOP) { cycStart += LOOP * Math.floor((el - cycStart) / LOOP); fired = 0;
-      if (special) { special = null; fast = 1; step = PLAN.indexOf(kind === 'ts' ? 'hold' : 'deliver'); }   /* after a celebration: read the words, then carry on */
+      if (special) { special = null; fast = 1; step = PLAN.indexOf('hold'); }   /* after a celebration: read the words, then carry on */
       else step = step + 1 >= PLAN.length ? LOOP0 : step + 1; }
     nowS = el;
     const act = special || (animated ? PLAN[step] : 'hold'), pr = PROF[act], dt = Math.min(gap, 100) / 1000;
@@ -2252,12 +2254,12 @@ function mountStage(root, kind, frameEl, getStats){
     let fh = '';
     if (pr.drop != null) { const ft = t - pr.drop; if (ft > 0 && ft < 1.6) { const lip = wBkt([16, 40]);
       /* where the dirt lands: the truck bed, or the top of the dirt on the words (it bounces off) */
-      const intoTruck = act === 'dig' || act === 'haul', floor = intoTruck ? 150 - bed * 9 : Math.min(206, 216 - 186 * Math.max(mound, .25) / 3 + 10);
+      const pileTop = 216 - 46 * Math.max(rear, .3) / 3, intoTruck = act === 'dig' || act === 'haul', floor = intoTruck ? pileTop : Math.min(206, 216 - 186 * Math.max(mound, .25) / 3 + 10);
       drops.forEach(d => { const u = ft - d.delay; if (u <= 0) return; let y = lip[1] + 150 * u * u, x = lip[0] + d.dx;
         if (y > floor) { const u1 = Math.sqrt(Math.max(0, floor - lip[1]) / 150), v = 300 * u1 * .32, b = u - u1, by = v * b - 150 * b * b;
           if (by < 0 || intoTruck) return; y = floor - by; x += d.dx * b * 3; }
         fh += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${d.r}"/>`; });
-      if (ft - (dt || 0) <= .35 && ft > .35) { const lp = wBktScene([16, 40]); puff(lp[0], intoTruck ? 150 - bed * 9 : floor); } } }
+      if (ft - (dt || 0) <= .35 && ft > .35) { const lp = wBktScene([16, 40]); puff(lp[0], floor); } } }
     fall.innerHTML = fh;
     /* the machine rocks a little when the bucket bites into the dirt */
     const bite = t > 2.3 && t < 3.3 && act !== 'hold' && act !== 'deliver' && act !== 'cheer' ? Math.sin(Math.PI * (t - 2.3)) : 0;
