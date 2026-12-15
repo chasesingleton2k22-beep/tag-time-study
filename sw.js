@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tag-time-study-v187';
+const CACHE_NAME = 'tag-time-study-v188';
 
 // v119 = the One App; v120 adds Video Review (review.html): index.html is the outer page, timestudy.html the Time Study app inside it,
 // ExcelJS is built into timestudy.html (no CDN). history.js (the Excel history, with operator names) is NOT on the
@@ -6,6 +6,8 @@ const CACHE_NAME = 'tag-time-study-v187';
 const CORE_ASSETS = ['./', './index.html', './timestudy.html', './review.html', './logo.png', './icon.svg', './manifest.json'];
 
 self.addEventListener('install', e => {
+  // Take over as soon as the new copy is saved: an installed app on a tablet may never fully close, so waiting kept old versions on screen
+  self.skipWaiting();
   e.waitUntil(caches.open(CACHE_NAME).then(cache => cache.addAll(CORE_ASSETS)));
 });
 
