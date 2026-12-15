@@ -1557,7 +1557,7 @@ function vrInDb(id){ const s = DBF.data && DBF.data.review && DBF.data.review.st
 function vrDbCell(s){
   const id = s.reviewKey || s.id, st = (DBF.data && DBF.data.review && DBF.data.review.status) || {}, x = st[id], p = vrProgress(s);
   const when = t => new Date(t).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' });
-  if (x && x.inDb === true) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">${when(x.dbAt)}${x.dbN ? ' · ' + x.dbN + ' cycle' + (x.dbN !== 1 ? 's' : '') : ''}</span>`;
+  if (x && x.inDb === true) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">${when(x.dbAt)}${x.dbN ? ' · ' + x.dbN + ' cycle' + (x.dbN !== 1 ? 's' : '') : ''}${x.manual ? ' · marked done, nothing more to save' : ''}</span>`;
   if (x && x.inDb === 'stale') return `<span style="color:var(--warn,#e6b020);font-weight:700">⚠ Changed since saved</span> <span class="note">${when(x.dbAt)}</span>`;
   let g = null; try { g = (JSON.parse(localStorage.getItem('tag_gap_links') || '[]') || []).find(gr => gr.some(m => m.id === id)); } catch (e) {}
   if (g && g[g.length - 1].id !== id && vrInDb(g[g.length - 1].id)) return `<span style="color:var(--good);font-weight:700">✓ In the Database</span> <span class="note">with ${esc(g[g.length - 1].label)}</span>`;
@@ -1571,15 +1571,35 @@ function vrSetArchived(list){
   if (r){ clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(() => {}), 800); }
 }
 function vrDone(s){ return vrStatus(s).kind === 'db'; }
+/* "That's all" (Chase 12/15): the buckets already in the Database are everything needed from this video (the rest is dead camera time or a piece
+   of a bucket nobody needs). Marks the session done without saving anything more; undo any time. Kept in the session's saved answers. */
+function vrMarkDone(id, on){
+  const k = 'tag_gap_review_' + id; let st = {};
+  try { st = JSON.parse(localStorage.getItem(k) || (DBF.data && DBF.data.review && DBF.data.review.keys[k]) || '{}') || {}; } catch (e) {}
+  const ex = st._export = st._export || { reviewer: '', cycles: {}, done: {} };
+  if (on) ex.finished = { at: Date.now() }; else delete ex.finished;
+  st._savedAt = Date.now(); localStorage.setItem(k, JSON.stringify(st));
+  const r = vrReviewStore(); if (r){ const t = r.status = r.status || {}, o = t[id] || {};
+    t[id] = on ? { ...o, open: 0, unsaved: 0, inDb: true, manual: true, dbAt: Date.now(), dbN: vrDbStarts([id]).length, at: new Date().toISOString() } : { ...o, inDb: null, manual: false, at: new Date().toISOString() }; }
+  vrLocalToFile(); vrRender();
+  toast(on ? 'Marked done. Nothing more to save from that session.' : 'Back to not done.');
+}
+/* Cycles in the Database that were saved from this session's video (their ids start CAM-<session>-). Returns their start times. */
+function vrDbStarts(id){
+  const ids = Array.isArray(id) ? id : [id], out = [];
+  ((DBF.data && DBF.data.cycles) || []).forEach(c => { const i = String(c.id || ''); if (i.startsWith('CAM-') && ids.some(x => i.startsWith('CAM-' + x + '-'))) out.push(c.startTs); });
+  return out.sort((a, b) => a - b);
+}
 /* One status per session row (Chase 12/15): in the Database / changed since saved / ready to save / N of M answered / not started. */
 function vrStatus(s){
   const p = vrProgress(s), db = vrDbCell(s), stX = ((DBF.data && DBF.data.review && DBF.data.review.status) || {})[s.reviewKey || s.id];
-  if (/In the Database/.test(db)) return { kind: 'db', rank: 4, html: `<span class="spill db">${db.replace(/<span style="[^"]*">/, '').replace('</span>', '')}</span>`.replace(/<span class="note">/, ' <span class="note">') };
+  if (/In the Database/.test(db)) return { kind: 'db', manual: !!(stX && stX.manual), rank: 4, html: `<span class="spill db">${db.replace(/<span style="[^"]*">/, '').replace('</span>', '')}</span>`.replace(/<span class="note">/, ' <span class="note">') };
   if (/Changed since saved/.test(db)) return { kind: 'stale', rank: 0, html: `<span class="spill stale">⚠ Changed since saved</span> <span class="note">save again</span>` };
-  const part = p.saved ? ` <span class="note">· ${p.saved} bucket${p.saved !== 1 ? 's' : ''} saved</span>` : '';
+  const inDbN = vrDbStarts([...new Set([s.id, s.reviewKey].filter(Boolean))]).length, n = inDbN || p.saved;
+  const part = n ? ` <span class="note" style="color:#b87a00;font-weight:700">· ${n} bucket${n !== 1 ? 's' : ''} already in the Database</span> <button class="btn ghost" type="button" data-done="${esc(s.reviewKey || s.id)}" title="Those buckets are everything I needed from this video (the rest is dead time): mark it done" style="padding:2px 10px;font-size:.82rem">✓ That's all</button>` : '';
   if (p.total && p.done >= p.total || (stX && stX.open === 0 && p.total)) return { kind: 'ready', rank: 2, html: `<span class="spill ready">Ready to save</span>${part}` };
   if (p.done > 0) return { kind: 'prog', rank: 1, html: `<span class="spill prog">${p.done} of ${p.total} answered</span>${part}<div class="sbar"><i style="width:${Math.round(100 * p.done / Math.max(1, p.total))}%"></i></div>` };
-  return { kind: 'new', rank: 3, html: `<span class="spill new">Not started</span>` };
+  return { kind: 'new', rank: 3, html: `<span class="spill new">Not started</span>${part}` };
 }
 function vrArchive(id){ const a = vrArchived().filter(x => x.id !== id); a.push({ id, at: new Date().toISOString() }); vrSetArchived(a); vrRender(); toast('Moved to the Archive. Put it back any time from the Archive at the bottom of the list.'); }
 function vrUnarchive(id){ vrSetArchived(vrArchived().filter(x => x.id !== id)); vrRender(); }
@@ -2050,7 +2070,7 @@ function vrRender(){
     list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th>Status</th><th></th></tr></thead><tbody>` +
       ss.map(s => ({ s, st: vrStatus(s) })).sort((a, b) => a.st.rank - b.st.rank || String(b.s.date).localeCompare(String(a.s.date))).map(({ s, st }) => {
         return `<tr data-open="${esc(s.id)}"><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc(s.process || '')}</td><td>${esc(s.duration || '')}</td>` +
-          `<td>${st.html}</td><td style="text-align:right;white-space:nowrap"><button class="btn" type="button">${st.kind === 'new' ? 'Start' : st.kind === 'prog' ? 'Continue' : 'Open'}</button>${vrDone(s) ? ` <button class="btn ghost" type="button" data-arch="${esc(s.reviewKey || s.id)}" title="It's in the Database: clear it off this list (it goes to the Archive)" style="padding:4px 10px;font-weight:800">✕</button>` : ''}</td></tr>`; }).join('') +
+          `<td>${st.html}</td><td style="text-align:right;white-space:nowrap"><button class="btn" type="button">${st.kind === 'new' ? 'Start' : st.kind === 'prog' ? 'Continue' : 'Open'}</button>${st.manual ? ` <button class="linkbtn" type="button" data-undone="${esc(s.reviewKey || s.id)}">undo</button>` : ''}${vrDone(s) ? ` <button class="btn ghost" type="button" data-arch="${esc(s.reviewKey || s.id)}" title="It's in the Database: clear it off this list (it goes to the Archive)" style="padding:4px 10px;font-weight:800">✕</button>` : ''}</td></tr>`; }).join('') +
       `</tbody></table></div></div>`;
   });
   if (!gapS.length) list = archIds.size ? '<p class="note">Every session is in the Database and archived. Nothing left to do here.</p>' : '<p class="note">No camera sessions found in that folder yet.</p>';
@@ -2062,6 +2082,8 @@ function vrRender(){
   if (sampling.length) list += `<p class="note" style="margin-top:10px">${sampling.length} Fab Tables work-sampling session${sampling.length !== 1 ? 's stay' : ' stays'} on the old Gap Review page for now.</p>`;
   $('vr-list').innerHTML = list + vrFootageHtml();
   $('vr-list').querySelectorAll('tr[data-open]').forEach(tr => tr.onclick = () => vrOpenSession(tr.dataset.open));
+  $('vr-list').querySelectorAll('[data-done]').forEach(b => b.onclick = e => { e.stopPropagation(); vrMarkDone(b.dataset.done, true); });
+  $('vr-list').querySelectorAll('[data-undone]').forEach(b => b.onclick = e => { e.stopPropagation(); vrMarkDone(b.dataset.undone, false); });
   $('vr-list').querySelectorAll('[data-arch]').forEach(b => b.onclick = e => { e.stopPropagation(); vrArchive(b.dataset.arch); });
   $('vr-list').querySelectorAll('[data-unarch]').forEach(b => b.onclick = () => vrUnarchive(b.dataset.unarch));
 }
@@ -2078,12 +2100,12 @@ function vrReviewStatus(){
     const open = w.eval("cardList().filter(c => { const st = state[c.i] || {}; return !(st.verdict || (st.parts || []).length); }).length");
     const unsaved = w.eval("buildBuckets().filter(b => !b._deleted && !b._skip && !b._done && !b._carriedOut).length");
     const saved = w.eval("Object.keys(doneMap()).length");
-    const si = w.eval("(function(){ var s = savedInfo(); return s ? {at: s.at, same: s.same, n: s.n} : null; })()");
-    const inDb = si ? (si.same ? true : 'stale') : null, dbAt = si ? si.at : null, dbN = si ? si.n : 0;
+    const si = w.eval("(function(){ var s = savedInfo(); return s ? {at: s.at, same: s.same, n: s.n, manual: !!s.manual} : null; })()");
+    const inDb = si ? (si.same ? true : 'stale') : null, dbAt = si ? si.at : null, dbN = si ? si.n : 0, manual = !!(si && si.manual);
     const r = vrReviewStore(); if (!r) return;
     const st = r.status = r.status || {}, old = st[VR.openId] || {}, uns = inDb === true ? 0 : unsaved;
-    if (old.open === open && old.unsaved === uns && old.saved === saved && old.inDb === inDb && old.dbAt === dbAt) return;   // nothing new: don't rewrite the file every 5 s
-    st[VR.openId] = { open, unsaved: uns, saved, inDb, dbAt, dbN, at: new Date().toISOString() };
+    if (old.open === open && old.unsaved === uns && old.saved === saved && old.inDb === inDb && old.dbAt === dbAt && !!old.manual === manual) return;   // nothing new: don't rewrite the file every 5 s
+    st[VR.openId] = { open, unsaved: uns, saved, inDb, dbAt, dbN, manual, at: new Date().toISOString() };
     clearTimeout(VR.writeT); VR.writeT = setTimeout(() => writeDbFile().then(renderDbFile).catch(() => {}), 1500);
   } catch (e) {}
 }

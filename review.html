@@ -1046,7 +1046,7 @@ function camCard(k, c){
 </div>
 <div class="bar"><div class="bar-in">
   <span id="barStatus">0 of ${totalItems} answered</span>
-  <span><span id="barLast"></span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">First unanswered</button>
+  <span><span id="barLast"></span><span id="barNext"></span><button class="btn ghost" onclick="jumpNextUnreviewed()">First unanswered</button><button class="btn ghost" onclick="thatsAll()" title="No more buckets in this video: everything after the last bucket's end is left out">&#127937; That's all</button>
     <button class="btn ghost" onclick="openLog()">&#128202; Log</button>
     <button class="btn" onclick="openExport()">Save to the Database</button></span>
 </div></div>
@@ -1107,6 +1107,7 @@ function camCard(k, c){
   <h3>Next bucket &mdash; details</h3><p class="sub" id="nextSub"></p>
   <div id="nextBody"></div>
   <div class="dlg-foot">
+    <button class="btn ghost" onclick="thatsAll()" title="No more buckets in this video: the film after this isn't a bucket">&#127937; That's all &mdash; no more buckets</button>
     <button class="btn ghost" onclick="document.getElementById('nextDlg').close()">Later</button>
     <button class="btn" onclick="saveNext()">Save</button>
   </div>
@@ -1351,6 +1352,7 @@ function drawBucketLine(){
   else if (segs.some((x, n)=>segs.length >= 3 && L[n] > 1.4 * med && L[n] > 900))
     h += '<div class="bl-warn">&#9888; A gold bucket is much longer than the others \u2014 check it for a bucket swap that wasn\u2019t marked.</div>';
   h += '<button class="bl" style="border-color:#9aa0ad;background:rgba(150,150,150,.15)" onclick="openCut()" title="Pick a start and end time and cut it out of this bucket\u2019s time">\u2702 Cut time out\u2026' + (cutList().length ? ' (' + cutList().length + ')' : '') + '</button>';
+  if (state._tail) h += '<div class="bl-warn" style="color:inherit">\u{1F3C1} <b>That\u2019s all:</b> the film after the last bucket isn\u2019t a bucket. <a class="xleave" onclick="undoThatsAll()">undo</a></div>';
   box.innerHTML = h;
 }
 // The changeover chip at the top steps through the gaps the camera spotted as bucket swaps.
@@ -1692,7 +1694,17 @@ function dbSig(){
   let h = 5381; for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0; return String(h);
 }
 function savedInfo(){
-  const x = exportPrefs().exported; if (!x) return null;
+  const x = exportPrefs().exported, fin = exportPrefs().finished;
+  if (fin && !(x && x.full)){   /* "That's all": what's in the Database is everything needed from this video */
+    let n = 0; try { n = window.parent.vrDbStarts([SESSION_ID]).length; } catch (e) {}
+    return {at: fin.at, n, same: true, manual: true};
+  }
+  if (!x){
+    const dm = doneMap(), dk = Object.keys(dm);
+    if (dk.length && !cardList().some(c=>!(state[c.i] || {}).verdict) && !buildBuckets().some(b=>!b._deleted && !b._skip && !b._done && !b._carriedOut))
+      return {at: Math.max(...dk.map(k=>dm[k].at || 0)), n: dk.length, same: true};
+    return null;
+  }
   if (!x.full){   /* saved before this check existed (a full save, not End & export): trust it as it stands now */
     if (Object.keys(doneMap()).length) return null;
     x.full = true; x.n = (x.keys || []).length; x.sig = dbSig(); store();
@@ -1706,13 +1718,17 @@ function drawSavedBan(){
     hero.querySelectorAll('.savedban').forEach(x=>x.remove());
     const si = savedInfo(), when = si ? new Date(si.at).toLocaleString('en-US', {month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '';
     let h = '', cls = 'savedban';
-    if (si && si.same) h = '\u2713 <b>In the Database</b> \u2014 ' + si.n + ' cycle' + (si.n === 1 ? '' : 's') + ' saved ' + when + '. Nothing has changed since.';
+    let nDb = 0; try { nDb = window.parent.vrDbStarts([SESSION_ID]).length; } catch (e) {}
+    if (si && si.manual) h = '\u2713 <b>Done \u2014 nothing more to save from this video.</b> ' + si.n + ' bucket' + (si.n === 1 ? ' is' : 's are') + ' in the Database. <button class="btn ghost" onclick="setFinished(false)">Undo</button>';
+    else if (!si && nDb) { cls += ' stale'; h = '\u2139 <b>' + nDb + ' bucket' + (nDb === 1 ? '' : 's') + ' from this video ' + (nDb === 1 ? 'is' : 'are') + ' already in the Database.</b> If that\u2019s everything you needed (the rest is dead camera time or part of a bucket you don\u2019t need), <button class="btn" onclick="setFinished(true)">\u2713 That\u2019s all \u2014 nothing more to save</button>'; }
+    else if (si && si.same) h = '\u2713 <b>In the Database</b> \u2014 ' + si.n + ' cycle' + (si.n === 1 ? '' : 's') + ' saved ' + when + '. Nothing has changed since.';
     else if (si){ cls += ' stale'; h = '\u26a0 <b>Saved ' + when + ', but this review has changed since.</b> <button class="btn" onclick="openExport()">Save again to update the Database</button>'; }
     else if (LINK && LINK.next && window.parent.vrInDb && window.parent.vrInDb(LINK.next.id)) h = '\u2713 <b>In the Database</b> \u2014 saved together with ' + LINK.next.label + ' (the last part).';
     if (!h) return;
     const d = document.createElement('div'); d.className = cls; d.innerHTML = h; hero.insertBefore(d, hero.querySelector('.linkban') || null);
   }, 350);
 }
+function setFinished(on){ const p = exportPrefs(); if (on) p.finished = {at: Date.now()}; else delete p.finished; store(); drawSavedBan(); }
 function savedDialog(n, list){
   let dlg = document.getElementById('savedDlg');
   if (!dlg){ dlg = document.createElement('dialog'); dlg.id = 'savedDlg'; document.body.appendChild(dlg); }
@@ -2821,7 +2837,9 @@ function cycleSegments(){
   marks.sort((a, b)=>a.t - b.t || (a.k === 'end' ? -1 : 1));
   const m = [];
   marks.forEach(x=>{ if (!m.length || Math.abs(m[m.length - 1].t - x.t) >= 0.01) m.push(x); });
-  m.push({t: SESSION_SPAN + 1, k: 'end'});
+  const lastM = m[m.length - 1];
+  /* "That's all" (Chase 12/15): everything after the last bucket's end is not a bucket (dead camera time, a piece nobody needs). */
+  m.push({t: SESSION_SPAN + 1, k: state._tail && lastM && lastM.k === 'end' && lastM.t > 0.5 && lastM.t < SESSION_SPAN - 1 ? 'start' : 'end'});
   return m.slice(0, -1).map((a, k)=>({from: a.t, to: m[k + 1].t, discard: a.k === 'end' && m[k + 1].k === 'start'}));
 }
 // Cycle number as Chase sees it: film that isn't a bucket doesn't count.
@@ -3471,6 +3489,24 @@ function cutBack(n){
   state._cuts = state._cuts.filter(x=>x !== k && !(x.a === k.a && x.b === k.b));
   save(); cutDraw('Put back ' + clockRange(k.a, k.b) + '.');
 }
+function flashMsg(t){
+  let d = document.getElementById('flashMsg');
+  if (!d){ d = document.createElement('div'); d.id = 'flashMsg'; d.style.cssText = 'position:fixed;left:50%;bottom:70px;transform:translateX(-50%);z-index:99999;background:#1b2f5e;color:#fff;border:2px solid #ffd54f;border-radius:10px;padding:10px 16px;max-width:560px;font-size:14px;box-shadow:0 4px 18px rgba(0,0,0,.4)'; document.body.appendChild(d); }
+  d.textContent = t; d.style.display = ''; clearTimeout(d._t); d._t = setTimeout(()=>{ d.style.display = 'none'; }, 7000);
+}
+/* "That's all": no more buckets in this video. The film after the last bucket's end is left out and needs no answers. */
+function thatsAll(){
+  const segs = cycleSegments(), real = segs.filter(x=>!x.discard);
+  if (state._tail){ flashMsg('Already set: the film after the last bucket isn\u2019t a bucket. Undo it on the bucket line at the top.'); return; }
+  const last = segs[segs.length - 1];
+  if (last && !last.discard && last.from >= SESSION_SPAN - 1){ flashMsg('The last bucket already runs to the end of the video, so there\u2019s nothing after it to leave out.'); return; }
+  if (!last || last.discard || last.from < 0.5){ flashMsg('First mark where the last bucket ends: press \u25a0 End cycle here (or End & export) on that gap. Then press \u201cThat\u2019s all\u201d.'); return; }
+  state._tail = true; save();
+  ['nextDlg', 'expDlg', 'zoomDlg', 'vidDlg'].forEach(i=>{ const d = document.getElementById(i); if (d && d.open) d.close(); });
+  const nb = Math.max(0, real.length - 1);   /* the last one is the film being left out */
+  flashMsg('\u2713 That\u2019s all: ' + nb + ' bucket' + (nb === 1 ? '' : 's') + '. The film after ' + fmtClock(last.from) + ' is left out, and its gaps need no answers.');
+}
+function undoThatsAll(){ delete state._tail; save(); flashMsg('Undone: the film after the last bucket is a bucket again.'); }
 function bdSegs(){ return cycleSegments().filter(s=>!s.discard); }
 function decodePN(pn){   /* Epicor part #: 36120X2-4130-NY05B8..., 2 digits after NY/NN = teeth, next 2 = tooth type */
   const m = /^(\d{2})([A-Z0-9]+?)-[0-9A-Z]+-N[NY](\d{2})([A-Z0-9]{2})/.exec(String(pn || '').toUpperCase().trim());
@@ -3730,6 +3766,14 @@ function openExport(){
       (f.prefilled ? '<div class="xfill">↺ Filled in from the last bucket — make sure these are right for this one.</div>' : '') +
       (b._carriedIn ? carriedNote(b, f, esc) : '') + '</div>';
   });
+  try {
+    const st = window.parent.vrDbStarts ? window.parent.vrDbStarts([SESSION_ID]) : [];
+    if (st.length && !only){
+      const exp = exportPrefs().exported, mine = exp && exp.full && exp.sig === dbSig();
+      if (!mine) h += '<div class="xnums" style="color:var(--high);margin:0 0 8px">\u26a0 <b>' + st.length + ' bucket' + (st.length === 1 ? '' : 's') + ' from this video ' + (st.length === 1 ? 'is' : 'are') + ' already in the Database</b> (starting ' +
+        st.map(t=>new Date(t).toLocaleTimeString('en-US', {hour: 'numeric', minute: '2-digit'})).join(', ') + '). Saving again with the same start times updates them; a different start time adds a second copy.</div>';
+    }
+  } catch (e) {}
   const left = buildBuckets().filter(b=>b._deleted && !b._discard);
   if (left.length && !only) h += '<div class="xnums" style="margin:0 0 8px">\u2702 Left out of this file: ' + left.map(b=>fmtClock(b._from) + ' \u2192 ' + fmtClock(Math.min(b._to, SESSION_SPAN)) +
     ' <a class="xleave" onclick="setPref(' + Math.round(b._from) + ',\'deleted\',false);openExport()">bring back</a>').join(' &nbsp;\u00b7&nbsp; ') + '</div>';
@@ -3771,6 +3815,7 @@ function runExport(){
   const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0)});
   if (!saved || !saved.ok){ exMsg((saved && saved.msg) || 'The cycles could not be saved.'); return; }
   exportPrefs().exported = {at: Date.now(), keys: keep.map(b=>Math.round(b._from))};
+  delete exportPrefs().finished;
   if (!only){ const x = exportPrefs().exported; x.full = true; x.n = keep.length; x.sig = dbSig(); }
   if (only){
     doneMap()[EX_ONLY] = {at: Date.now(), to: only.to};
