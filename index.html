@@ -1681,6 +1681,13 @@ function vrXlMatch(s){
   if (!s.date || !proc) return null;
   return xl.find(r => r.plant === s.plant && r.stream === s.stream && r.iso === s.date && String(r.process || '').toLowerCase().includes(proc)) || null;
 }
+/* Tablet cycles for the same plant, department, day and step (timed live while the camera filmed). Chase decides with "That's all". */
+function vrTabletMatch(s){
+  const proc = String(s.process || '').toLowerCase().trim(), strm = String(s.stream || '').toLowerCase().trim(); if (!s.date || !proc) return [];
+  const day = t => { const d = new Date(t); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`; };
+  return ((DBF.data && DBF.data.cycles) || []).filter(c => !String(c.id || '').startsWith('CAM-') && c.plant === s.plant && c.stream === s.stream && day(c.startTs) === s.date &&
+    (p => p === proc || p === strm + ' ' + proc)(String((c.header && c.header.process) || '').toLowerCase().trim())).sort((a, b) => a.startTs - b.startTs);
+}
 function vrStatus(s){
   const p = vrProgress(s), db = vrDbCell(s), stX = ((DBF.data && DBF.data.review && DBF.data.review.status) || {})[s.reviewKey || s.id];
   if (/In the Database/.test(db)) return { kind: 'db', manual: !!(stX && stX.manual), rank: 4, html: `<span class="spill db">${db.replace(/<span style="[^"]*">/, '').replace('</span>', '')}</span>`.replace(/<span class="note">/, ' <span class="note">') };
@@ -1688,7 +1695,9 @@ function vrStatus(s){
   if (xlRow) return { kind: 'db', xl: true, rank: 4, html: `<span class="spill db">✓ In the Database <span class="note">Excel row, ${esc(xlRow.iso)}</span></span>` };
   if (/Changed since saved/.test(db)) return { kind: 'stale', rank: 0, html: `<span class="spill stale">⚠ Changed since saved</span> <span class="note">save again</span>` };
   const inDbN = vrDbStarts([...new Set([s.id, s.reviewKey].filter(Boolean))]).length, n = inDbN || p.saved;
-  const part = n ? ` <span class="note" style="color:#b87a00;font-weight:700">· ${n} bucket${n !== 1 ? 's' : ''} already in the Database</span> <button class="btn ghost" type="button" data-done="${esc(s.reviewKey || s.id)}" title="Those buckets are everything I needed from this video (the rest is dead time): mark it done" style="padding:2px 10px;font-size:.82rem">✓ That's all</button>` : '';
+  const tab = n ? [] : vrTabletMatch(s), tm = t => new Date(t).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const part = !n && tab.length ? ` <span class="note" style="color:#b87a00;font-weight:700">· timed on the tablet that day (${tab.map(c => tm(c.startTs)).join(', ')})</span> <button class="btn ghost" type="button" data-done="${esc(s.reviewKey || s.id)}" title="The tablet timing covers this video: mark it done (nothing more to save)" style="padding:4px 10px;font-weight:800">That's all</button>`
+    : n ? ` <span class="note" style="color:#b87a00;font-weight:700">· ${n} bucket${n !== 1 ? 's' : ''} already in the Database</span> <button class="btn ghost" type="button" data-done="${esc(s.reviewKey || s.id)}" title="Those buckets are everything I needed from this video (the rest is dead time): mark it done" style="padding:2px 10px;font-size:.82rem">✓ That's all</button>` : '';
   if (p.total && p.done >= p.total || (stX && stX.open === 0 && p.total)) return { kind: 'ready', rank: 2, html: `<span class="spill ready">Ready to save</span>${part}` };
   if (p.done > 0) return { kind: 'prog', rank: 1, html: `<span class="spill prog">${p.done} of ${p.total} answered</span>${part}<div class="sbar"><i style="width:${Math.round(100 * p.done / Math.max(1, p.total))}%"></i></div>` };
   return { kind: 'new', rank: 3, html: `<span class="spill new">Not started</span>${part}` };
@@ -3057,8 +3066,9 @@ function vrRender(){
 
   // sessions, by plant and department, newest first
   let removed = []; try { removed = JSON.parse(localStorage.getItem('tag_gap_removed') || '[]') || []; } catch (e) {}
-  const unh = new Set(vrUnhidden()), arch = vrArchived().slice();
-  VR.sessions.forEach(s => { const id = s.reviewKey || s.id; if (s.mode !== 'sampling' && !arch.some(x => x.id === id) && !unh.has(id) && vrStatus(s).kind === 'db') arch.push({ id, at: null, auto: true }); });
+  /* The Archive holds only sessions that are in the Database (Chase 12/16): anything not in it stays on the list, whatever was cleared before */
+  const unh = new Set(vrUnhidden()), arch = [];
+  VR.sessions.forEach(s => { const id = s.reviewKey || s.id; if (s.mode !== 'sampling' && !unh.has(id) && vrStatus(s).kind === 'db') arch.push({ id, auto: true }); });
   const archIds = new Set(arch.map(x => x.id));
   const gapS = VR.sessions.filter(s => s.mode !== 'sampling' && !removed.includes(s.reviewKey || s.id) && !archIds.has(s.reviewKey || s.id)), sampling = VR.sessions.filter(s => s.mode === 'sampling');
   if (VR.outStatus !== 'on') { $('vr-list').innerHTML = ''; return; }
@@ -3069,13 +3079,13 @@ function vrRender(){
     list += `<div class="card" style="margin-top:14px"><h2 style="margin:0 0 8px">${esc(k)}</h2><div class="dbwrap" style="max-height:none"><table class="db click"><thead><tr><th>Date</th><th>Process</th><th>Filmed</th><th>Status</th><th></th></tr></thead><tbody>` +
       ss.map(s => ({ s, st: vrStatus(s) })).sort((a, b) => a.st.rank - b.st.rank || String(b.s.date).localeCompare(String(a.s.date))).map(({ s, st }) => {
         return `<tr data-open="${esc(s.id)}"><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc(s.process || '')}</td><td>${esc(s.duration || '')}</td>` +
-          `<td>${st.html}</td><td style="text-align:right;white-space:nowrap"><button class="btn" type="button">${st.kind === 'new' ? 'Start' : st.kind === 'prog' ? 'Continue' : 'Open'}</button>${st.manual ? ` <button class="linkbtn" type="button" data-undone="${esc(s.reviewKey || s.id)}">undo</button>` : ''} <button class="btn ghost" type="button" data-arch="${esc(s.reviewKey || s.id)}" data-fin="${st.kind === 'db' ? 1 : 0}" title="${st.kind === 'db' ? 'It is in the Database: clear it off this list (it goes to the Archive)' : 'Not finished: clear it off this list anyway (it goes to the Archive, Put back returns it)'}" style="padding:4px 10px;font-weight:800">✕</button></td></tr>`; }).join('') +
+          `<td>${st.html}</td><td style="text-align:right;white-space:nowrap"><button class="btn" type="button">${st.kind === 'new' ? 'Start' : st.kind === 'prog' ? 'Continue' : 'Open'}</button>${st.manual ? ` <button class="linkbtn" type="button" data-undone="${esc(s.reviewKey || s.id)}">undo</button>` : ''}${st.kind === 'db' ? ` <button class="btn ghost" type="button" data-arch="${esc(s.reviewKey || s.id)}" data-fin="1" title="It is in the Database: move it to the Archive" style="padding:4px 10px;font-weight:800">✕</button>` : ''}</td></tr>`; }).join('') +
       `</tbody></table></div></div>`;
   });
   if (!gapS.length) list = archIds.size ? '<p class="note">Everything is in the Database. Nothing left to do here.</p>' : '<p class="note">No camera sessions found in that folder yet.</p>';
   const archRows = arch.map(x => ({ x, s: VR.sessions.find(q => (q.reviewKey || q.id) === x.id) })).filter(o => o.s);
-  if (archRows.length) list += `<details class="card" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">📦 Archive <span class="note">· ${archRows.length} session${archRows.length !== 1 ? 's' : ''} off the list: in the Database, or cleared by you (Put back returns them)</span></summary><div class="dbwrap" style="max-height:none;margin-top:8px"><table class="db"><thead><tr><th>Date</th><th>Where</th><th>Process</th><th>Archived</th><th></th></tr></thead><tbody>` +
-    archRows.sort((a, b) => String(b.s.date).localeCompare(String(a.s.date))).map(({ x, s }) => `<tr><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc([s.plant, ...(s.groups || []), s.stream].join(' › '))}</td><td>${esc(s.process || '')}</td><td>${x.auto ? '<span class="note">in the Database</span>' : new Date(x.at).toLocaleDateString('en-US', { month: 'numeric', day: 'numeric' })}</td>` +
+  if (archRows.length) list += `<details class="card" style="margin-top:14px"><summary style="cursor:pointer;font-weight:800">📦 Archive <span class="note">· ${archRows.length} session${archRows.length !== 1 ? 's' : ''} in the Database (Put back shows one on the list again)</span></summary><div class="dbwrap" style="max-height:none;margin-top:8px"><table class="db"><thead><tr><th>Date</th><th>Where</th><th>Process</th><th>Status</th><th></th></tr></thead><tbody>` +
+    archRows.sort((a, b) => String(b.s.date).localeCompare(String(a.s.date))).map(({ x, s }) => `<tr><td><b>${esc(s.dateLabel || s.date)}</b></td><td>${esc([s.plant, ...(s.groups || []), s.stream].join(' › '))}</td><td>${esc(s.process || '')}</td><td><span style="color:var(--good);font-weight:700">✓ In the Database</span></td>` +
       `<td style="text-align:right"><button class="btn ghost" type="button" data-unarch="${esc(x.id)}">Put back</button></td></tr>`).join('') + `</tbody></table></div></details>`;
   if (removed.length) list += `<p class="note" style="margin-top:10px">${removed.length} session${removed.length !== 1 ? 's were' : ' was'} removed on the old Gap Review page and ${removed.length !== 1 ? 'are' : 'is'} hidden here too.</p>`;
   $('vr-list').innerHTML = list + vrFootageHtml();
