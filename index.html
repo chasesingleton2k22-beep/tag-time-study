@@ -1675,6 +1675,7 @@ html[data-theme="light"] .vr-stage,html.theme-light .vr-stage{--st-word:#0d2b5c;
 .st-vr .st-scene svg{max-height:none}.st-ts{padding-top:10px}.st-ts .st-scene svg{max-height:max(160px,calc(100vh - 546px))}.st-ts .st-watch{width:clamp(110px,calc((100vh - 580px) * .8),200px)}
 .st-city .cy-ridge{fill:#132a52}.st-city .cy-river{fill:#0d2450}.st-city .cy-ref{stroke:#ffd98a;opacity:.35}.st-city .cy-br{stroke:#4a7fd0}.st-city .cy-deck{fill:#3a6cbc}.st-city .cy-brick{fill:#6a3a3a}.st-city .cy-stripe{stroke:#8c4e45}.st-city .cy-glass{fill:url(#cyGlassN)}.st-city .cy-glass2{fill:url(#cyGlassN2)}.st-city .cy-edge{stroke:#e6f7ff;opacity:.9}.st-city .cy-mull{stroke:#bfe6ff;opacity:.45}.st-city .cy-t1{fill:#4b3f72}.st-city .cy-t2{fill:#2f3d66}.st-city .cy-win{fill:#ffd98a}html[data-theme="light"] .st-city .cy-ridge,html.theme-light .st-city .cy-ridge{fill:#c9d7ec}html[data-theme="light"] .st-city .cy-river,html.theme-light .st-city .cy-river{fill:#a9c8e8}html[data-theme="light"] .st-city .cy-ref,html.theme-light .st-city .cy-ref{stroke:#fff;opacity:.5}html[data-theme="light"] .st-city .cy-br,html.theme-light .st-city .cy-br{stroke:#5b8ad6}html[data-theme="light"] .st-city .cy-deck,html.theme-light .st-city .cy-deck{fill:#5b8ad6}html[data-theme="light"] .st-city .cy-brick,html.theme-light .st-city .cy-brick{fill:#c08f80}html[data-theme="light"] .st-city .cy-stripe,html.theme-light .st-city .cy-stripe{stroke:#a87264}html[data-theme="light"] .st-city .cy-glass,html.theme-light .st-city .cy-glass{fill:url(#cyGlassD)}html[data-theme="light"] .st-city .cy-glass2,html.theme-light .st-city .cy-glass2{fill:url(#cyGlassD2)}html[data-theme="light"] .st-city .cy-edge,html.theme-light .st-city .cy-edge{stroke:#fff}html[data-theme="light"] .st-city .cy-mull,html.theme-light .st-city .cy-mull{stroke:#fff;opacity:.6}html[data-theme="light"] .st-city .cy-t1,html.theme-light .st-city .cy-t1{fill:#d3c2d6}html[data-theme="light"] .st-city .cy-t2,html.theme-light .st-city .cy-t2{fill:#b9c6dc}html[data-theme="light"] .st-city .cy-win,html.theme-light .st-city .cy-win{fill:#eef3fa}.st-city .cy-lamp{animation:cyLamp 2.4s ease-in-out infinite}@keyframes cyLamp{50%{opacity:.45}}
 .st-starhost{isolation:isolate}.st-starhost:not(.view){position:relative}.st-stars{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;overflow:hidden}.st-stars svg{display:block}html[data-theme="light"] .st-stars,html.theme-light .st-stars{display:none}
+.st-halo{animation:stHalo 6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes stHalo{50%{opacity:.7;transform:scale(.92)}}.st-ncloud{animation:stNCloud 64s linear infinite}.st-ncloud.b{animation-duration:90s;animation-delay:-50s}@keyframes stNCloud{0%{translate:170px 0}100%{translate:-330px 0}}.st-shoot{opacity:0;animation:stShoot 13s linear infinite}.st-shoot.s1{animation-duration:19s;animation-delay:-7s}.st-shoot.s2{animation-duration:29s;animation-delay:-16s}.st-shoot.s3{animation-duration:37s;animation-delay:-3s}@keyframes stShoot{0%{transform:translate(0,0);opacity:0}.6%{opacity:1}5%{transform:translate(-150px,50px);opacity:0}100%{transform:translate(-150px,50px);opacity:0}}.cy-shim{animation:cyShim 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes cyShim{50%{transform:scaleX(.5) translateX(3px);opacity:.2}}
 .st-day{display:none}html[data-theme="light"] .st-day,html.theme-light .st-day{display:inline}html[data-theme="light"] .st-night,html.theme-light .st-night{display:none}
 .st-tw{animation:stTw 2.6s ease-in-out infinite}.st-tw.b{animation-delay:.9s}.st-tw.c{animation-delay:1.7s}
 @keyframes stTw{0%,100%{opacity:.25}50%{opacity:1}}
@@ -1770,12 +1771,23 @@ const STAGE_ART = { cam: `<svg viewBox="0 0 270 230" aria-hidden="true">
     <linearGradient id="exTrack" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3a3f48"/><stop offset="1" stop-color="#16191e"/></linearGradient>
     <linearGradient id="stBeam" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".55"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>
     <linearGradient id="stBeamL" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#fff3c4" stop-opacity=".5"/><stop offset="1" stop-color="#fff3c4" stop-opacity="0"/></linearGradient>
+    <radialGradient id="stMoonGlow"><stop offset="0" stop-color="#fff4cf" stop-opacity=".42"/><stop offset=".45" stop-color="#cfe0ff" stop-opacity=".12"/><stop offset="1" stop-color="#cfe0ff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="stMoonLit" cx=".85" cy=".42" r=".9"><stop offset="0" stop-color="#fffef6"/><stop offset=".55" stop-color="#f4ecd0"/><stop offset="1" stop-color="#d6c999"/></radialGradient>
+    <linearGradient id="stShootG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fff" stop-opacity="1"/><stop offset="1" stop-color="#bfe1ff" stop-opacity="0"/></linearGradient>
     <radialGradient id="stSun"><stop offset="0" stop-color="#fff3b0"/><stop offset=".6" stop-color="#ffd23f"/><stop offset="1" stop-color="#f2a900"/></radialGradient>
     <pattern id="stSpeck" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="3" cy="4" r="1.6" fill="#5a3f25"/><circle cx="10" cy="9" r="1.4" fill="#c49a6a"/><circle cx="6" cy="12" r="1" fill="#5a3f25"/></pattern>
   </defs>
   <g id="st-sky">
     <g class="st-night" id="st-stars"></g>
-    <g class="st-night"><path d="M0 -13 A13 13 0 1 0 9 9 A10 10 0 1 1 0 -13 Z" transform="rotate(-20)" fill="#f3efd8"/>
+    <g class="st-night"><g class="st-moon" transform="scale(1.15)">
+      <circle class="st-halo" r="56" fill="url(#stMoonGlow)"/>
+      <circle r="26" fill="#2f3d63"/><ellipse cx="-9" cy="-6" rx="7" ry="5" fill="#27355a"/><ellipse cx="-4" cy="9" rx="9" ry="5" fill="#27355a"/><circle cx="-15" cy="6" r="3" fill="#27355a"/>
+      <circle r="26" fill="none" stroke="#8ea0c8" stroke-width=".7" opacity=".45"/>
+      <path d="M-8.57 -24.55 A26 26 0 1 1 -18.46 18.31 A22 22 0 0 0 -8.57 -24.55 Z" fill="url(#stMoonLit)"/>
+      <circle cx="19" cy="-14" r="2.3" fill="#d9cfa3"/><circle cx="19.5" cy="-14.5" r="1.4" fill="#e9e0bb"/><circle cx="22" cy="10" r="1.7" fill="#d9cfa3"/><circle cx="24" cy="-2" r="1.2" fill="#d9cfa3"/><circle cx="14" cy="15" r="1.1" fill="#d9cfa3"/>
+    </g>
+    <g class="st-ncloud a" transform="translate(0 8) scale(1)"><path d="M-46 6 Q-44 -4 -32 -3 Q-28 -13 -14 -10 Q-6 -18 6 -12 Q18 -15 22 -5 Q34 -5 36 6 Z" fill="#22335c" opacity=".88"/><path d="M-44 0 Q-40 -4 -32 -3 Q-28 -13 -14 -10 Q-6 -18 6 -12 Q18 -15 22 -5" fill="none" stroke="#c9d6f0" stroke-width="1.2" opacity=".55" stroke-linecap="round"/></g><g class="st-ncloud b" transform="translate(0 -26) scale(0.75)"><path d="M-46 6 Q-44 -4 -32 -3 Q-28 -13 -14 -10 Q-6 -18 6 -12 Q18 -15 22 -5 Q34 -5 36 6 Z" fill="#22335c" opacity=".88"/><path d="M-44 0 Q-40 -4 -32 -3 Q-28 -13 -14 -10 Q-6 -18 6 -12 Q18 -15 22 -5" fill="none" stroke="#c9d6f0" stroke-width="1.2" opacity=".55" stroke-linecap="round"/></g>
+    <line class="st-shoot s0" x1="-150" y1="-20" x2="-120" y2="-30" stroke="url(#stShootG)" stroke-width="1.7" stroke-linecap="round"/><line class="st-shoot s1" x1="-420" y1="-6" x2="-390" y2="-16" stroke="url(#stShootG)" stroke-width="1.7" stroke-linecap="round"/><line class="st-shoot s2" x1="-280" y1="-34" x2="-250" y2="-44" stroke="url(#stShootG)" stroke-width="1.7" stroke-linecap="round"/><line class="st-shoot s3" x1="-560" y1="8" x2="-530" y2="-2" stroke="url(#stShootG)" stroke-width="1.7" stroke-linecap="round"/>
       <g fill="#fff"><circle class="st-tw" cx="-60" cy="-8" r="1.3"/><circle class="st-tw b" cx="-118" cy="10" r="1"/><circle class="st-tw c" cx="-170" cy="-10" r="1.4"/><circle class="st-tw" cx="-236" cy="4" r="1"/><circle class="st-tw b" cx="-300" cy="-12" r="1.2"/><circle class="st-tw c" cx="-30" cy="28" r="1"/><circle class="st-tw b" cx="-390" cy="-2" r="1.1"/></g></g>
     <g class="st-day"><g class="st-rays" stroke="#ffd23f" stroke-width="2.4" stroke-linecap="round" opacity=".8"><line x1="0" y1="-26" x2="0" y2="-20"/><line x1="0" y1="20" x2="0" y2="26"/><line x1="-26" y1="0" x2="-20" y2="0"/><line x1="20" y1="0" x2="26" y2="0"/><line x1="-18" y1="-18" x2="-14" y2="-14"/><line x1="14" y1="14" x2="18" y2="18"/><line x1="-18" y1="18" x2="-14" y2="14"/><line x1="14" y1="-14" x2="18" y2="-18"/></g>
       <circle r="14" fill="url(#stSun)"/>
@@ -2034,7 +2046,7 @@ function mountStage(root, kind, frameEl, getStats){
       wordsG.appendChild(t); letters.push({ t, cx: x + cw / 2, cy: y - FS * .36 }); x += cw + 2; }); wordsRight = Math.max(wordsRight, x); });
   /* Lay the scene out around the words: the bucket digs where the dirt on the words slopes down, the pile behind sits where it dumps after swinging round. */
   const P0 = [236, 142], T = [-130, -58], S = [1, 82], SX = 264, OFF = Math.round(wordsRight - 40), W = OFF + 584;
-  q('#exc-svg').setAttribute('viewBox', `0 0 ${W} 218`); q('#st-sky').setAttribute('transform', `translate(${W - 34} 24)`); q('#st-mach').setAttribute('transform', `translate(${OFF} 0)`); q('.st-ground').setAttribute('width', W);
+  q('#exc-svg').setAttribute('viewBox', `0 0 ${W} 218`); q('#st-sky').setAttribute('transform', `translate(${W - 44} 36)`); q('#st-mach').setAttribute('transform', `translate(${OFF} 0)`); q('.st-ground').setAttribute('width', W);
   /* Chattanooga in the background: Lookout Mountain, the river, the Walnut Street walking bridge, the Aquarium's glass peaks and downtown */
   (function city(){
     const g = q('#st-city'); if (!g) return;
@@ -2046,6 +2058,8 @@ function mountStage(root, kind, frameEl, getStats){
     /* Lookout Mountain on the left, rolling down to the river */
     h += `<path class="cy-ridge" d="M-10 ${HZ} L-10 112 C40 96 130 100 210 124 S${OFF + 60} ${HZ - 22} ${OFF + 240} ${HZ - 14} L${W + 10} ${HZ - 10} L${W + 10} ${HZ} Z" opacity=".75"/>`;
     h += `<rect class="cy-river" x="-10" y="${HZ}" width="${W + 20}" height="${216 - HZ}"/>`;
+    const mx = kind === 'vr' ? W - 64 : W - 44;   /* under the moon */
+    h += '<g class="st-night">' + Array.from({ length: 8 }, (_, i) => { const w = 26 - i * 2.4 + (i % 2) * 4; return `<rect class="cy-shim" x="${(mx - w / 2 + (i % 3 - 1) * 2).toFixed(1)}" y="${HZ + 2 + i * 4.6}" width="${w.toFixed(1)}" height="1.8" rx=".9" fill="#fff3c8" opacity="${(.75 - i * .07).toFixed(2)}" style="animation-delay:${(-i * .37).toFixed(2)}s"/>`; }).join('') + '</g>';
     /* the Walnut Street walking bridge: blue camelback truss spans on stone piers, across the river behind the words */
     const n = 5, x0 = 6, x1 = Math.max(OFF + 150, wordsRight + 60), deck = HZ - 3, span = (x1 - x0) / n, piers = Array.from({ length: n + 1 }, (_, k) => x0 + k * span);
     piers.forEach(x => { h += `<rect class="cy-deck" x="${(x - 3).toFixed(1)}" y="${deck}" width="6" height="${216 - deck}" opacity=".85"/>`; });
@@ -2095,7 +2109,7 @@ function mountStage(root, kind, frameEl, getStats){
     const extra = Math.round(Math.max(0, Math.min(Math.max(avail, baseH), 700) - baseH) * W / sw / 10) * 10;
     if (extra === skyX) return; skyX = extra;
     svg.setAttribute('viewBox', `0 ${-extra} ${W} ${218 + extra}`);
-    skyG.setAttribute('transform', `translate(${W - 60} ${Math.round(34 - extra * .75)})`);
+    skyG.setAttribute('transform', `translate(${W - 64} ${Math.round(42 - extra * .75)})`);
     starsG.innerHTML = '';
   }
   const rot = (p, d) => { const r = d * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
