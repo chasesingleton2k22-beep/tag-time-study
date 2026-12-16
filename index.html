@@ -2424,6 +2424,7 @@ setInterval(() => {
   if (document.hidden) return;
   try {
     const rv = !$('vr-review').hidden; $('vr-laptop').classList.toggle('st-reviewing', rv);   /* a session is open: no stars behind it */
+    if ((sceneOff() || sceneReviewing()) !== sceneWasHidden) sceneApply();   /* review opened or closed: scene off / back */
     if ($('v-vr').classList.contains('active')) { if (!rv) paintStars($('vr-laptop')); }
     else if ($('v-db').classList.contains('active')) paintStars($('v-db'));
     else if ($('v-ts').classList.contains('active')) { const fd = $('ts-frame').contentDocument; if (fd && fd.querySelector('.vr-stage.st-ts')) paintStars(fd.getElementById('screen-plant-select')); }
@@ -3368,10 +3369,16 @@ window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hi
    off everywhere at once (each device's own checkbox can't turn it back on); true = each device decides with its checkbox. */
 const SCENE_MASTER = true;
 const sceneOff = () => !SCENE_MASTER || SETS.scene === false;
+/* A review session open (or opening) = scene completely off, same as the switch (Chase 12/16: splitting parts and scrolling lagged
+   with it on). Its moving SVG parts are paused too, since the browser can keep ticking them while hidden */
+const sceneReviewing = () => { try { return !$('vr-review').hidden || !!VR.opening; } catch (e) { return false; } };
+let sceneWasHidden = null;
 function sceneApply(){
-  const off = sceneOff();
-  document.documentElement.classList.toggle('no-scene', off);
-  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('no-scene', off);
+  const off = sceneOff(), hide = off || sceneReviewing(); sceneWasHidden = hide;
+  document.documentElement.classList.toggle('no-scene', hide);
+  const pause = doc => doc && doc.querySelectorAll('.vr-stage svg').forEach(v => { try { hide ? v.pauseAnimations() : v.unpauseAnimations(); } catch (e) {} });
+  pause(document);
+  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('no-scene', hide); pause(d);
     /* the tablet only sees the Time Study app's own Settings, so the switch goes in its top bar too */
     const bar = d && d.querySelector('#screen-settings .topbar');
     if (bar) { let t = d.getElementById('ts-scene-tg');
