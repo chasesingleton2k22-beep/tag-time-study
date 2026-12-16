@@ -961,7 +961,7 @@ function gapCard(g){
     <div class="cyclerow"><button class="opt endbtn" onclick="toggleCycleEnd('${i}')">&#9632; End cycle here</button>
       <button class="opt exbtn" onclick="endAndExport('${i}')">&#9632;&#11015; End &amp; export</button>
       <button class="opt dtbtn" onclick="openDetails('${i}')" title="Part #, frame, width, teeth and operator for this bucket, with the day's possible part numbers to pick from.">&#128203; Bucket details<kbd>D</kbd></button>
-      <span class="endhint"><b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; A <b>changeover</b>: press <b>Split into parts</b> (<kbd>B</kbd>), give it Unloading, <b>&#9632; bucket ends</b>, Loading, Computer Work &mdash; the bucket end goes between the parts. &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
+      <span class="endhint"><b>End cycle</b> = the part before this gap is done &mdash; this gap starts the next cycle. (<kbd>E</kbd>) &middot; A <b>bucket swap</b>: press <b>Split into parts</b> (<kbd>B</kbd>): Unloading &middot; <b>&#9632; End observation here</b> &middot; <b>&#9654; Start observation here</b> &middot; Loading. &middot; <b>End &amp; export</b> also saves that bucket to the Database right now. (<kbd>X</kbd>)</span></div>
     <div class="swapnote"></div>
     <div class="parts-sum"></div>
     <textarea class="note" rows="1" placeholder="Add a note (optional)" oninput="setNote('${i}', this.value)"></textarea>
@@ -1028,8 +1028,8 @@ function camCard(k, c){
   // Each kind of pre-tag gets its own count (Chase 12/10: changeovers were lumped in with Positioning Operator).
   const autoBy = {}; gaps.forEach(g => { if (g.autotag_key) (autoBy[g.autotag_key] = autoBy[g.autotag_key] || { label: g.autotag || g.autotag_key, n: 0 }).n++; });
   const nCo = (autoBy.changeover || {}).n || 0;
-  if (R.bucket_zone_roi) chips.push(`<span class="chip" id="swapChip"${nCo ? ' style="cursor:pointer" onclick="nextChangeover()"' : ''} title="Bucket swaps the camera spotted (the table went empty, then the next part went on). Each one is flagged as a bucket swap (the old bucket ends there) - check it, then split the gap into what happened (Unloading, bucket ends, Loading, Computer Work).${nCo ? ' Click to step through them.' : ''}">&#128260; ${nCo} bucket swap${nCo !== 1 ? 's' : ''}${nCo ? ' &rsaquo;' : ''}</span>`);
-  else chips.push(`<span class="chip warn" title="The camera side hasn't looked for bucket swaps in this session yet, so none are pre-tagged. Mark them with New bucket here.">&#128260; Changeovers not checked yet</span>`);
+  if (R.bucket_zone_roi) chips.push(`<span class="chip" id="swapChip"${nCo ? ' style="cursor:pointer" onclick="nextChangeover()"' : ''} title="Bucket swaps the camera spotted (the table went empty, then the next part went on). Each one is flagged as a bucket swap (the old bucket ends there) - check it, then split the gap into parts: Unloading, End observation here, Start observation here, Loading.${nCo ? ' Click to step through them.' : ''}">&#128260; ${nCo} bucket swap${nCo !== 1 ? 's' : ''}${nCo ? ' &rsaquo;' : ''}</span>`);
+  else chips.push(`<span class="chip warn" title="The camera side hasn't looked for bucket swaps in this session yet, so none are pre-tagged. Split the gap where a finished bucket comes off.">&#128260; Bucket swaps not checked yet</span>`);
   Object.entries(autoBy).forEach(([k, a]) => { if (k === 'changeover') return;
     chips.push(`<span class="chip" title="${k === 'positioning_operator' ? "Short stops where the part didn't move are pre-answered as Positioning Operator." : 'Pre-answered by the camera side.'} Each one says so on its card - change any that look wrong.">&#129302; ${a.n} pre-tagged ${h(a.label)}</span>`); });
   const nBreaks = gaps.filter(g => g.scheduled_break).length, haveSched = (D.data.scheduled_breaks || []).length > 0;
@@ -1190,13 +1190,13 @@ function camCard(k, c){
     <li><b>Camera off</b> cards: same part counts toward time on the job; if you know what happened, <b>fill it in</b>.</li>
     <li>Click an answer again to undo it. Answers save by themselves into the <b>database file on OneDrive</b>.</li>
     <li><b>Answer from the big photo:</b> the answer buttons sit under it (<kbd>1</kbd>&ndash;<kbd>6</kbd>, <kbd>S</kbd> = same as last). It stays on that gap so you can keep flipping its photos; &darr; / <b>Next gap &rarr;</b> moves on (&uarr; goes back). Tick <b>After answering, go to the next unanswered gap</b> if you'd rather it move on by itself.</li>
-    <li><b>Save to the Database</b> puts each cycle straight into the Database tab. Press <b>&#9632; End cycle here</b> on the gap where a part is finished &mdash; that gap starts the next cycle. <b>Changeover</b> is just a kind of time; it doesn&rsquo;t split anything. Only cycles you give a Part # or Frame # are saved.</li>
+    <li><b>Save to the Database</b> puts each cycle straight into the Database tab. Press <b>&#9632; End cycle here</b> on the gap where a part is finished &mdash; that gap starts the next cycle. Only cycles you give a Part # or Frame # are saved.</li>
     <li><b>&#9632;&#11015; End &amp; export</b> (<kbd>X</kbd>): see the next bucket come in? Press it on that gap. The cycle ends there, the bucket&rsquo;s details pop up (filled in from the last bucket &mdash; check them), and just that bucket is saved. Its gaps fold away and you keep going.</li>
     <li><b>Same part filmed in two spots?</b> Tap <b>&#128279; Link to another recording</b> at the top &mdash; any time. The part becomes one cycle, saved from the last recording; the time between recordings is Study Pause.</li>
     <li><b>Nobody on the part</b>? <b>&#129681; Nobody on the part</b> &mdash; Study Pause, not counted in the cycle, same as the tablet. Only part of a gap? <b>Split into parts</b> and give that part Study Pause.</li>
-    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> new bucket here (bucket swap: Changeover + end cycle in one press), <kbd>N</kbd> first unanswered.</li>
-    <li>Bucket swaps: in the split screen press <kbd>E</kbd> where the old bucket is done. The next observation starts right there (the changeover goes with the new bucket) &mdash; no need to press Start. Once every gap in an observation you ended is answered, it folds into one line, and the card where the next one starts shows a green <b>&#9654; Observation starts</b> band and photo tag. A pre-tagged end folds once you press <b>&#10003; Right, it ends here</b>.</li>
-    <li>The changeover itself is not one answer: many things happen in it. A bucket swap (the camera pre-tags them) is a gap you <b>split into parts</b>: Unloading, the <b>&#9632; bucket ends</b> line, Loading, Computer Work. Press <b>&#9632;</b> on the part after which the old bucket is done. The chip at the top counts the swaps and how many still need splitting. A swap the camera missed: press <b>Split into parts</b> (<kbd>B</kbd>) and place the bucket end.</li>
+    <li>Keys: <kbd>1</kbd>&ndash;<kbd>6</kbd> answer the card in the middle of the screen, <kbd>7</kbd> more choices, <kbd>P</kbd> nobody on the part, <kbd>E</kbd> end cycle here, <kbd>B</kbd> split into parts, <kbd>N</kbd> first unanswered.</li>
+    <li>Bucket swaps: in the split screen press <kbd>E</kbd> where the old bucket is done. The next observation starts right there &mdash; or press <kbd>S</kbd> where the next one really starts. Once every gap in an observation you ended is answered, it folds into one line, and the card where the next one starts shows a green <b>&#9654; Observation starts</b> band and photo tag. A pre-tagged end folds once you press <b>&#10003; Right, it ends here</b>.</li>
+    <li>A bucket swap (the camera pre-tags them) is a gap you <b>split into parts</b>: Unloading &middot; <b>&#9632; End observation here</b> &middot; <b>&#9654; Start observation here</b> &middot; Loading. The chip at the top counts the swaps and how many still need splitting. A swap the camera missed: press <b>Split into parts</b> (<kbd>B</kbd>) on that gap.</li>
   </ul>
   <div class="dlg-foot"><button class="btn" onclick="document.getElementById('helpDlg').close()">Got it</button></div>
 </div></dialog>` + (D.logDlg || '');
@@ -1402,7 +1402,7 @@ function drawBucketLine(){
       (ex ? '\u2713 ' : '') + 'Bucket ' + (n + 1) + ' \u00b7 ' + fmtDur(L[n]) + '</button>';
   });
   if (segs.length === 1 && L[0] > 3600)
-    h += '<div class="bl-warn">&#9888; This is all one bucket (' + fmtDur(L[0]) + '). If he built more than one, press <b>&#128260; New bucket here</b> on each gap where a finished bucket comes off and the next goes on.</div>';
+    h += '<div class="bl-warn">&#9888; This is all one bucket (' + fmtDur(L[0]) + '). If he built more than one, find the gap where a finished bucket comes off and press <b>Split into parts</b>: Unloading &middot; <b>&#9632; End observation here</b> &middot; <b>&#9654; Start observation here</b> &middot; Loading.</div>';
   else if (segs.some((x, n)=>segs.length >= 3 && L[n] > 1.4 * med && L[n] > 900))
     h += '<div class="bl-warn">&#9888; A gold bucket is much longer than the others \u2014 check it for a bucket swap that wasn\u2019t marked.</div>';
   h += '<button class="bl" style="border-color:#9aa0ad;background:rgba(150,150,150,.15)" onclick="openCut()" title="Pick a start and end time and cut it out of this bucket\u2019s time">\u2702 Cut time out\u2026' + (cutList().length ? ' (' + cutList().length + ')' : '') + '</button>';
@@ -1827,8 +1827,8 @@ function refresh(){ drawSavedBan(); updateSwapChip();
     if (sn){
       const need = !isCam(el) && needsSplit(st);
       sn.classList.toggle('on', need);
-      if (need) sn.innerHTML = '&#128260; <b>Bucket swap.</b> A lot happens in a changeover, so split it into what really happened, with the bucket end between the parts.' +
-        '<br><button class="opt t-gray" onclick="splitSwap(\'' + i + '\')">&#9986; Split: Unloading &middot; &#9632; bucket ends &middot; Loading &middot; Computer Work</button>';
+      if (need) sn.innerHTML = '&#128260; <b>Bucket swap.</b> Split it into parts: Unloading, End observation here, Start observation here, Loading.' +
+        '<br><button class="opt t-gray" onclick="splitSwap(\'' + i + '\')">&#9986; Split into parts</button>';
     }
     const more = el.querySelector('.opt.t-more');
     if (more){
@@ -1882,7 +1882,7 @@ function openMore(i){
   if (!box.dataset.done){
     let h = '';
     ['green', 'amber', 'red', 'break', 'gray'].forEach(t=>{
-      const els = ELEMENTS.filter(e=>e.tier === t);
+      const els = ELEMENTS.filter(e=>e.tier === t && e.k !== 'changeover');
       if (!els.length) return;
       h += '<div class="tiergrp" style="color:' + els[0].color + '">' + TIER_NAME[t] + '</div><div class="ebtns">' +
         els.map(e=>'<button class="ebtn" style="color:' + e.color + '" onclick="pickMore(\'' + e.k + '\')"><span style="color:var(--ink)">' + e.label + '</span></button>').join('') + '</div>';
@@ -1904,7 +1904,7 @@ let splitFor = null, splitRows = [];
 function optionsHtml(cam, sel){
   let h = '';
   ['green', 'amber', 'red', 'break', 'gray'].forEach(t=>{
-    const els = ELEMENTS.filter(e=>e.tier === t);
+    const els = ELEMENTS.filter(e=>e.tier === t && (e.k !== 'changeover' || e.k === sel));   /* Chase 12/16: you never pick Changeover when splitting */
     if (!els.length) return;
     h += '<optgroup label="' + TIER_NAME[t] + '">' + els.map(e=>'<option value="' + e.k + '"' + (e.k === sel ? ' selected' : '') + '>' + e.label + '</option>').join('') + '</optgroup>';
   });
@@ -1984,7 +1984,7 @@ function readSplit(){
 function drawSplit(){
   const el = card(splitFor), cam = isCam(el), total = Number(el.dataset.dur);
   const used = splitRows.slice(0, -1).reduce((a, r)=>a + (r.min || 0) * 60, 0);
-  const div = '<div class="sdiv">\u25A0 The bucket ends here <span style="font-weight:500">\u00b7 above = old bucket, below = new bucket</span><a onclick="setSplitEnd(null)">take the end away</a></div>';
+  const div = '<div class="sdiv">\u25A0 End observation here <span style="font-weight:500">\u00b7 above = old bucket, below = new bucket</span><a onclick="setSplitEnd(null)">take the end away</a></div>';
   let h = '<div class="prow phead"><span>What it was</span><span>Minutes</span><span></span><span></span></div>';
   if (!cam && splitEnd === -1) h += div;
   splitRows.forEach((r, j)=>{
@@ -2485,7 +2485,7 @@ function tagEndHere(andExport){
   if (lock){ tagMsg('This gap already has an observation ending in it (exported). Undo that first.'); return; }
   if (!andExport) tagSnap();
   tagEndAt(t, !!andExport);
-  if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. The next one starts right there \u2014 keep labeling (the changeover goes with the new bucket). No need to press Start.');
+  if (!andExport) tagMsg('Observation ends at ' + fmtDur(t) + '. The next one starts right there \u2014 keep labeling, or press \u25B6 Start observation here where it really starts.');
 }
 // "Take out this whole gap": nobody on the part the whole time - same as the x on the gap card.
 function tagTakeOut(){

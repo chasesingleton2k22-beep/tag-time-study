@@ -1507,7 +1507,8 @@ async function vrClipDir(videoDir, chunks, date){
   const hasF = async (d, n) => { try { await d.getFileHandle(n); return true; } catch (e) { return false; } };
   for (let i = 1; i <= segs.length; i++) {       // the footage folder can be the drive or any folder on the way down
     try { let d = VR.foot; const chain = [d]; for (const x of segs.slice(i)) { d = await d.getDirectoryHandle(x); chain.push(d); }
-      if (!(await hasF(d, chunks[0].name))) continue;
+      if (!(await hasF(d, chunks[0].name))) { let cu = null; try { cu = await d.getDirectoryHandle('cuts'); } catch (e) {}   // first clip a trimmed copy one folder down
+        if (!cu || !(await hasF(cu, chunks[0].name))) continue; d = cu; chain.push(cu); }
       /* a session can mix a trimmed copy in "cuts" with the full camera file one folder up (Chase 12/16, Teeth and Logo:
          TL_part2 in cuts, VIDN0001.MP4 beside it, so the video broke at the dashed line). Each clip from the nearest folder that has it */
       const map = {}; let split = false, ok = true;
