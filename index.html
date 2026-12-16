@@ -1588,7 +1588,7 @@ async function vrOpenSession2(id, s){
         const dir = await dirOf(rel); if (!dir) return;
         let pf = await vrWait((async () => (await dir.getFileHandle(rel[rel.length - 1])).getFile())(), 15000);
         if (pf === VR_TIMEOUT) return;
-        if (rot) { try { pf = await vrRotate(pf, rot) || pf; } catch (e) {} }
+        /* no turning here: re-saving each photo upright took seconds apiece (Chase 12/16 "very slow"); review.html shows them turned */
         const u = URL.createObjectURL(pf); photos[p] = u; urls.push(u);
       } catch (e) {}
     };
@@ -1606,7 +1606,7 @@ async function vrOpenSession2(id, s){
   const pr = await vrWait(vrJson('preset_answers/' + id + '.json'), 15000), preset = pr === VR_TIMEOUT ? null : pr;
   const sd = await vrWait(vrJson('session_details.json'), 15000), sdet = sd === VR_TIMEOUT ? null : sd;   // optional, from the camera chat: the day's possible part numbers + bucket details
   const quickNames = (typeof SETS !== 'undefined' && SETS.vr && Array.isArray(SETS.vr.quick) && SETS.vr.quick.length === 6) ? SETS.vr.quick : QUICK;
-  window.VR_CURRENT = { id, file: s.file, data: rep, photos, clips, clipsFound, preset, quick: quickNames.map(vrKey),
+  window.VR_CURRENT = { id, file: s.file, data: rep, photos, photoRot: rot, clips, clipsFound, preset, quick: quickNames.map(vrKey),
     reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])),
     details: (sdet && sdet[id]) || null, jumpTs: VR.pendingJump || null };
   VR.openId = id;

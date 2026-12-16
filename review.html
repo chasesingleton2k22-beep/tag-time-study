@@ -172,6 +172,11 @@ html.portrait .fframe img{aspect-ratio:9/16}
 .frame{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel2)}
 .frame img{width:100%;display:block;cursor:zoom-in}
 .frame .cap{padding:7px 11px;font-size:12.5px;color:var(--muted)}
+/* One App passes sideways photos as they are (photoRot): turn them on screen instead of re-saving each one */
+.pimg{display:block;position:relative;width:100%;aspect-ratio:9/16;overflow:hidden}
+.pimg>img{position:absolute;left:50%;top:50%;width:177.78%!important;height:56.25%!important;max-width:none;aspect-ratio:auto!important;object-fit:cover;transform:translate(-50%,-50%) rotate(-90deg)}
+html.prot270 .pimg>img{transform:translate(-50%,-50%) rotate(90deg)}
+html.prot180 .fframe img,html.prot180 .frame img{transform:rotate(180deg)}
 
 .verdict{padding-top:6px}
 .q{font-weight:700;margin:4px 0 8px;font-size:14.5px}
@@ -867,6 +872,22 @@ const BREAKS = (() => {
 // ---- the page (same markup as the Python page builder) ----
 const h = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const photo = p => (p && D.photos && D.photos[p]) || null;
+const PROT = ((Number(D.photoRot) || 0) % 360 + 360) % 360;   // photos still sideways: degrees counterclockwise to show them upright
+if (PROT) document.documentElement.classList.add('prot' + PROT);
+const pImg = html => PROT % 180 ? `<span class="pimg">${html}</span>` : html;
+/* the one big photo on screen (zoom / gap viewer) is turned for real: one photo at a time is quick */
+const UPR = new Map();
+function setUpright(el, src){
+  if (!PROT || !src) { el.src = src || ''; return; }
+  if (UPR.has(src)) { el.src = UPR.get(src); return; }
+  el.dataset.want = src;
+  const im = new Image();
+  im.onload = () => { const w = im.naturalWidth, hh = im.naturalHeight, sw = PROT % 180 !== 0, c = document.createElement('canvas');
+    c.width = sw ? hh : w; c.height = sw ? w : hh; const x = c.getContext('2d'); x.translate(c.width / 2, c.height / 2); x.rotate(-PROT * Math.PI / 180); x.drawImage(im, -w / 2, -hh / 2);
+    const u = c.toDataURL('image/jpeg', 0.88); if (UPR.size > 40) UPR.clear(); UPR.set(src, u); if (el.dataset.want === src) el.src = u; };
+  im.onerror = () => { if (el.dataset.want === src) el.src = src; };
+  im.src = src;
+}
 function scoreBand(score){ if (score == null) return ['unknown', '']; if (score >= 60) return ['high', 'Photos look quite different']; if (score >= 30) return ['mid', 'Some visible difference']; return ['low', 'Photos look similar']; }
 const CAN_PLAY = !!VIDEO_DIR && CHUNKS.length > 0;
 function gapCard(g){
@@ -892,7 +913,7 @@ function gapCard(g){
       const uri = photo(fr.path);
       if (uri) {
         const play = CAN_PLAY ? `<button class="fplay" title="Play the video from this photo" onclick="watch('${i}',${fr.global_ts.toFixed(1)})">&#9654;</button>` : '';
-        items.push(`<div class="fframe" data-t="${fr.global_ts.toFixed(1)}"><img src="${uri}" loading="lazy" onclick="zoom(this)" alt="Gap ${i} photo ${j + 1}">${play}<div class="cap">${h(photoClock(fr.global_ts))} &middot; ${h(fr.video)} @ ${fmtHms(fr.local_ts)}</div></div>`);
+        items.push(`<div class="fframe" data-t="${fr.global_ts.toFixed(1)}">${pImg(`<img src="${uri}" loading="lazy" onclick="zoom(this)" alt="Gap ${i} photo ${j + 1}">`)}${play}<div class="cap">${h(photoClock(fr.global_ts))} &middot; ${h(fr.video)} @ ${fmtHms(fr.local_ts)}</div></div>`);
       } else items.push('<div class="fframe"><div class="cap">photo unavailable</div></div>');
       if (j < ps.length) { const isHot = bp === j; items.push(`<div class="fmarker${isHot ? ' hot' : ''}" title="${isHot ? 'Biggest change between these two photos' : ''}">${isHot ? '&#9679;' : '&rsaquo;'}</div>`); }
     });
@@ -940,7 +961,7 @@ function camCard(k, c){
   let imgs = '';
   [['before_frame', 'Last photo before it went off', c.before_video || '', c.before_ts || 0], ['after_frame', 'First photo when it came back', c.after_video || '', c.after_ts || 0]].forEach(([key, label, vid, ts]) => {
     const uri = photo(c[key]);
-    if (uri) imgs += `<div class="frame"><img src="${uri}" onclick="zoom(this)" alt="${label}"><div class="cap"><b>${label}</b> &middot; ${h(vid)} @ ${fmtHms(ts)}</div></div>`;
+    if (uri) imgs += `<div class="frame">${pImg(`<img src="${uri}" onclick="zoom(this)" alt="${label}">`)}<div class="cap"><b>${label}</b> &middot; ${h(vid)} @ ${fmtHms(ts)}</div></div>`;
   });
   const pe = (c.variability || {}).plain_english;
   const hint = pe ? `<div class="compare band-unknown"><div class="compare-h">How the two photos compare (a hint only)</div><ul><li>${h(pe.shape)}</li><li>${h(pe.color)}</li></ul></div>` : '';
@@ -2095,7 +2116,7 @@ function stepZoom(d){
   }
 }
 function showZoomFrame(){
-  document.getElementById('zoomImg').src = stripImgs[stripIdx];
+  setUpright(document.getElementById('zoomImg'), stripImgs[stripIdx]);
   document.getElementById('zoomCap').textContent = (stripImgs.length > 1 ? 'Photo ' + (stripIdx + 1) + ' of ' + stripImgs.length + '  ·  ' : '') + stripCaps[stripIdx];
   document.getElementById('zPrev').style.visibility = stripIdx > 0 || zCameFrom != null ? 'visible' : 'hidden';
   document.getElementById('zNext').style.visibility = stripIdx < stripImgs.length - 1 ? 'visible' : 'hidden';
@@ -2221,7 +2242,7 @@ function nearestFrame(t){
 function showFrame(){
   const f = fList[fIdx];
   if (!f) return;
-  document.getElementById('fimg').src = f.src;
+  setUpright(document.getElementById('fimg'), f.src);
   const gapSec = fList.length > 1 ? (fList[fList.length - 1].t - fList[0].t) / (fList.length - 1) : 0;
   document.getElementById('fcap').textContent = 'Photo ' + (fIdx + 1) + ' of ' + fList.length + '  ·  ' + f.cap +
     (gapSec ? '  ·  photos about ' + Math.round(gapSec) + ' s apart' : '');
