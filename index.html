@@ -1549,6 +1549,9 @@ async function vrOpenSession(id){
 function stHold(on){
   document.documentElement.classList.toggle('st-hold', !!on);
   document.querySelectorAll('#vr-stage svg').forEach(v => { try { on ? v.pauseAnimations() : v.unpauseAnimations(); } catch (e) {} });
+  /* pausing wasn't enough on Chase's laptop ("faster but still kinda slow, it was instant before"): take the scene and stars
+     off the page entirely while opening, exactly like the switch being off; the solid "Opening..." cover hides the swap */
+  if (on) document.documentElement.classList.add('no-scene'); else sceneApply();
 }
 async function vrOpenSession2(id, s){
   // Edge forgets folder permission on each visit: the Open click is the moment to ask again (no separate Reconnect).
