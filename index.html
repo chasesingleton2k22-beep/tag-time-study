@@ -1756,6 +1756,14 @@ html[data-theme="light"] .vr-stage,html.theme-light .vr-stage{--st-word:#0d2b5c;
 @keyframes swCrown{0%,84%,100%{transform:none}87%{transform:translateY(3px)}}
 .sw-glint{animation:swGlint 6s ease-in-out infinite}
 @keyframes swGlint{0%,70%{opacity:0;transform:rotate(28deg) translateX(0)}78%{opacity:.35}92%,100%{opacity:0;transform:rotate(28deg) translateX(150px)}}
+/* holiday decorations (Chase 12/16) */
+.st-fly{animation:stFly 40s linear infinite}@keyframes stFly{0%{transform:translateX(0)}55%,100%{transform:translateX(var(--fx))}}
+.st-flap{transform-box:fill-box;transform-origin:center;animation:stFlap .32s ease-in-out infinite alternate}@keyframes stFlap{to{transform:scaleY(.3)}}
+.st-bob{animation:stBob 3.2s ease-in-out infinite}@keyframes stBob{50%{transform:translateY(-5px)}}
+.st-rise{opacity:0;animation:stRise 10s linear infinite}@keyframes stRise{0%{opacity:0;transform:translate(0,0)}12%{opacity:.9}80%{opacity:.7}100%{opacity:0;transform:translate(var(--dx),var(--rise))}}
+.st-blink{animation:stTw 1.4s ease-in-out infinite}.st-leaf{animation:stSnow 12s linear infinite}
+.st-jack{fill:#ffcf40}html[data-theme="light"] .st-jack,html.theme-light .st-jack{fill:#4a2600}
+.st-nholi{display:none}.no-holi .st-holi{display:none!important}.no-holi .st-nholi{display:inline}
 @media (prefers-reduced-motion: reduce){.vr-stage *{animation:none !important}}`;
 const STAGE_ART = { cam: `<svg viewBox="0 0 270 230" aria-hidden="true">
   <defs>
@@ -2106,6 +2114,12 @@ function mountStage(root, kind, frameEl, getStats){
   /* Lay the scene out around the words: the bucket digs where the dirt on the words slopes down, the pile behind sits where it dumps after swinging round. */
   const P0 = [236, 142], T = [-130, -58], S = [1, 82], SX = 264, OFF = Math.round(wordsRight - 40), W = OFF + 584;
   q('#exc-svg').setAttribute('viewBox', `0 0 ${W} 218`); q('#st-sky').setAttribute('transform', `translate(${W - 44} 36)`); q('#st-mach').setAttribute('transform', `translate(${OFF} 0)`); q('.st-ground').setAttribute('width', W);
+  /* Holiday decorations by month (Chase 12/16). Preview another month with ?holiday=oct (or window.stHoliday = 'oct').
+     Settings > Animated scene has an off switch (adds .no-holi, nothing is rebuilt). */
+  const HMON = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  const HOLI = (() => { let p = null; try { p = new URLSearchParams(location.search).get('holiday'); } catch (e) {}
+    if (p != null || window.stHoliday != null) return String(p != null ? p : window.stHoliday).toLowerCase().slice(0, 3);
+    return HMON[new Date().getMonth()]; })();
   /* Chattanooga in the background: Lookout Mountain, the river, the Walnut Street walking bridge, the Aquarium's glass peaks and downtown */
   (function city(){
     const g = q('#st-city'); if (!g) return;
@@ -2122,19 +2136,29 @@ function mountStage(root, kind, frameEl, getStats){
     h += `<rect class="cy-t1" x="${IA[0] - 6}" y="${IA[1] - 8}" width="14" height="8"/><rect class="cy-win" x="${IA[0] - 3}" y="${IA[1] - 6}" width="3" height="2.6"/><rect class="cy-win" x="${IA[0] + 2}" y="${IA[1] - 6}" width="3" height="2.6"/>`;
     h += `<g id="cy-incl-car"><g transform="scale(-1 1)"><path d="M-5 2.2 L-5 -2.4 L2.4 -5.4 L5 -5.4 L5 2.2 Z" fill="#d9472f" stroke="#7a1f14" stroke-width=".5"/><rect x="-3.4" y="-2" width="2.2" height="2" class="cy-trwin"/><rect x="0" y="-3.6" width="2.2" height="2" class="cy-trwin"/></g></g>`;
     /* a freight train on the far bank, hauling TAG attachments out of Chattanooga */
-    const TY = HZ - 1;
+    const TY = kind === 'vr' ? 74 : HZ - 1;   /* Video Review: an elevated line above the dirt pile, where it can be seen (Chase 12/16) */
     let tn = `<path class="st-night" d="M0 ${TY - 10} L48 ${TY - 18} L48 ${TY - 3} Z" fill="url(#stBeam)"/>`;
     tn += `<path d="M-34 ${TY - 2.5} L-34 ${TY - 13} L-12 ${TY - 13} L-11 ${TY - 17} L-3 ${TY - 17} Q0 ${TY - 17} 0 ${TY - 13} L0 ${TY - 2.5} Z" fill="url(#exY)" stroke="#8a5d00" stroke-width=".7"/>`;
     tn += `<rect x="-34" y="${TY - 5.6}" width="34" height="1.8" fill="#0d2b5c"/><rect x="-9" y="${TY - 15.6}" width="5.5" height="3.2" rx=".6" class="cy-trwin"/><circle cx="-.6" cy="${TY - 10}" r="1.2" fill="#fff3c4"/>`;
     tn += `<text x="-22" y="${TY - 9.4}" text-anchor="middle" font-size="4.8" font-weight="900" fill="#0d2b5c" font-family="system-ui,Segoe UI,sans-serif">TAG</text>`;
     const wh = xs => xs.map(x => `<circle cx="${x}" cy="${TY - 1.6}" r="1.6" fill="#1b1e24"/>`).join('');
     tn += wh([-30, -25, -9, -4]);
+    const CARGO = { dec: 'gift', oct: 'pump', feb: 'heart' }[HOLI] || '';
     ['bkt', 'bkt', 'bkt', 'bkt', 'bkt', 'bkt'].forEach((ld, k) => { const x = -38 - k * 30;
+      if (CARGO) { const cx = x - 14, b = TY - 4.6;
+        tn += '<g class="st-holi">' + (CARGO === 'gift'
+          ? `<rect x="${x - 26}" y="${b - 7.4}" width="11" height="7.4" fill="${k % 2 ? '#1f8a46' : '#d62839'}" stroke="#3a1010" stroke-width=".35"/><rect x="${x - 21.3}" y="${b - 7.4}" width="1.6" height="7.4" fill="#ffd23f"/><rect x="${x - 26}" y="${b - 4.5}" width="11" height="1.4" fill="#ffd23f"/><path d="M${x - 20.5} ${b - 7.4} q-3 -3 -4 0 q2 1 4 0 q3 -3 4 0 q-2 1 -4 0" fill="#ffd23f"/>` +
+            `<rect x="${x - 13}" y="${b - 5.6}" width="8.5" height="5.6" fill="${k % 2 ? '#d62839' : '#2a6fd6'}" stroke="#3a1010" stroke-width=".35"/><rect x="${x - 9.5}" y="${b - 5.6}" width="1.4" height="5.6" fill="#fff"/>`
+          : CARGO === 'pump'
+          ? `<ellipse cx="${cx}" cy="${b - 4.4}" rx="7.5" ry="4.4" fill="#f28c1c" stroke="#a8540a" stroke-width=".45"/><path d="M${cx - 2.4} ${b - 8.6} Q${cx} ${b - 4.4} ${cx - 2.4} ${b} M${cx + 2.4} ${b - 8.6} Q${cx} ${b - 4.4} ${cx + 2.4} ${b}" stroke="#c96a10" stroke-width=".45" fill="none"/><path d="M${cx} ${b - 8.6} l.6 -2.6" stroke="#3f6b22" stroke-width="1.2" stroke-linecap="round"/>`
+          : `<path d="M${cx} ${b} C${cx - 9} ${b - 5} ${cx - 7} ${b - 13} ${cx} ${b - 8.4} C${cx + 7} ${b - 13} ${cx + 9} ${b - 5} ${cx} ${b} Z" fill="#ff4f7b" stroke="#a3123a" stroke-width=".45"/>`) + '</g>';
+      }
       tn += `<line x1="${x}" y1="${TY - 3.4}" x2="${x + 4}" y2="${TY - 3.4}" stroke="#1b1e24" stroke-width="1"/><rect x="${x - 28}" y="${TY - 4.6}" width="28" height="2.3" fill="#3a3f48"/>` + wh([x - 24, x - 19, x - 9, x - 4]);
-      if (ld === 'bkt') tn += `<path d="M${x - 22} ${TY - 4.6} C${x - 25} ${TY - 12} ${x - 18} ${TY - 17} ${x - 9} ${TY - 16} L${x - 5} ${TY - 4.6} Z" fill="url(#exBk)" stroke="#8fb0e6" stroke-width=".5"/><text x="${x - 14}" y="${TY - 8}" text-anchor="middle" font-size="3.6" font-weight="900" fill="#ffd54f" font-family="system-ui,Segoe UI,sans-serif">TAG</text><path d="M${x - 5} ${TY - 4.8} l3.2 -.4" stroke="#c9d0db" stroke-width="1.2"/>`;
+      if (ld === 'bkt') tn += (CARGO ? '<g class="st-nholi">' : '<g>') + `<path d="M${x - 22} ${TY - 4.6} C${x - 25} ${TY - 12} ${x - 18} ${TY - 17} ${x - 9} ${TY - 16} L${x - 5} ${TY - 4.6} Z" fill="url(#exBk)" stroke="#8fb0e6" stroke-width=".5"/><text x="${x - 14}" y="${TY - 8}" text-anchor="middle" font-size="3.6" font-weight="900" fill="#ffd54f" font-family="system-ui,Segoe UI,sans-serif">TAG</text><path d="M${x - 5} ${TY - 4.8} l3.2 -.4" stroke="#c9d0db" stroke-width="1.2"/></g>`;
       else if (ld === 'thumb') tn += `<path d="M${x - 25} ${TY - 4.8} C${x - 20} ${TY - 12} ${x - 10} ${TY - 12} ${x - 3} ${TY - 7} L${x - 2} ${TY - 4.8} L${x - 7} ${TY - 6.6} C${x - 12} ${TY - 8.4} ${x - 19} ${TY - 8} ${x - 22} ${TY - 4.6} Z" fill="url(#exTh)" stroke="#8fb0e6" stroke-width=".45"/>`;
       else tn += `<rect x="${x - 21}" y="${TY - 11}" width="14" height="6.4" rx="1.6" fill="url(#exCp)" stroke="#1c2027" stroke-width=".5"/><rect x="${x - 18}" y="${TY - 7}" width="8" height="1.4" fill="#ffd23f"/>`; });
-    const tg0 = root.querySelector('#st-train'); if (tg0) tg0.innerHTML = `<line class="cy-rail" x1="-10" y1="${TY}" x2="${W + 10}" y2="${TY}" stroke-width="1.1"/><g id="cy-train" transform="translate(-999 0)"><g transform="translate(0 ${TY}) scale(1.35) translate(0 ${-TY})">${tn}</g></g>`;
+    const tg0 = root.querySelector('#st-train'); const TRES = TY < HZ - 20 ? Array.from({ length: Math.ceil(W / 44) + 1 }, (_, i) => `<line class="cy-rail" x1="${i * 44 + 8}" y1="${TY + 2.6}" x2="${i * 44 + 8}" y2="${HZ}" stroke-width=".9"/>`).join('') + `<line class="cy-rail" x1="-10" y1="${TY + 2.6}" x2="${W + 10}" y2="${TY + 2.6}" stroke-width="1.4"/>` : '';
+    if (tg0) tg0.innerHTML = TRES + `<line class="cy-rail" x1="-10" y1="${TY}" x2="${W + 10}" y2="${TY}" stroke-width="1.1"/><g id="cy-train" transform="translate(-999 0)"><g transform="translate(0 ${TY}) scale(1.35) translate(0 ${-TY})">${tn}</g></g>`;
     h += `<rect class="cy-river" x="-10" y="${HZ}" width="${W + 20}" height="${216 - HZ}"/>`;
     const mx = kind === 'vr' ? W - 64 : W - 44;   /* under the moon */
     h += '<g class="st-night">' + Array.from({ length: 8 }, (_, i) => { const w = 26 - i * 2.4 + (i % 2) * 4; return `<rect class="cy-shim" x="${(mx - w / 2 + (i % 3 - 1) * 2).toFixed(1)}" y="${HZ + 2 + i * 4.6}" width="${w.toFixed(1)}" height="1.8" rx=".9" fill="#fff3c8" opacity="${(.75 - i * .07).toFixed(2)}" style="animation-delay:${(-i * .37).toFixed(2)}s"/>`; }).join('') + '</g>';
@@ -2190,6 +2214,7 @@ function mountStage(root, kind, frameEl, getStats){
     skyG.setAttribute('transform', `translate(${W - 64} ${Math.round(42 - extra * .75)})`);
     starsG.innerHTML = '';
     if (typeof buildSnow === 'function') try { buildSnow(-extra); } catch (e) {}
+    if (typeof holiFall === 'function') try { holiFall(-extra); } catch (e) {}
   }
   const rot = (p, d) => { const r = d * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return [p[0] * c - p[1] * s, p[0] * s + p[1] * c]; };
   const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
@@ -2228,6 +2253,8 @@ function mountStage(root, kind, frameEl, getStats){
   /* the time of year: snow Dec-Feb, fireworks July 1-5, fireflies the rest of summer (?season=snow|july4|fireflies to preview) */
   const SEASON = (() => { let p = null; try { p = new URLSearchParams(location.search).get('season'); } catch (e) {}
     if (p != null || window.stSeason != null) return p != null ? p : window.stSeason;
+    { let h = null; try { h = new URLSearchParams(location.search).get('holiday'); } catch (e) {}   /* previewing a month: that month's weather too */
+      if (h != null || window.stHoliday != null) { const m = HMON.indexOf(HOLI); return m === 11 || m <= 1 ? 'snow' : m === 6 ? 'july4' : m === 5 || m === 7 ? 'fireflies' : ''; } }
     const d = new Date(), mo = d.getMonth(), dd = d.getDate(); return mo === 11 || mo <= 1 ? 'snow' : mo === 6 && dd <= 5 ? 'july4' : mo >= 5 && mo <= 7 ? 'fireflies' : ''; })();
   const trainG = q('#cy-train'), inclCar = q('#cy-incl-car'), fwG = q('#st-fw'), fws = [];
   let fwNext = 1.5;
@@ -2241,6 +2268,86 @@ function mountStage(root, kind, frameEl, getStats){
   }
   buildSnow(0);
   if (SEASON === 'fireflies' && !still) q('#st-ff').innerHTML = Array.from({ length: 18 }, (_, i) => `<g transform="translate(${(i * 131.7 % W).toFixed(1)} ${120 + i * 47 % 86})"><g class="st-ffly" style="animation-duration:${(4 + i * 7 % 30 / 10).toFixed(1)}s;animation-delay:${(-(i * 1.3) % 5).toFixed(1)}s"><circle r="3.4" fill="#e8ff7a" opacity=".22"/><circle r="1.1" fill="#f6ffa8"/></g></g>`).join('');
+  /* ---- holiday decorations (Chase 12/16): one small set per month, drawn once; only CSS moves them (paused with the scene) ---- */
+  const HG = 213, hp = (x, art, sc) => `<g class="st-holi" transform="translate(${x} ${HG})${sc ? ` scale(${sc})` : ''}">${art}</g>`;
+  const ART = {
+    tree: `<rect x="-2" y="-6" width="4" height="6" fill="#6b4226"/><path d="M0 -44 L-11 -27 L-6 -27 L-15 -14 L-9 -14 L-18 -5 L18 -5 L9 -14 L15 -14 L6 -27 L11 -27 Z" fill="#1f7a3a" stroke="#0f4a22" stroke-width=".7"/>` +
+      [[-4, -33, '#ff4d4d'], [4, -30, '#ffd23f'], [-8, -21, '#5aa0ff'], [6, -20, '#ff4d4d'], [-1, -24, '#fff'], [-12, -9, '#ffd23f'], [0, -11, '#ff4d4d'], [11, -9, '#5aa0ff'], [-5, -15, '#7dff8a'], [9, -15, '#fff']]
+        .map(([x, y, c], i) => `<circle class="st-blink" cx="${x}" cy="${y}" r="1.5" fill="${c}" style="animation-delay:${(-i * .37).toFixed(2)}s"/>`).join('') +
+      `<path d="M0 -51 L1.6 -46.6 L6 -46.4 L2.6 -43.6 L3.8 -39.4 L0 -41.8 L-3.8 -39.4 L-2.6 -43.6 L-6 -46.4 L-1.6 -46.6 Z" fill="#ffd23f" stroke="#c98f00" stroke-width=".5"/>` +
+      `<rect x="-22" y="-7" width="9" height="7" fill="#d62839" stroke="#5a1010" stroke-width=".4"/><rect x="-18.3" y="-7" width="1.5" height="7" fill="#ffd23f"/><rect x="13" y="-6" width="8" height="6" fill="#2a6fd6" stroke="#10205a" stroke-width=".4"/><rect x="16.3" y="-6" width="1.4" height="6" fill="#fff"/>`,
+    snowman: `<circle cy="-7" r="7.4" fill="#fff" stroke="#8fa6cc" stroke-width=".6"/><circle cy="-18.4" r="5.4" fill="#fff" stroke="#8fa6cc" stroke-width=".6"/><circle cy="-27" r="4" fill="#fff" stroke="#8fa6cc" stroke-width=".6"/>` +
+      `<circle cx="-1.4" cy="-28" r=".6" fill="#1b1e24"/><circle cx="1.4" cy="-28" r=".6" fill="#1b1e24"/><path d="M0 -26.6 L5 -26 L0 -25.6 Z" fill="#f28c1c"/><path d="M-4.6 -23 Q0 -21 4.6 -23 L4.4 -21.6 Q0 -19.6 -4.4 -21.6 Z M2.6 -22 l1.6 6 l1.6 -.4 l-1.4 -6 Z" fill="#d62839"/>` +
+      `<rect x="-3.6" y="-31.8" width="7.2" height="1.2" fill="#1b1e24"/><rect x="-2.4" y="-36.4" width="4.8" height="4.8" fill="#1b1e24"/><circle cy="-18" r=".7" fill="#1b1e24"/><circle cy="-15" r=".7" fill="#1b1e24"/><circle cy="-9" r=".8" fill="#1b1e24"/>` +
+      `<path d="M-5 -19 L-12 -24 M-9.8 -22.4 L-11 -25 M5 -19 L12 -24 M9.8 -22.4 L11 -25.4" stroke="#6b4226" stroke-width=".9" stroke-linecap="round"/>`,
+    pumpkin: `<ellipse class="st-night" cx="0" cy="-5" rx="12" ry="8" fill="#ffb040" opacity=".22"/><ellipse cx="0" cy="-5" rx="7.6" ry="5" fill="#f28c1c" stroke="#a8540a" stroke-width=".5"/><path d="M-2.6 -9.7 Q0 -5 -2.6 -.3 M2.6 -9.7 Q0 -5 2.6 -.3" stroke="#c96a10" stroke-width=".5" fill="none"/>` +
+      `<path d="M0 -9.6 L.6 -12.6 L1.8 -12.3" stroke="#3f6b22" stroke-width="1.2" fill="none" stroke-linecap="round"/><path class="st-jack" d="M-4.2 -6.2 L-2.4 -7.8 L-1.6 -5.8 Z M4.2 -6.2 L2.4 -7.8 L1.6 -5.8 Z M-4.4 -3.6 Q0 -.8 4.4 -3.6 Q2 -2.4 1 -3.4 L0 -2.4 L-1 -3.4 Q-2 -2.4 -4.4 -3.6 Z"/>`,
+    ghost: `<g class="st-bob"><path d="M-6 -4 L-6 -14 Q-6 -21 0 -21 Q6 -21 6 -14 L6 -4 L4 -6 L2 -4 L0 -6 L-2 -4 L-4 -6 Z" fill="#f4f1ff" opacity=".9" stroke="#a9a2c8" stroke-width=".45"/><ellipse cx="-2" cy="-15" rx=".9" ry="1.4" fill="#1b1e24"/><ellipse cx="2" cy="-15" rx=".9" ry="1.4" fill="#1b1e24"/><ellipse cx="0" cy="-11.6" rx="1" ry="1.3" fill="#1b1e24"/></g>`,
+    pot: `<path d="M-8 -9 L8 -9 L6.6 -1 Q0 1.4 -6.6 -1 Z" fill="#1b1e24" stroke="#4a4f5a" stroke-width=".5"/><ellipse cy="-9" rx="8.6" ry="1.8" fill="#2b2f36"/>` +
+      [[-5, -10.4], [-2, -11.2], [1, -10.6], [4, -11.4], [6, -10.2], [-3.6, -12.6], [2.6, -12.8], [0, -14]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.7" fill="#ffd23f" stroke="#c98f00" stroke-width=".4"/>`).join(''),
+    clover: `<path d="M0 0 Q.5 -5 -.6 -9" stroke="#2e7d32" stroke-width=".9" fill="none"/>` + [0, 120, 240].map(a => `<path transform="translate(-.6 -10) rotate(${a})" d="M0 0 C-4 -2 -3.6 -6.4 0 -4.6 C3.6 -6.4 4 -2 0 0 Z" fill="#2e9d4a" stroke="#1b5e20" stroke-width=".35"/>`).join(''),
+    egg: c => `<ellipse cy="-4.4" rx="3.4" ry="4.5" fill="${c}" stroke="#00000033" stroke-width=".4"/><path d="M-3.2 -4.4 l1.1 -1 l1.1 1 l1 -1 l1.1 1 l1 -1 l1.1 1" stroke="#fff" stroke-width=".7" fill="none"/>`,
+    flower: c => `<path d="M0 0 L0 -10" stroke="#3f8f3a" stroke-width=".9"/><path d="M0 -4 q3 -2 4 -5 q-3 1 -4 4" fill="#3f8f3a"/>` + [0, 72, 144, 216, 288].map(a => `<circle transform="translate(0 -11) rotate(${a}) translate(0 -2)" r="1.9" fill="${c}"/>`).join('') + `<circle cy="-11" r="1.4" fill="#ffd23f"/>`,
+    turkey: `<g transform="translate(0 -9)">` + ['#8b3a1a', '#c8641e', '#e0a030', '#c8641e', '#8b3a1a'].map((c, i) => `<ellipse transform="rotate(${-60 + i * 30}) translate(0 -7)" rx="2.8" ry="6.5" fill="${c}" stroke="#4a2008" stroke-width=".35"/>`).join('') +
+      `<ellipse cx="1" cy="1.5" rx="6" ry="5" fill="#6b3a1a"/><circle cx="6" cy="-3.4" r="2.4" fill="#7a4a2a"/><path d="M8.2 -3.6 L10 -3 L8.2 -2.6 Z" fill="#f2b01c"/><path d="M7.6 -2.6 q1 2.4 -.4 3.4 q-.6 -1.4 .4 -3.4" fill="#d62839"/><circle cx="6.6" cy="-4" r=".5" fill="#111"/></g>` +
+      `<path d="M-1 -3 L-1.6 0 M2.6 -3 L3 0" stroke="#f2b01c" stroke-width=".8" stroke-linecap="round"/>`,
+  };
+  const HAT = {
+    santa: `<path d="M226 90 Q228.5 79 238 79.6 Q244.6 81 246 88.2 L240 90 Z" fill="#d62839" stroke="#7a1020" stroke-width=".5"/><rect x="224.4" y="88.4" width="15.4" height="3.2" rx="1.6" fill="#fff"/><circle cx="246.2" cy="88.6" r="2" fill="#fff"/>`,
+    witch: `<path d="M226.6 89.4 L235.6 71.4 L238.6 75 L237.8 89.4 Z" fill="#2a1a3a" stroke="#120a1a" stroke-width=".5"/><rect x="226.8" y="85.8" width="11" height="2" fill="#8e44ad"/><ellipse cx="232.4" cy="89.6" rx="10.4" ry="1.7" fill="#2a1a3a"/>`,
+    leprechaun: `<ellipse cx="232.4" cy="89.6" rx="9.4" ry="1.6" fill="#1b6e34"/><path d="M226.8 89.4 L227.6 79 L237.2 79 L238 89.4 Z" fill="#1f8a46" stroke="#0f4a22" stroke-width=".5"/><rect x="227.2" y="85.4" width="10.4" height="2" fill="#1b1e24"/><rect x="231" y="85" width="2.8" height="2.8" fill="none" stroke="#ffd23f" stroke-width=".7"/>`,
+    party: `<path d="M227 90 L232.4 76 L238 90 Z" fill="#5aa0ff" stroke="#1d4f99" stroke-width=".5"/><circle cx="230.6" cy="86" r=".9" fill="#ffd23f"/><circle cx="234" cy="83" r=".9" fill="#ff4d4d"/><circle cx="232.6" cy="88" r=".9" fill="#fff"/><circle cx="232.4" cy="75.4" r="1.8" fill="#ffd23f"/>`,
+    pilgrim: `<ellipse cx="232.4" cy="89.6" rx="9.4" ry="1.6" fill="#1b1e24"/><path d="M227.4 89.4 L228.2 79.6 L236.6 79.6 L237.4 89.4 Z" fill="#23262d" stroke="#000" stroke-width=".4"/><rect x="230.4" y="85.4" width="4" height="3" fill="none" stroke="#c9a227" stroke-width=".8"/>`,
+  };
+  const FLY = {
+    sleigh: `<g transform="scale(1.25)"><path d="M-36 -3 L-18 -6" stroke="#c9a227" stroke-width=".4"/>` +
+      [-36, -27].map((x, i) => `<g transform="translate(${x} -4)"><ellipse rx="3.8" ry="1.8" fill="#8b5a2b"/><path d="M-2.6 1 L-3.4 4 M-1 1 L-1.6 4 M1.6 1 L2.4 4 M2.8 1 L3.6 3.6" stroke="#8b5a2b" stroke-width=".7"/><path d="M-3.4 -.8 L-5.4 -3.4" stroke="#8b5a2b" stroke-width="1.2"/><circle cx="-6" cy="-3.8" r="1.2" fill="#8b5a2b"/><path d="M-6 -4.8 l-.6 -2.4 m.6 2.4 l1 -2.2 m-1.4 -.6 l-1 -.6 m2.4 0 l.8 -.8" stroke="#c9a227" stroke-width=".45"/>${i ? '' : '<circle cx="-7.2" cy="-3.6" r=".7" fill="#ff3b3b"/>'}</g>`).join('') +
+      `<path d="M-20 -5.2 L-6 -5.2" stroke="#c9a227" stroke-width=".4"/><path d="M-6 0 Q-7 -7 -1 -7 L8 -7 Q12 -7 12 0 Z" fill="#c8202c" stroke="#6a0c12" stroke-width=".4"/><path d="M-8 2 L13 2 Q15 2 14 0" stroke="#ffd23f" stroke-width=".8" fill="none"/>` +
+      `<circle cx="9" cy="-9.6" r="3" fill="#8b5a2b"/><circle cx="3.6" cy="-9.4" r="3" fill="#d62839"/><circle cx="3.2" cy="-13.4" r="1.7" fill="#f5d0b0"/><path d="M1.8 -12.6 Q3.2 -10 4.6 -12.6 Z" fill="#fff"/><path d="M1.6 -14.4 L4.8 -14.4 L6.6 -16.6 Z" fill="#d62839"/></g>`,
+    bat: `<g class="st-flap"><path d="M0 0 Q-4 -4.4 -10 -2.4 Q-7 0 -8 3.4 Q-4.4 1 0 2.2 Q4.4 1 8 3.4 Q7 0 10 -2.4 Q4 -4.4 0 0 Z" fill="#1a1226" stroke="#a48fd0" stroke-width=".5"/></g><circle cy="-.4" r="1.6" fill="#1a1226"/>`,
+    witch: `<g transform="scale(1.2)"><path d="M-14 0 L12 -2" stroke="#6b4226" stroke-width="1.1"/><path d="M12 -2 l5 -2.6 m-5 2.6 l5.4 0 m-5.4 0 l5 2.4" stroke="#c9a227" stroke-width=".8"/><path d="M-2 -1 Q0 -9 3 -10 L6 -1.6 Z" fill="#2a1a3a"/><circle cx="2.4" cy="-11.4" r="1.7" fill="#7fbf5a"/><path d="M-1.4 -12 L3 -20 L5.2 -12.4 Z" fill="#2a1a3a"/><ellipse cx="2" cy="-12.2" rx="4.2" ry=".9" fill="#2a1a3a"/></g>`,
+  };
+  const leafCol = ['#e0782a', '#c0392b', '#e8b02c', '#a0522d', '#d35400'];
+  /* falling leaves (Sep, Nov) and rising hearts (Feb): rebuilt when the Video Review sky grows */
+  function holiFall(top){
+    const g = q('#st-holi-fall'); if (!g || still) return;
+    let o = '';
+    if (HOLI === 'sep' || HOLI === 'nov') { g.style.setProperty('--fall', (218 - top + 14) + 'px');
+      for (let i = 0, n = HOLI === 'nov' ? 18 : 9; i < n; i++) { const x = i * 97.3 % W, du = 9 + (i * 53 % 60) / 10, de = -(i * 131 % 150) / 10, dx = (i % 5 - 2) * 14;
+        o += `<g class="st-leaf" style="--dx:${dx}px;animation-duration:${du.toFixed(1)}s;animation-delay:${de.toFixed(1)}s"><ellipse cx="${x.toFixed(1)}" cy="${top - 6}" rx="2.6" ry="1.3" transform="rotate(${i * 47 % 180} ${x.toFixed(1)} ${top - 6})" fill="${leafCol[i % 5]}"/></g>`; } }
+    if (HOLI === 'feb') for (let i = 0; i < 12; i++) { const x = 20 + i * 79.7 % (W - 40), du = 9 + (i * 37 % 50) / 10, de = -(i * 113 % 120) / 10, dx = (i % 3 - 1) * 16, sc = .8 + (i * 29 % 7) / 10;
+      o += `<g class="st-rise" style="--dx:${dx}px;--rise:${-(200 - top * .4).toFixed(0)}px;animation-duration:${du.toFixed(1)}s;animation-delay:${de.toFixed(1)}s"><path transform="translate(${x.toFixed(1)} 205) scale(${sc.toFixed(2)})" d="M0 4 C-7 -1 -5 -8 0 -4 C5 -8 7 -1 0 4 Z" fill="${i % 3 ? '#ff4f7b' : '#ff9ab5'}" stroke="#a3123a" stroke-width=".4"/></g>`; }
+    g.innerHTML = o;
+  }
+  (function holiday(){
+    const snowG = q('#st-snow'); if (!snowG || !HOLI) return;
+    const front = doc.createElementNS(SVGNS, 'g'); front.setAttribute('class', 'st-holi'); front.id = 'st-holi'; snowG.parentNode.insertBefore(front, snowG);
+    const fall = doc.createElementNS(SVGNS, 'g'); fall.setAttribute('class', 'st-holi'); fall.id = 'st-holi-fall'; snowG.parentNode.insertBefore(fall, snowG);
+    const L = 24, R1 = W - 24, R2 = W - 60, today = new Date().getDate();
+    let f = '', sky = '', hat = '', cab = '';
+    const flyer = (art, y, dur, delay) => still ? '' : `<g class="st-fly" style="--fx:${-(W + 220)}px;animation-duration:${dur}s;animation-delay:${delay}s"><g transform="translate(90 ${y})">${art}</g></g>`;
+    switch (HOLI) {
+      case 'jan': f = hp(L, ART.snowman, 1.3); if (today <= 7 || window.stHoliday) hat = HAT.party; break;
+      case 'feb': cab = `<path d="M215 118 C209 114 210.6 108 215 111.4 C219.4 108 221 114 215 118 Z" fill="#ff4f7b" stroke="#a3123a" stroke-width=".5"/>`; break;
+      case 'mar': { const cx = 190, r0 = 112;   /* over the walking bridge, where nothing covers it */
+        const rb = ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#8e24aa'].map((c, i) => { const r = r0 - i * 4; return `<path d="M${cx - r} 176 A${r} ${r} 0 0 1 ${cx + r} 176" stroke="${c}" stroke-width="4.2" fill="none"/>`; }).join('');
+        const city = q('#st-city'); if (city) city.insertAdjacentHTML('afterbegin', `<g class="st-holi" opacity=".6">${rb}</g>`);
+        f = hp(R2 + 10, ART.pot) + hp(L - 8, ART.clover) + hp(L + 4, ART.clover, .8) + hp(R1 + 6, ART.clover, .9); hat = HAT.leprechaun; break; }
+      case 'apr': f = [['#ff9ab5', L - 10], ['#9ad0ff', L - 1], ['#ffe066', L + 8], ['#b39ddb', R2], ['#9be59b', R2 + 10], ['#ffb86b', R1 + 4]].map(([c, x]) => hp(x, ART.egg(c))).join('') + hp(R1 - 8, ART.flower('#ff9ab5')); break;
+      case 'may': f = [['#ff6f91', L - 12], ['#ffd23f', L - 3], ['#b39ddb', L + 6], ['#ff8a65', R2 - 4], ['#ff6f91', R2 + 6], ['#7fc8ff', R1], ['#ffd23f', R1 + 9]].map(([c, x]) => hp(x, ART.flower(c))).join(''); break;
+      case 'jul': cab = `<path d="M252 64 L252 38" stroke="#c9d0db" stroke-width="1.1"/><g transform="translate(252 38)"><rect width="16" height="9.8" fill="#fff" stroke="#9aa3b2" stroke-width=".3"/>` +
+          [0, 2, 4, 6].map(k => `<rect y="${(k * 1.4).toFixed(1)}" width="16" height="1.4" fill="#d62839"/>`).join('') + `<rect y="8.4" width="16" height="1.4" fill="#d62839"/><rect width="7" height="5.6" fill="#1d3f8f"/></g>`; break;
+      case 'oct': f = hp(L - 6, ART.pumpkin) + hp(L + 9, ART.pumpkin, .75) + hp(R2, ART.pumpkin, 1.1) + hp(R1 + 4, ART.pumpkin, .8) + hp(R2 - 26, ART.ghost);
+        hat = HAT.witch; sky = flyer(FLY.bat, -6, 24, -3) + flyer(FLY.bat, 10, 24, -6) + flyer(FLY.bat, -16, 24, -9) + flyer(FLY.witch, 22, 46, -30); break;
+      case 'nov': f = hp(L, ART.turkey) + hp(R2, ART.pumpkin) + hp(R1 + 4, ART.pumpkin, .8); hat = HAT.pilgrim; break;
+      case 'dec': f = hp(L, ART.tree); hat = HAT.santa; sky = flyer(FLY.sleigh, 6, 44, -14);
+        cab = `<path d="M204 66 Q216 70 228 66 Q240 70 252 66" stroke="#2b2f36" stroke-width=".5" fill="none"/>` + [206, 212, 218, 224, 230, 236, 242, 248].map((x, i) => `<circle class="st-blink" cx="${x}" cy="${(i % 2 ? 68.4 : 67.6)}" r="1.5" fill="${['#ff4d4d', '#7dff8a', '#ffd23f', '#5aa0ff'][i % 4]}" style="animation-delay:${(-i * .3).toFixed(1)}s"/>`).join(''); break;
+    }
+    front.innerHTML = f;
+    if (hat || cab) upper.insertAdjacentHTML('beforeend', `<g class="st-holi">${cab}${hat}</g>`);
+    if (sky) skyG.insertAdjacentHTML('beforeend', `<g class="st-holi">${sky}</g>`);
+    holiFall(kind === 'vr' && skyX > 0 ? -skyX : 0);
+  })();
   const animated = !still && !!Element.prototype.animate;
   if (still) root.querySelectorAll('svg').forEach(v => { try { v.pauseAnimations(); } catch (e) {} });
   let mound = 0, moundT = 0, rear = 3, rearT = 3, heap = 1, bed = 0, bedT = 0, nowS = 0;   /* rear = the pile the truck tipped behind the excavator, bed = the load in the truck */
@@ -3373,7 +3480,7 @@ const SET_DEF = {
 const SETS = (function () {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (e) {}
   const d = JSON.parse(JSON.stringify(SET_DEF));
-  return { pin: saved.pin || '', scene: saved.scene !== false, vr: { ...d.vr, ...(saved.vr || {}) }, db: { ...d.db, ...(saved.db || {}) } };
+  return { pin: saved.pin || '', scene: saved.scene !== false, holiday: saved.holiday !== false, vr: { ...d.vr, ...(saved.vr || {}) }, db: { ...d.db, ...(saved.db || {}) } };
 })();
 function sxSave(msg){ try { localStorage.setItem(SET_KEY, JSON.stringify(SETS)); } catch (e) {} sxApply(); if (msg !== false) toast(msg || 'Saved'); }
 const sxMD = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ''; };
@@ -3385,12 +3492,12 @@ window.__hitDbCount = (plant, item, by) => {
   const cut = window.__hitRuleTs ? window.__hitRuleTs() : 0;
   const N = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '');
   const W = s => { const v = parseFloat(String(s == null ? '' : s).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
-  const ear = a.w && a.w.hitSharedEar;   // ear install: any width but 12", 27Q2 = 27Q2S
-  const hit = (row, p) => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && ((N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width)) || !!(ear && ear(item, p, row.frameNum, row.fwRaw))));
+  const ear = a.w && a.w.hitSharedEar;   // ear install: QH any width but 12" (27Q2 = 27Q2S); Large Bucket Ears under 60" shared
+  const hit = (row, p, st) => row && (item.partNumber ? N(row.partNum) === N(item.partNumber) : !!item.frame && ((N(row.frameNum) === N(item.frame) && W(row.fwRaw) === W(item.width)) || !!(ear && ear(item, p, row.frameNum, row.fwRaw, st))));
   let n = 0;
   const tally = p => { n++; if (by) { p = p || '(no process)'; by[p] = (by[p] || 0) + 1; } };
-  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row, c.header && c.header.process)) tally(c.header && c.header.process); });
-  historyRecords(a).forEach(h => { if (h.method !== 'old' && h.plant === plant && h.ts >= cut && hit(h.row, h.process)) tally(h.process); });   // new method only (Chase 12/7): old Excel rows never counted waste
+  (DBF.data.cycles || []).forEach(c => { if (c.plant !== plant || c.startTs < cut) return; let row = null; try { row = a.buildExportRow(c); } catch (e) {} if (hit(row, c.header && c.header.process, c.stream || (c.plant === 'Plant 1' ? 'Large Bucket' : null))) tally(c.header && c.header.process); });
+  historyRecords(a).forEach(h => { if (h.method !== 'old' && h.plant === plant && h.ts >= cut && hit(h.row, h.process, h.stream)) tally(h.process); });   // new method only (Chase 12/7): old Excel rows never counted waste
   return n;
 };
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };
@@ -3405,9 +3512,10 @@ let sceneWasHidden = null;
 function sceneApply(){
   const off = sceneOff(), hide = off || sceneReviewing(); sceneWasHidden = hide;
   document.documentElement.classList.toggle('no-scene', hide);
+  document.documentElement.classList.toggle('no-holi', SETS.holiday === false);
   const pause = doc => doc && doc.querySelectorAll('.vr-stage svg').forEach(v => { try { hide ? v.pauseAnimations() : v.unpauseAnimations(); } catch (e) {} });
   pause(document);
-  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('no-scene', hide); pause(d);
+  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) { d.documentElement.classList.toggle('no-scene', hide); d.documentElement.classList.toggle('no-holi', SETS.holiday === false); } pause(d);
     /* the tablet only sees the Time Study app's own Settings, so the switch goes in its top bar too */
     const bar = d && d.querySelector('#screen-settings .topbar');
     if (bar) { let t = d.getElementById('ts-scene-tg');
@@ -3545,7 +3653,8 @@ function sxPanel(){
     P.innerHTML = `<h1>General</h1><p class="lead">Settings for the whole app.</p>
     <div class="setgrid">
       <div class="card"><h2>Animated scene</h2><p class="note">The welder, stopwatch, excavator, train and night sky at the bottom of Time Study and Video Review. Turn it off for the plain look. Saved on this device.</p>
-        <label class="scheck"><input type="checkbox" id="s-scene" ${!sceneOff() ? 'checked' : ''} ${SCENE_MASTER ? '' : 'disabled'}> Show the animated scene</label>${SCENE_MASTER ? '' : '<p class="note"><b>Turned off for every device</b> by the master switch in the app.</p>'}</div>
+        <label class="scheck"><input type="checkbox" id="s-scene" ${!sceneOff() ? 'checked' : ''} ${SCENE_MASTER ? '' : 'disabled'}> Show the animated scene</label>
+        <label class="scheck"><input type="checkbox" id="s-holi" ${SETS.holiday !== false ? 'checked' : ''}> Holiday decorations <span class="note">(change by month: Christmas in December, Halloween in October&hellip;)</span></label>${SCENE_MASTER ? '' : '<p class="note"><b>Turned off for every device</b> by the master switch in the app.</p>'}</div>
       <div class="card"><h2>Settings PIN</h2><p class="note">${SETS.pin ? 'Settings are locked with a PIN. Anyone timing can still use every tab.' : 'No PIN yet: anyone can open Settings.'}</p>
         <div class="sfields">${sxField(SETS.pin ? 'New PIN' : 'Set a PIN (4&ndash;8 digits)', `<input id="s-pin" type="password" inputmode="numeric" autocomplete="off">`)}</div>
         <div class="srow"><button type="button" class="btn" id="pin-save">${SETS.pin ? 'Change PIN' : 'Set PIN'}</button>${SETS.pin ? '<button type="button" class="btn ghost" id="pin-clear">Remove PIN</button>' : ''}</div>
@@ -3555,9 +3664,10 @@ function sxPanel(){
     </div>`;
     
     $('s-scene').onchange = () => { SETS.scene = $('s-scene').checked; sxSave(SETS.scene ? 'Scene on' : 'Scene off'); };
+    $('s-holi').onchange = () => { SETS.holiday = $('s-holi').checked; sxSave(SETS.holiday ? 'Holiday decorations on' : 'Holiday decorations off'); sceneApply(); };
     $('pin-save').onclick = () => { const v = $('s-pin').value.trim(); if (!/^\d{4,8}$/.test(v)) { $('pin-msg').textContent = 'Use 4 to 8 digits.'; return; } SETS.pin = v; sxUnlocked = true; sxSave('PIN saved'); sxPanel(); };
     if ($('pin-clear')) $('pin-clear').onclick = () => { SETS.pin = ''; sxSave('PIN removed'); sxPanel(); };
-    $('s-reset').onclick = () => { if (!confirm('Reset the Video Review, Database and General settings?')) return; const d = JSON.parse(JSON.stringify(SET_DEF)); SETS.pin = ''; SETS.scene = true; SETS.vr = d.vr; SETS.db = d.db; sxSave('Settings reset'); sxPanel(); };
+    $('s-reset').onclick = () => { if (!confirm('Reset the Video Review, Database and General settings?')) return; const d = JSON.parse(JSON.stringify(SET_DEF)); SETS.pin = ''; SETS.scene = true; SETS.holiday = true; SETS.vr = d.vr; SETS.db = d.db; sxSave('Settings reset'); sxPanel(); };
   }
 }
 sxApply();

@@ -2993,7 +2993,14 @@ const HIT_BAKED = {"at":1797439203021,"counts":{"Plant 1":{"102-0806Q":10,"48200
 // END HIT_BAKED
 // Ear & Bushing Install on Quick Hitch takes the same time at every width except 12" (extra steps there), and 27Q2 = 27Q2S,
 // so one ear cycle counts for every hit list item of that frame family (Chase, 12/7/26). Also used by the Database tab's count.
-function hitSharedEar(item, process, frame, width) {
+// Large Bucket Ears: under 60" the ear install takes about the same time at any size, so one Ears cycle under 60" counts for
+// every Large Bucket hit list item under 60". 60" and up is a different process (extra welding) and needs its own (Chase, 12/16/26).
+function hitSharedEar(item, process, frame, width, stream) {
+  if (item && item.home === 'Large Bucket') {
+    const w = x => { const v = parseFloat(String(x == null ? '' : x).replace(/[^0-9.]/g, '')); return isNaN(v) ? null : v; };
+    const iw = w(item.width), cw = w(width);
+    return stream === 'Large Bucket' && String(process || '').trim() === 'Ears' && iw != null && cw != null && iw < 60 && cw < 60;
+  }
   if (!item || !item.frame || item.home !== 'Quick Hitch' || !/\bear\b/i.test(String(process || ''))) return false;
   const fam = s => String(s == null ? '' : s).toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/S$/, '');
   return fam(frame) === fam(item.frame) && parseFloat(String(width == null ? '' : width).replace(/[^0-9.]/g, '')) !== 12;
@@ -8325,7 +8332,7 @@ const askDelete = (function () {
   const isItem = (b, item) => { const h = b.header || {};
     if (b.hitList === item.pn) return true;
     if (item.partNumber) return hlN(h.partNumber) === hlN(item.partNumber);
-    return !!item.frame && ((hlN(h.frameNumber) === hlN(item.frame) && hlW(h.frameWidth) === hlW(item.width)) || hitSharedEar(item, h.process, h.frameNumber, h.frameWidth)); };
+    return !!item.frame && ((hlN(h.frameNumber) === hlN(item.frame) && hlW(h.frameWidth) === hlW(item.width)) || hitSharedEar(item, h.process, h.frameNumber, h.frameWidth, bucketStream(b))); };
   const timedFor = (plant, item) => {
     const mine = state.buckets.filter(b => b.plant === plant && b.sealed && !b.isDraft && (b.elements || []).length && isItem(b, item));
     const local = mine.length;
