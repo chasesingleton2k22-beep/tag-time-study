@@ -1531,19 +1531,33 @@ async function vrClipDir(videoDir, chunks, date){
   for (const c of chunks) { for (const { d } of near) { if (await has(d, c.name)) { map[c.name] = d; break; } } if (!map[c.name]) return null; }
   return { multi: map };
 }
+/* Every wait on Edge, OneDrive or the footage drive gets a time limit (Chase 12/16: Open sat there forever, the rest of the app fine) */
+const vrWait = (p, ms) => Promise.race([Promise.resolve(p), new Promise(r => setTimeout(() => r(VR_TIMEOUT), ms))]);
+const VR_TIMEOUT = { timeout: true };
 async function vrOpenSession(id){
   if (!DBF.data) { toast('Connect the database file on the Database tab first. Your answers are saved in it.'); return; }
   const s = VR.sessions.find(x => x.id === id); if (!s) return;
+  if (VR.opening) return;   /* already opening one: a second press waits its turn */
+  VR.opening = true;
+  const ld = $('vr-loading'); ld.hidden = false; ld.textContent = 'Opening ' + (s.dateLabel || s.date || '') + '…';
+  try { await vrOpenSession2(id, s); }
+  catch (e) { console.warn('[Video Review] open failed', e); toast('That session didn’t open. Try again, and if it keeps happening tell Chase what it says.'); }
+  finally { VR.opening = false; if ($('vr-review').hidden) ld.hidden = true; }
+}
+async function vrOpenSession2(id, s){
   // Edge forgets folder permission on each visit: the Open click is the moment to ask again (no separate Reconnect).
   for (const which of ['foot', 'out']) {
     if (VR[which] && VR[which + 'Status'] !== 'on') {
-      try { if ((await VR[which].requestPermission({ mode: 'read' })) === 'granted') VR[which + 'Status'] = 'on'; } catch (e) {}
+      try { if ((await vrWait(VR[which].requestPermission({ mode: 'read' }), 60000)) === 'granted') VR[which + 'Status'] = 'on'; } catch (e) {}
     }
   }
-  if (!VR.seeded) { vrFileToLocal(); vrWriteSessCache(); await vrApplyPresetLinks(); }
+  if (!VR.seeded) { vrFileToLocal(); vrWriteSessCache(); await vrWait(vrApplyPresetLinks(), 15000); }
   vrLocalToFile();
-  const rep = VR.reports[id] || (VR.reports[id] = await vrJson('report_data/' + id + '.json'));
-  if (!rep || !rep.report) { toast("That session's data file can't be read."); return; }
+  let rep = VR.reports[id];
+  if (!rep) { const r = await vrWait(vrJson('report_data/' + id + '.json'), 30000);
+    if (r === VR_TIMEOUT) { toast("The session's data file didn't load in 30 seconds. Check OneDrive is running and synced, then press Open again."); return; }
+    rep = VR.reports[id] = r; }
+  if (!rep || !rep.report) { VR.reports[id] = null; toast("That session's data file can't be read."); return; }
   $('vr-loading').hidden = false; $('vr-loading').textContent = 'Opening ' + (rep.report.session_label || id) + '…';
   VR.urls.forEach(u => URL.revokeObjectURL(u)); VR.urls = [];
   const paths = new Set();
@@ -1555,19 +1569,22 @@ async function vrOpenSession(id){
     const rel = vrRel(p); if (!rel) continue;
     const dk = rel.slice(0, -1).join('/');
     try {
-      if (!(dk in dirs)) { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); dirs[dk] = d; }
+      if (!(dk in dirs)) { const d = await vrWait((async () => { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); return d; })(), 15000); dirs[dk] = d === VR_TIMEOUT ? null : d; }
       if (!dirs[dk]) continue;
-      let pf = await (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile();
+      let pf = await vrWait((async () => (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile())(), 15000);
+      if (pf === VR_TIMEOUT) continue;
       if (rot) { try { pf = await vrRotate(pf, rot) || pf; } catch (e) {} }
       const u = URL.createObjectURL(pf); photos[p] = u; VR.urls.push(u);
     } catch (e) { if (!(dk in dirs)) dirs[dk] = null; }
     if (++n % 40 === 0) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… photos ${n} of ${paths.size}`;
   }
   const clips = {}; let clipsFound = false;
-  const cdir = await vrClipDir(rep.report.video_dir, rep.report.chunks || [], (rep.report.session_meta || {}).date);
-  if (cdir) for (const c of rep.report.chunks) { try { const dir = cdir.multi ? cdir.multi[c.name] : cdir; const u = URL.createObjectURL(await (await dir.getFileHandle(c.name)).getFile()); clips[c.name] = u; VR.urls.push(u); clipsFound = true; } catch (e) {} }
-  const preset = await vrJson('preset_answers/' + id + '.json');
-  const sdet = await vrJson('session_details.json');   // optional, from the camera chat: the day's possible part numbers + bucket details
+  if (VR.foot && (rep.report.chunks || []).length) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… looking for the video clips`;
+  let cdir = await vrWait(vrClipDir(rep.report.video_dir, rep.report.chunks || [], (rep.report.session_meta || {}).date), 20000), footSlow = false;
+  if (cdir === VR_TIMEOUT) { cdir = null; footSlow = true; }
+  if (cdir) { const got = await vrWait((async () => { for (const c of rep.report.chunks) { try { const dir = cdir.multi ? cdir.multi[c.name] : cdir; const u = URL.createObjectURL(await (await dir.getFileHandle(c.name)).getFile()); clips[c.name] = u; VR.urls.push(u); clipsFound = true; } catch (e) {} } })(), 30000); if (got === VR_TIMEOUT) footSlow = true; }
+  const pr = await vrWait(vrJson('preset_answers/' + id + '.json'), 15000), preset = pr === VR_TIMEOUT ? null : pr;
+  const sd = await vrWait(vrJson('session_details.json'), 15000), sdet = sd === VR_TIMEOUT ? null : sd;   // optional, from the camera chat: the day's possible part numbers + bucket details
   const quickNames = (typeof SETS !== 'undefined' && SETS.vr && Array.isArray(SETS.vr.quick) && SETS.vr.quick.length === 6) ? SETS.vr.quick : QUICK;
   window.VR_CURRENT = { id, file: s.file, data: rep, photos, clips, clipsFound, preset, quick: quickNames.map(vrKey),
     reviewer: (typeof SETS !== 'undefined' && SETS.vr && SETS.vr.reviewer) || '', fileToId: Object.fromEntries(VR.sessions.map(x => [x.file, x.id])),
@@ -1576,7 +1593,8 @@ async function vrOpenSession(id){
   $('vr-hub').hidden = true; $('vr-review').hidden = false; $('vr-loading').hidden = true;
   $('vr-frame').src = 'review.html?s=' + encodeURIComponent(id) + '&t=' + Date.now();
   if (!clipsFound && (rep.report.chunks || []).length) {
-    const why = !VR.foot ? 'The footage folder isn’t connected: drag "TAG Time Study Footage" from the Seagate onto the app.'
+    const why = footSlow ? 'The footage drive didn’t answer in time (asleep or unplugged?), so it opened with the photos. Check the Seagate and open it again for video.'
+      : !VR.foot ? 'The footage folder isn’t connected: drag "TAG Time Study Footage" from the Seagate onto the app.'
       : VR.footStatus !== 'on' ? 'Edge didn’t allow the footage folder. Press Reconnect on the Footage bar, then open the session again.'
       : `No folder on the footage drive (${VR.foot.name}) has all ${rep.report.chunks.length} clips of this session, so it opens with the photos.`;
     toast(why); console.log('[Video Review] no clips:', why, rep.report.video_dir, (rep.report.session_meta || {}).date);
@@ -1674,7 +1692,7 @@ html[data-theme="light"] .vr-stage,html.theme-light .vr-stage{--st-word:#0d2b5c;
 .vr-stage{flex-wrap:nowrap}.vr-rails{flex-shrink:0}
 .st-vr .st-scene svg{max-height:none}.st-ts{padding-top:10px}.st-ts .st-scene svg{max-height:max(160px,calc(100vh - 546px))}.st-ts .st-watch{width:clamp(110px,calc((100vh - 580px) * .8),200px)}
 .st-city .cy-ridge{fill:#132a52}.st-city .cy-river{fill:#0d2450}.st-city .cy-ref{stroke:#ffd98a;opacity:.35}.st-city .cy-br{stroke:#4a7fd0}.st-city .cy-deck{fill:#3a6cbc}.st-city .cy-brick{fill:#6a3a3a}.st-city .cy-stripe{stroke:#8c4e45}.st-city .cy-glass{fill:url(#cyGlassN)}.st-city .cy-glass2{fill:url(#cyGlassN2)}.st-city .cy-edge{stroke:#e6f7ff;opacity:.9}.st-city .cy-mull{stroke:#bfe6ff;opacity:.45}.st-city .cy-t1{fill:#4b3f72}.st-city .cy-t2{fill:#2f3d66}.st-city .cy-win{fill:#ffd98a}html[data-theme="light"] .st-city .cy-ridge,html.theme-light .st-city .cy-ridge{fill:#c9d7ec}html[data-theme="light"] .st-city .cy-river,html.theme-light .st-city .cy-river{fill:#a9c8e8}html[data-theme="light"] .st-city .cy-ref,html.theme-light .st-city .cy-ref{stroke:#fff;opacity:.5}html[data-theme="light"] .st-city .cy-br,html.theme-light .st-city .cy-br{stroke:#5b8ad6}html[data-theme="light"] .st-city .cy-deck,html.theme-light .st-city .cy-deck{fill:#5b8ad6}html[data-theme="light"] .st-city .cy-brick,html.theme-light .st-city .cy-brick{fill:#c08f80}html[data-theme="light"] .st-city .cy-stripe,html.theme-light .st-city .cy-stripe{stroke:#a87264}html[data-theme="light"] .st-city .cy-glass,html.theme-light .st-city .cy-glass{fill:url(#cyGlassD)}html[data-theme="light"] .st-city .cy-glass2,html.theme-light .st-city .cy-glass2{fill:url(#cyGlassD2)}html[data-theme="light"] .st-city .cy-edge,html.theme-light .st-city .cy-edge{stroke:#fff}html[data-theme="light"] .st-city .cy-mull,html.theme-light .st-city .cy-mull{stroke:#fff;opacity:.6}html[data-theme="light"] .st-city .cy-t1,html.theme-light .st-city .cy-t1{fill:#d3c2d6}html[data-theme="light"] .st-city .cy-t2,html.theme-light .st-city .cy-t2{fill:#b9c6dc}html[data-theme="light"] .st-city .cy-win,html.theme-light .st-city .cy-win{fill:#eef3fa}.st-city .cy-lamp{animation:cyLamp 2.4s ease-in-out infinite}@keyframes cyLamp{50%{opacity:.45}}
-.st-starhost{isolation:isolate}.st-starhost:not(.view){position:relative}.st-stars{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;overflow:hidden}.st-stars svg{display:block}html[data-theme="light"] .st-stars,html.theme-light .st-stars{display:none}
+.st-starhost{isolation:isolate}.st-starhost:not(.view){position:relative}.st-stars{position:absolute;left:0;top:0;z-index:-1;pointer-events:none;overflow:hidden}.st-stars svg{display:block}.st-twd{position:absolute;border-radius:50%;background:#fff;opacity:.9;animation:stTwD 3s ease-in-out infinite;will-change:opacity;pointer-events:none}@keyframes stTwD{0%,100%{opacity:.9}50%{opacity:.15}}.st-reviewing>.st-stars{display:none!important}html[data-theme="light"] .st-stars,html.theme-light .st-stars{display:none}
 .st-city .cy-rail{stroke:#2a3a63}html[data-theme="light"] .st-city .cy-rail,html.theme-light .st-city .cy-rail{stroke:#9aa8c2}.st-city .cy-incl{stroke:#5a6c9c}html[data-theme="light"] .st-city .cy-incl,html.theme-light .st-city .cy-incl{stroke:#8e9cba}.st-city .cy-trwin{fill:#ffe08a}html[data-theme="light"] .st-city .cy-trwin,html.theme-light .st-city .cy-trwin{fill:#dbe8f6}.st-flake{fill:#fff;opacity:.85;animation:stSnow 10s linear infinite}@keyframes stSnow{from{transform:translate(0,0)}to{transform:translate(var(--dx),var(--fall))}}html[data-theme="light"] .st-flake,html.theme-light .st-flake{fill:#fff;stroke:#8fa6cc;stroke-width:.35}.st-dust{fill:#eef4ff;opacity:.85}.st-ffly{opacity:0;animation:stFf 5s ease-in-out infinite}@keyframes stFf{0%,100%{opacity:0;transform:translate(0,0)}20%{opacity:1}45%{opacity:.15;transform:translate(6px,-5px)}60%{opacity:1}80%{opacity:0;transform:translate(-4px,-9px)}}.no-scene .vr-stage,.no-scene .st-stars{display:none!important}.st-halo{animation:stHalo 6s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes stHalo{50%{opacity:.7;transform:scale(.92)}}.st-ncloud{animation:stNCloud 64s linear infinite}.st-ncloud.b{animation-duration:90s;animation-delay:-50s}@keyframes stNCloud{0%{translate:170px 0}100%{translate:-330px 0}}.st-shoot{opacity:0;animation:stShoot 13s linear infinite}.st-shoot.s1{animation-duration:19s;animation-delay:-7s}.st-shoot.s2{animation-duration:29s;animation-delay:-16s}.st-shoot.s3{animation-duration:37s;animation-delay:-3s}@keyframes stShoot{0%{transform:translate(0,0);opacity:0}.6%{opacity:1}5%{transform:translate(-150px,50px);opacity:0}100%{transform:translate(-150px,50px);opacity:0}}.cy-shim{animation:cyShim 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 50%}@keyframes cyShim{50%{transform:scaleX(.5) translateX(3px);opacity:.2}}
 .st-day{display:none}html[data-theme="light"] .st-day,html.theme-light .st-day{display:inline}html[data-theme="light"] .st-night,html.theme-light .st-night{display:none}
 .st-tw{animation:stTw 2.6s ease-in-out infinite}.st-tw.b{animation-delay:.9s}.st-tw.c{animation-delay:1.7s}
@@ -2182,7 +2200,7 @@ function mountStage(root, kind, frameEl, getStats){
     const g = q('#st-snow'); if (!g || SEASON !== 'snow' || still) return;
     g.style.setProperty('--fall', (218 - top + 14) + 'px');
     let o = '';
-    for (let i = 0; i < 46; i++) { const x = i * 97.3 % W, r = .7 + (i * 37 % 10) / 10 * 1.3, du = 8 + (i * 53 % 70) / 10, de = -(i * 131 % 140) / 10, dx = (i % 5 - 2) * 9;
+    for (let i = 0; i < 30; i++) { const x = i * 149.3 % W, r = .7 + (i * 37 % 10) / 10 * 1.3, du = 8 + (i * 53 % 70) / 10, de = -(i * 131 % 140) / 10, dx = (i % 5 - 2) * 9;
       o += `<circle class="st-flake" cx="${x.toFixed(1)}" cy="${top - 6}" r="${r.toFixed(2)}" style="--dx:${dx}px;animation-duration:${du.toFixed(1)}s;animation-delay:${de.toFixed(1)}s"/>`; }
     g.innerHTML = o + `<rect class="st-dust" x="0" y="211.6" width="${W}" height="2.2" rx="1"/>`;
   }
@@ -2273,9 +2291,11 @@ function mountStage(root, kind, frameEl, getStats){
   let t0 = performance.now(), last = t0, cycStart = 0, step = 0, fired = 0;
   function frame(now){
     if (!root.isConnected) return;   /* the Time Study page reloaded: this copy of the scene is gone, so stop its loop */
+    if (!shown()) { t0 += now - last; last = now; setTimeout(() => requestAnimationFrame(frame), 600); return; }   /* off screen, other tab or switched off: no drawing, just a look twice a second */
     requestAnimationFrame(frame);
+    if (now - last < 30) return;   /* about 30 frames a second: smooth, half the work */
     const gap = now - last; last = now;
-    if (!shown() || gap > 250) { t0 += gap; return; }   /* hidden (or the tab was asleep): the scene waits where it was */   /* hidden (or the tab was asleep): the scene waits where it was */
+    if (gap > 250) { t0 += gap; return; }   /* the tab was asleep: the scene waits where it was */
     const el = (now - t0) / 1000;
     if (el - lastPoll > (kind === 'vr' ? 4 : 1.5)) { lastPoll = el; poll(); }
     if (kind === 'vr' && el - lastFit > .6) { lastFit = el; fitSky(); }
@@ -2371,15 +2391,19 @@ function paintStars(host){
   el.style.display = 'none'; const w = host.scrollWidth, h = host.scrollHeight; el.style.display = '';   /* measure the page without the old stars */
   if (!w || !h || el.dataset.sz === w + 'x' + h) return; el.dataset.sz = w + 'x' + h; el.style.width = w + 'px'; el.style.height = h + 'px';
   let n = 11; const rnd = () => { n = (n * 9301 + 49297) % 233280; return n / 233280; };
-  let out = ''; const count = Math.min(1400, Math.round(w * h / 2600));
+  let out = '', tw = ''; const count = Math.min(1400, Math.round(w * h / 2600));
   for (let k = 0; k < count; k++) { const big = rnd() < .1;
-    out += `<circle class="st-tw${k % 3 ? (k % 3 === 1 ? ' b' : ' c') : ''}" cx="${(rnd() * w).toFixed(0)}" cy="${(rnd() * h).toFixed(0)}" r="${(big ? 1.4 + rnd() * .7 : .5 + rnd() * .7).toFixed(1)}" fill="#fff" opacity="${(big ? .95 : .45 + rnd() * .45).toFixed(2)}" style="animation-delay:${(-rnd() * 3).toFixed(2)}s"/>`; }
-  el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${out}</svg>`;
+    /* about 1 in 30 twinkles, as its own tiny layer the graphics chip fades: the rest are painted once and never redrawn (Chase 12/16: no cost) */
+    if (k % 30 === 0 && tw.length < 60 * 120) { const x = rnd() * w, y = rnd() * h, sz = big ? 3 : 2; rnd(); rnd();
+      tw += `<i class="st-twd" style="left:${x.toFixed(0)}px;top:${y.toFixed(0)}px;width:${sz}px;height:${sz}px;animation-delay:${(-(k % 7) * .4).toFixed(1)}s"></i>`; continue; }
+    out += `<circle cx="${(rnd() * w).toFixed(0)}" cy="${(rnd() * h).toFixed(0)}" r="${(big ? 1.4 + rnd() * .7 : .5 + rnd() * .7).toFixed(1)}" fill="#fff" opacity="${(big ? .95 : .45 + rnd() * .45).toFixed(2)}" style="animation-delay:${(-rnd() * 3).toFixed(2)}s"/>`; }
+  el.innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${out}</svg>${tw}`;
 }
 setInterval(() => {
   if (document.hidden) return;
   try {
-    if ($('v-vr').classList.contains('active')) paintStars($('vr-laptop'));
+    const rv = !$('vr-review').hidden; $('vr-laptop').classList.toggle('st-reviewing', rv);   /* a session is open: no stars behind it */
+    if ($('v-vr').classList.contains('active')) { if (!rv) paintStars($('vr-laptop')); }
     else if ($('v-db').classList.contains('active')) paintStars($('v-db'));
     else if ($('v-ts').classList.contains('active')) { const fd = $('ts-frame').contentDocument; if (fd && fd.querySelector('.vr-stage.st-ts')) paintStars(fd.getElementById('screen-plant-select')); }
   } catch (e) {}
