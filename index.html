@@ -2396,7 +2396,7 @@ mountStage($('vr-stage'), 'vr', null, () => {
 function mountTsStage(){
   try { const f = $('ts-frame'), d = f.contentDocument, body = d && d.querySelector('#screen-plant-select .hm-body');
     if (!body || d.querySelector('.vr-stage')) return;
-    try { d.documentElement.classList.toggle('no-scene', SETS.scene === false); } catch (e) {}   /* Settings > General: scene turned off */
+    try { d.documentElement.classList.toggle('no-scene', sceneOff()); } catch (e) {}   /* Settings > General: scene turned off */
     const box = d.createElement('div'); box.style.marginTop = 'auto'; body.appendChild(box);
     const shoulder = () => { const w = box.querySelector('.st-watch'), row = d.querySelector('#screen-plant-select .hm-row'); if (!w || !row || !box.isConnected) return;
       const hb = body.getBoundingClientRect(), rr = row.getBoundingClientRect(), padL = parseFloat(f.contentWindow.getComputedStyle(body).paddingLeft) || 0;
@@ -3319,10 +3319,26 @@ window.__hitDbCount = (plant, item, by) => {
   return n;
 };
 window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hitRule || ''); return m ? new Date(+m[1], +m[2] - 1, +m[3]).getTime() : new Date(2026, 7, 1).getTime(); };
+/* MASTER SWITCH for the animated scene on every computer and tablet (Chase 12/16): set to false and push to turn it
+   off everywhere at once (each device's own checkbox can't turn it back on); true = each device decides with its checkbox. */
+const SCENE_MASTER = true;
+const sceneOff = () => !SCENE_MASTER || SETS.scene === false;
 function sceneApply(){
-  const off = SETS.scene === false;
+  const off = sceneOff();
   document.documentElement.classList.toggle('no-scene', off);
-  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('no-scene', off); } catch (e) {}
+  try { const d = $('ts-frame').contentDocument; if (d && d.documentElement) d.documentElement.classList.toggle('no-scene', off);
+    /* the tablet only sees the Time Study app's own Settings, so the switch goes in its top bar too */
+    const bar = d && d.querySelector('#screen-settings .topbar');
+    if (bar) { let t = d.getElementById('ts-scene-tg');
+      if (!t) { t = d.createElement('label'); t.id = 'ts-scene-tg'; t.title = 'The welder, excavator, train and night sky under the Time Study buttons';
+        t.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:800;font-size:.9rem;cursor:pointer;padding:8px 12px;border:1.5px solid currentColor;border-radius:10px;opacity:.9;white-space:nowrap';
+        t.innerHTML = '<input type="checkbox" style="width:20px;height:20px;margin:0;cursor:pointer"> Animated scene';
+        const back = d.getElementById('settings-back'); bar.insertBefore(t, back || null);
+        t.querySelector('input').onchange = e => { SETS.scene = e.target.checked; sxSave(SETS.scene ? 'Scene on' : 'Scene off'); }; }
+      const inp = t.querySelector('input'); inp.checked = !off; inp.disabled = !SCENE_MASTER; t.style.opacity = SCENE_MASTER ? '.9' : '.45';
+      t.title = SCENE_MASTER ? 'The welder, excavator, train and night sky under the Time Study buttons' : 'Turned off for every device by the master switch'; }
+  } catch (e) {}
+  const g = $('s-scene'); if (g) { g.checked = !off; g.disabled = !SCENE_MASTER; }
 }
 function sxApply(){
   sceneApply();
@@ -3448,7 +3464,7 @@ function sxPanel(){
     P.innerHTML = `<h1>General</h1><p class="lead">Settings for the whole app.</p>
     <div class="setgrid">
       <div class="card"><h2>Animated scene</h2><p class="note">The welder, stopwatch, excavator, train and night sky at the bottom of Time Study and Video Review. Turn it off for the plain look. Saved on this device.</p>
-        <label class="scheck"><input type="checkbox" id="s-scene" ${SETS.scene !== false ? 'checked' : ''}> Show the animated scene</label></div>
+        <label class="scheck"><input type="checkbox" id="s-scene" ${!sceneOff() ? 'checked' : ''} ${SCENE_MASTER ? '' : 'disabled'}> Show the animated scene</label>${SCENE_MASTER ? '' : '<p class="note"><b>Turned off for every device</b> by the master switch in the app.</p>'}</div>
       <div class="card"><h2>Settings PIN</h2><p class="note">${SETS.pin ? 'Settings are locked with a PIN. Anyone timing can still use every tab.' : 'No PIN yet: anyone can open Settings.'}</p>
         <div class="sfields">${sxField(SETS.pin ? 'New PIN' : 'Set a PIN (4&ndash;8 digits)', `<input id="s-pin" type="password" inputmode="numeric" autocomplete="off">`)}</div>
         <div class="srow"><button type="button" class="btn" id="pin-save">${SETS.pin ? 'Change PIN' : 'Set PIN'}</button>${SETS.pin ? '<button type="button" class="btn ghost" id="pin-clear">Remove PIN</button>' : ''}</div>
