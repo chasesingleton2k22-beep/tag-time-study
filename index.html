@@ -3481,7 +3481,7 @@ const SET_DEF = {
 const SETS = (function () {
   let saved = {}; try { saved = JSON.parse(localStorage.getItem(SET_KEY) || '{}') || {}; } catch (e) {}
   const d = JSON.parse(JSON.stringify(SET_DEF));
-  return { pin: saved.pin || '', scene: saved.scene !== false, holiday: saved.holiday !== false, vr: { ...d.vr, ...(saved.vr || {}) }, db: { ...d.db, ...(saved.db || {}) } };
+  return { pin: saved.pin || '', sceneOn: saved.sceneOn === true, holiday: saved.holiday !== false, vr: { ...d.vr, ...(saved.vr || {}) }, db: { ...d.db, ...(saved.db || {}) } };
 })();
 function sxSave(msg){ try { localStorage.setItem(SET_KEY, JSON.stringify(SETS)); } catch (e) {} sxApply(); if (msg !== false) toast(msg || 'Saved'); }
 const sxMD = iso => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return m ? `${+m[2]}/${+m[3]}/${m[1].slice(2)}` : ''; };
@@ -3505,7 +3505,7 @@ window.__hitRuleTs = () => { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(SETS.db.hi
 /* MASTER SWITCH for the animated scene on every computer and tablet (Chase 12/16): set to false and push to turn it
    off everywhere at once (each device's own checkbox can't turn it back on); true = each device decides with its checkbox. */
 const SCENE_MASTER = true;
-const sceneOff = () => !SCENE_MASTER || SETS.scene === false;
+const sceneOff = () => !SCENE_MASTER || SETS.sceneOn !== true;   /* Chase 12/16: starts OFF on every device; on only if someone turns it on */
 /* A review session open (or opening) = scene completely off, same as the switch (Chase 12/16: splitting parts and scrolling lagged
    with it on). Its moving SVG parts are paused too, since the browser can keep ticking them while hidden */
 const sceneReviewing = () => { try { return !$('vr-review').hidden || !!VR.opening; } catch (e) { return false; } };
@@ -3524,7 +3524,7 @@ function sceneApply(){
         t.style.cssText = 'display:flex;align-items:center;gap:8px;font-weight:800;font-size:.9rem;cursor:pointer;padding:8px 12px;border:1.5px solid currentColor;border-radius:10px;opacity:.9;white-space:nowrap';
         t.innerHTML = '<input type="checkbox" style="width:20px;height:20px;margin:0;cursor:pointer"> Animated scene';
         const back = d.getElementById('settings-back'); bar.insertBefore(t, back || null);
-        t.querySelector('input').onchange = e => { SETS.scene = e.target.checked; sxSave(SETS.scene ? 'Scene on' : 'Scene off'); }; }
+        t.querySelector('input').onchange = e => { SETS.sceneOn = e.target.checked; sxSave(SETS.sceneOn ? 'Scene on' : 'Scene off'); }; }
       const inp = t.querySelector('input'); inp.checked = !off; inp.disabled = !SCENE_MASTER; t.style.opacity = SCENE_MASTER ? '.9' : '.45';
       t.title = SCENE_MASTER ? 'The welder, excavator, train and night sky under the Time Study buttons' : 'Turned off for every device by the master switch'; }
   } catch (e) {}
@@ -3664,11 +3664,11 @@ function sxPanel(){
         <div class="srow"><button type="button" class="btn ghost" id="s-reset">Reset these settings</button></div></div>
     </div>`;
     
-    $('s-scene').onchange = () => { SETS.scene = $('s-scene').checked; sxSave(SETS.scene ? 'Scene on' : 'Scene off'); };
+    $('s-scene').onchange = () => { SETS.sceneOn = $('s-scene').checked; sxSave(SETS.sceneOn ? 'Scene on' : 'Scene off'); };
     $('s-holi').onchange = () => { SETS.holiday = $('s-holi').checked; sxSave(SETS.holiday ? 'Holiday decorations on' : 'Holiday decorations off'); sceneApply(); };
     $('pin-save').onclick = () => { const v = $('s-pin').value.trim(); if (!/^\d{4,8}$/.test(v)) { $('pin-msg').textContent = 'Use 4 to 8 digits.'; return; } SETS.pin = v; sxUnlocked = true; sxSave('PIN saved'); sxPanel(); };
     if ($('pin-clear')) $('pin-clear').onclick = () => { SETS.pin = ''; sxSave('PIN removed'); sxPanel(); };
-    $('s-reset').onclick = () => { if (!confirm('Reset the Video Review, Database and General settings?')) return; const d = JSON.parse(JSON.stringify(SET_DEF)); SETS.pin = ''; SETS.scene = true; SETS.holiday = true; SETS.vr = d.vr; SETS.db = d.db; sxSave('Settings reset'); sxPanel(); };
+    $('s-reset').onclick = () => { if (!confirm('Reset the Video Review, Database and General settings?')) return; const d = JSON.parse(JSON.stringify(SET_DEF)); SETS.pin = ''; SETS.sceneOn = false; SETS.holiday = true; SETS.vr = d.vr; SETS.db = d.db; sxSave('Settings reset'); sxPanel(); };
   }
 }
 sxApply();
