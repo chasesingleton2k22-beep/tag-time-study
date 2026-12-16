@@ -2207,13 +2207,12 @@ function playAt(t){
   const v = vEl(), k = chunkAt(t), c = CHUNKS[k];
   const local = Math.max(0, Math.min(c.len - 0.5, t - c.start));
   document.getElementById('vmsg').style.display = 'none';
+  vSeekWant = null;
   if (vk !== k){
     vk = k; vTry = 0; vLocal = local; vAutoPlay = Date.now();
     v.src = clipSrc(c.name);   // One App: the clip from the footage folder
     v.addEventListener('loadedmetadata', ()=>{ v.currentTime = vLocal; v.play().catch(()=>{}); }, {once:true});
-  } else {
-    v.currentTime = local;
-  }
+  } else seekTo(v, local);
 }
 function showVMsg(t){ const m = document.getElementById('vmsg'); m.textContent = t; m.style.display = 'block'; }
 function clockAt(t){
@@ -2328,7 +2327,17 @@ function skimStep(){
     vStatus();
   });
   v.addEventListener('seeked', ()=>{ if (vSkim && vSkimOn){ clearTimeout(vSkimT); vSkimT = setTimeout(skimStep, 120); } });
+  v.addEventListener('seeked', ()=>{ if (vSeekWant != null){ const t = vSeekWant; vSeekWant = null; v.currentTime = t; } });
 })();
+/* One jump at a time (Chase 12/16: dragging the gap bar froze the video and wouldn't land near the file change). Every mouse
+   move used to start a new jump in a 30 GB clip on the Seagate; they piled up. Now a move while a jump is still landing just
+   updates where to go next, and the latest spot wins */
+let vSeekWant = null;
+function seekTo(v, t){
+  if (v.readyState < 1) { vLocal = t; return; }   // the clip is still loading: it starts at this spot when ready
+  if (v.seeking) { vSeekWant = t; return; }
+  vSeekWant = null; v.currentTime = t;
+}
 function watch(i, mode){
   const el = card(i); vOpenGap = String(i);
   vFrom = Number(el.dataset.s); vTo = Number(el.dataset.e); vKind = isCam(el) ? 'cam' : 'gap';
@@ -2674,7 +2683,7 @@ function tagScrub(e, phase){
   if (!tagDrag) return;
   const head = document.getElementById('tgHead'); if (head) head.style.left = (100 * s / d) + '%';
   if (vMode === 'frames'){ fIdx = nearestFrame(at); showFrame(); }
-  else if (phase !== 2 && vk >= 0 && chunkAt(at) === vk) vEl().currentTime = Math.max(0, Math.min(CHUNKS[vk].len - 0.5, at - CHUNKS[vk].start));
+  else if (phase !== 2 && vk >= 0 && chunkAt(at) === vk) seekTo(vEl(), Math.max(0, Math.min(CHUNKS[vk].len - 0.5, at - CHUNKS[vk].start)));
   if (phase === 2 || phase === 3){
     tagDrag = false;
     if (vMode === 'video'){ const v = vEl(), wasK = vk; playAt(at); if (chunkAt(at) === wasK) v.pause(); else v.addEventListener('playing', ()=>v.pause(), {once: true}); }
