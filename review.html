@@ -2667,7 +2667,7 @@ function tagFiles(){
 }
 // Drag the gap bar to scrub through the whole gap, across video files. Inside the file that's playing it
 // moves live; crossing into another file loads it when you let go.
-let tagDrag = false;
+let tagDrag = false, tagWasPlaying = false;
 function tagScrub(e, phase){
   const bar = document.getElementById('tgBar'), tip = document.getElementById('tgTip');
   if (!bar) return;
@@ -2679,14 +2679,17 @@ function tagScrub(e, phase){
     tip.textContent = fmtClockSec(at) + '  \u00b7  ' + fmtDur(s) + ' in' + (files.length > 1 && fi >= 0 ? '  \u00b7  file ' + (fi + 1) + ' of ' + files.length : '');
     tip.style.left = (e.clientX - r.left) + 'px'; tip.style.display = phase === 2 ? 'none' : 'block';
   }
-  if (phase === 0){ tagDrag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} if (vMode === 'video') vEl().pause(); }
+  if (phase === 0){ tagDrag = true; try { bar.setPointerCapture(e.pointerId); } catch (x) {} if (vMode === 'video'){ tagWasPlaying = !vEl().paused; vEl().pause(); } }
   if (!tagDrag) return;
   const head = document.getElementById('tgHead'); if (head) head.style.left = (100 * s / d) + '%';
   if (vMode === 'frames'){ fIdx = nearestFrame(at); showFrame(); }
   else if (phase !== 2 && vk >= 0 && chunkAt(at) === vk) seekTo(vEl(), Math.max(0, Math.min(CHUNKS[vk].len - 0.5, at - CHUNKS[vk].start)));
   if (phase === 2 || phase === 3){
     tagDrag = false;
-    if (vMode === 'video'){ const v = vEl(), wasK = vk; playAt(at); if (chunkAt(at) === wasK) v.pause(); else v.addEventListener('playing', ()=>v.pause(), {once: true}); }
+    if (vMode === 'video'){ const v = vEl(), wasK = vk; playAt(at);
+      /* playing before the drag = keeps playing after it (Chase 12/16: every drag paused it and he had to restart it) */
+      if (tagWasPlaying){ if (chunkAt(at) === wasK) v.play().catch(()=>{}); }
+      else if (chunkAt(at) === wasK) v.pause(); else v.addEventListener('playing', ()=>v.pause(), {once: true}); }
   }
 }
 function tagPhoto(j){

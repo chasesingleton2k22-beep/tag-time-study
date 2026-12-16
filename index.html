@@ -1504,8 +1504,21 @@ const vrRel = p => { const s = String(p || '').split(/[\\/]/); const k = s.findI
 async function vrClipDir(videoDir, chunks, date){
   if (!VR.foot || VR.footStatus !== 'on' || !chunks.length) return null;
   const segs = String(videoDir || '').split(/[\\/]/).filter(Boolean);
+  const hasF = async (d, n) => { try { await d.getFileHandle(n); return true; } catch (e) { return false; } };
   for (let i = 1; i <= segs.length; i++) {       // the footage folder can be the drive or any folder on the way down
-    try { let d = VR.foot; for (const x of segs.slice(i)) d = await d.getDirectoryHandle(x); await d.getFileHandle(chunks[0].name); return d; } catch (e) {}
+    try { let d = VR.foot; const chain = [d]; for (const x of segs.slice(i)) { d = await d.getDirectoryHandle(x); chain.push(d); }
+      if (!(await hasF(d, chunks[0].name))) continue;
+      /* a session can mix a trimmed copy in "cuts" with the full camera file one folder up (Chase 12/16, Teeth and Logo:
+         TL_part2 in cuts, VIDN0001.MP4 beside it, so the video broke at the dashed line). Each clip from the nearest folder that has it */
+      const map = {}; let split = false, ok = true;
+      for (const c of chunks) {
+        let at = null; for (let k = chain.length - 1; k >= 0 && !at; k--) if (await hasF(chain[k], c.name)) at = chain[k];
+        if (!at) { try { const cu = await d.getDirectoryHandle('cuts'); if (await hasF(cu, c.name)) at = cu; } catch (e) {} }
+        if (!at) { ok = false; break; }
+        map[c.name] = at; if (at !== d) split = true;
+      }
+      if (ok) return split ? { multi: map } : d;
+    } catch (e) {}
   }
   // Recorded on the camera card (D:\DCIM\...) and copied to the footage drive afterwards: the copy sits in a folder named
   // by the date (e.g. "2026-11-24" or "2026-11-30 day shift"). Clip names repeat across card uses, so a folder only
