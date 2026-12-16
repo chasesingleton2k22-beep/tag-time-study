@@ -1569,21 +1569,32 @@ async function vrOpenSession2(id, s){
   const paths = new Set();
   (rep.report.gaps || []).forEach(g => (g.filmstrip || []).forEach(f => f.path && paths.add(f.path)));
   (rep.report.camera_off || []).forEach(c => ['before_frame', 'after_frame'].forEach(k => c[k] && paths.add(c[k])));
-  const photos = {}, dirs = {}; let n = 0;
   const rot = ((Number(rep.report.rotate_ccw) || 0) % 360 + 360) % 360;   // the camera was aimed by hand: degrees counterclockwise to turn it upright
-  for (const p of paths) {
-    const rel = vrRel(p); if (!rel) continue;
-    const dk = rel.slice(0, -1).join('/');
-    try {
-      if (!(dk in dirs)) { const d = await vrWait((async () => { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); return d; })(), 15000); dirs[dk] = d === VR_TIMEOUT ? null : d; }
-      if (!dirs[dk]) continue;
-      let pf = await vrWait((async () => (await dirs[dk].getFileHandle(rel[rel.length - 1])).getFile())(), 15000);
-      if (pf === VR_TIMEOUT) continue;
-      if (rot) { try { pf = await vrRotate(pf, rot) || pf; } catch (e) {} }
-      const u = URL.createObjectURL(pf); photos[p] = u; VR.urls.push(u);
-    } catch (e) { if (!(dk in dirs)) dirs[dk] = null; }
-    if (++n % 40 === 0) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… photos ${n} of ${paths.size}`;
+  const tP = Date.now();
+  let photos = {};
+  if (VR.photoCache && VR.photoCache.id === id && VR.photoCache.rot === rot && VR.photoCache.n === paths.size) photos = VR.photoCache.photos;   /* same session again: photos already loaded */
+  else {
+    if (VR.photoCache) { VR.photoCache.urls.forEach(u => URL.revokeObjectURL(u)); VR.photoCache = null; }
+    const dirs = {}, urls = [], todo = [...paths]; let n = 0;
+    const dirOf = rel => { const dk = rel.slice(0, -1).join('/');   /* one lookup per folder, shared by every photo in it */
+      if (!(dk in dirs)) dirs[dk] = vrWait((async () => { let d = VR.out; for (const x of rel.slice(0, -1)) d = await d.getDirectoryHandle(x); return d; })(), 15000).then(d => d === VR_TIMEOUT ? null : d, () => null);
+      return dirs[dk]; };
+    const one = async p => {
+      const rel = vrRel(p); if (!rel) return;
+      try {
+        const dir = await dirOf(rel); if (!dir) return;
+        let pf = await vrWait((async () => (await dir.getFileHandle(rel[rel.length - 1])).getFile())(), 15000);
+        if (pf === VR_TIMEOUT) return;
+        if (rot) { try { pf = await vrRotate(pf, rot) || pf; } catch (e) {} }
+        const u = URL.createObjectURL(pf); photos[p] = u; urls.push(u);
+      } catch (e) {}
+    };
+    /* 6 photos at a time (Chase 12/16: opening was "soooo slow" one by one) */
+    await Promise.all(Array.from({ length: Math.min(6, todo.length) }, async () => { while (todo.length) { await one(todo.shift());
+      if (++n % 10 === 0) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… photos ${n} of ${paths.size}`; } }));
+    VR.photoCache = { id, rot, n: paths.size, photos, urls };
   }
+  const photoSecs = ((Date.now() - tP) / 1000).toFixed(1);
   const clips = {}; let clipsFound = false;
   if (VR.foot && (rep.report.chunks || []).length) $('vr-loading').textContent = `Opening ${rep.report.session_label || id}… looking for the video clips`;
   let cdir = await vrWait(vrClipDir(rep.report.video_dir, rep.report.chunks || [], (rep.report.session_meta || {}).date), 20000), footSlow = false;
@@ -1605,7 +1616,8 @@ async function vrOpenSession2(id, s){
       : `No folder on the footage drive (${VR.foot.name}) has all ${rep.report.chunks.length} clips of this session, so it opens with the photos.`;
     toast(why); console.log('[Video Review] no clips:', why, rep.report.video_dir, (rep.report.session_meta || {}).date);
   }
-  window.__vrLast = { id, foot: VR.foot && VR.foot.name, footStatus: VR.footStatus, clipsFound, nClips: Object.keys(clips).length };
+  window.__vrLast = { id, foot: VR.foot && VR.foot.name, footStatus: VR.footStatus, clipsFound, nClips: Object.keys(clips).length, photos: Object.keys(photos).length, photoSecs, rot };
+  console.log('[Video Review] opened', window.__vrLast);
 }
 /* Is this session's review saved in the Database? (the review page asks for the last part of a linked pair) */
 function vrInDb(id){ const s = DBF.data && DBF.data.review && DBF.data.review.status && DBF.data.review.status[id]; return !!(s && s.inDb === true); }
