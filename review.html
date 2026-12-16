@@ -3987,7 +3987,9 @@ function runExport(){
   if (!keep.length){ exMsg('Nothing new to save. Give a cycle a Part # or Frame # (or tick \u201cno part #\u201d), or press \u2702 Not a bucket to leave it out.'); return; }
   if (keep.some(b=>!b.header.process)){ exMsg('Pick the Step for every cycle being saved.'); return; }
   // One App: the cycles go straight into the Database (no Excel file in between).
-  const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0)});
+  const saved = window.parent.vrSaveBuckets(keep.map(b=>{ const c = {...b}; delete c._from; delete c._to; delete c._skip; delete c._deleted; delete c._carriedIn; delete c._carriedOut; delete c._done; return c; }), {sessionId: SESSION_ID, base: sessionMs(0),
+    /* full save: every bucket that is still a bucket (saved now or earlier); anything else from this session in the Database is old (Chase 12/16: a bucket he cut stayed in) */
+    full: !only, stillBuckets: only ? null : buildBuckets().filter(b=>!b._skip && b.startTs).map(b=>b.startTs)});
   if (!saved || !saved.ok){ exMsg((saved && saved.msg) || 'The cycles could not be saved.'); return; }
   exportPrefs().exported = {at: Date.now(), keys: keep.map(b=>Math.round(b._from))};
   delete exportPrefs().finished;

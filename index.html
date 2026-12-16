@@ -2897,9 +2897,24 @@ function vrSaveBuckets(bs, meta){
     if (k >= 0) DBF.data.cycles[k] = rec; else DBF.data.cycles.push(rec);
     n++;
   });
+  /* Full save of a session: rows saved from it earlier that aren't a bucket any more (cut, "not a bucket", or the bucket's start moved)
+     go to Removed rows, same as removing them on the Database tab, so they can be put back (Chase 12/16: a cut bucket stayed in) */
+  let gone = 0;
+  if (meta.full && Array.isArray(meta.stillBuckets)) {
+    const camId = ts => { const d = new Date(ts); return `CAM-${meta.sessionId}-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`; };
+    const still = new Set(meta.stillBuckets.map(camId)), list = rmList();
+    DBF.data.cycles = DBF.data.cycles.filter(c => {
+      const i = String(c.id || '');
+      const pre = `CAM-${meta.sessionId}-`;   /* exactly this session: CAM-<session>-YYYYMMDD-HHMMSS, nothing longer */
+      if (!i.startsWith(pre) || !/^\d{8}-\d{6}$/.test(i.slice(pre.length)) || still.has(i)) return true;
+      const old = list.findIndex(x => x.id === i); if (old >= 0) list.splice(old, 1);
+      list.push({ id: i, fp: fpOf(c), at: new Date().toISOString(), gone: true, cycle: c, why: 'No longer a bucket in the video review' });
+      gone++; return false;
+    });
+  }
   writeDbFile().then(() => { renderDbFile(); }).catch(e => toast('Saving the database file failed: ' + e.message));
-  toast(`${n} cycle${n !== 1 ? 's' : ''} saved to the Database.`);
-  return { ok: true, n };
+  toast(`${n} cycle${n !== 1 ? 's' : ''} saved to the Database.` + (gone ? ` ${gone} older one${gone !== 1 ? 's' : ''} from this session ${gone !== 1 ? 'aren\u2019t' : 'isn\u2019t'} a bucket any more, so ${gone !== 1 ? 'they were' : 'it was'} moved to Removed rows (Database tab).` : ''));
+  return { ok: true, n, gone };
 }
 
 /* ---- the session list ---- */
